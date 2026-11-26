@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* VOICE work: plan de tesis escaneable
+   IDEA pizarra de comando del SCI: fichas por bombero, franjas rojas de carro, cinta reflectante
+   PICTURE escena del incidente con malla LoRa, carro gateway, estructura con ancla y RIT UWB
+   COLOUR blanco, rojo bombero en campos planos, carbón, ámbar reflectante; noche en rojo profundo
+   TYPE Barlow Condensed + Barlow */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 8% 10%;
+    --card: 0 20% 97%;
+    --card-foreground: 0 8% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 8% 10%;
+    --primary: 358 76% 40%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 18% 95%;
+    --secondary-foreground: 0 8% 10%;
+    --muted: 0 18% 95%;
+    --muted-foreground: 0 5% 34%;
+    --accent: 0 18% 93%;
+    --accent-foreground: 0 8% 10%;
+    --destructive: 358 76% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 14% 89%;
+    --input: 0 10% 80%;
+    --ring: 358 76% 40%;
+    --radius: 0.5rem;
+    --field: 358 77% 37%;
+    --amb: 40 100% 35%;
+    --char: 0 6% 16%;
+    --panel: 0 25% 97%;
+    --ok: 142 59% 30%;
+  }
+  .dark {
+    --background: 345 13% 7%;
+    --foreground: 0 20% 95%;
+    --card: 350 11% 11%;
+    --card-foreground: 0 20% 95%;
+    --popover: 345 13% 9%;
+    --popover-foreground: 0 20% 95%;
+    --primary: 4 83% 62%;
+    --primary-foreground: 0 0% 8%;
+    --secondary: 350 10% 16%;
+    --secondary-foreground: 0 20% 95%;
+    --muted: 350 10% 16%;
+    --muted-foreground: 0 6% 71%;
+    --accent: 350 10% 18%;
+    --accent-foreground: 0 20% 95%;
+    --destructive: 4 83% 62%;
+    --destructive-foreground: 0 0% 8%;
+    --border: 352 8% 21%;
+    --input: 352 8% 30%;
+    --ring: 4 83% 62%;
+    --field: 357 75% 20%;
+    --amb: 40 88% 57%;
+    --char: 0 12% 85%;
+    --panel: 350 11% 11%;
+    --ok: 142 52% 63%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; min-width: 0; }
+  html { scroll-padding-top: 72px; }
+  body { @apply bg-background text-foreground font-sans; font-size: 16.5px; line-height: 1.58; overflow-x: clip; }
+  h1, h2, h3 { @apply font-display; line-height: 1.05; letter-spacing: -0.01em; text-wrap: balance; }
+}
+
+.scene text { font-family: Barlow, sans-serif; font-size: 15px; fill: hsl(var(--foreground)); paint-order: stroke; stroke: hsl(var(--panel)); stroke-width: 4px; stroke-linejoin: round; }
+.scene .big { font: 700 19px "Barlow Condensed", sans-serif; }
+.pulse { animation: pu 2.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes pu { 0% { opacity: .9; transform: scale(.6) } 100% { opacity: 0; transform: scale(1.6) } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none } }

@@ -1,0 +1,23 @@
+# Node / web
+node_modules/
+dist/
+.parcel-cache/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Datos locales de pruebas (pueden contener datos personales de voluntarios)
+*.db
+*.sqlite
+data/raw/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
