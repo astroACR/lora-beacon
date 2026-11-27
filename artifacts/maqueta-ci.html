@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bocetos vista cenital</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maqueta de la interfaz real del CI, lista para validar.
+   IDEA: la tablet del carro: vista cenital del incidente y contabilidad de 20 bomberos.
+   PICTURE: la pantalla de la app dentro de un marco de tablet, con dos vistas y tres eventos.
+   COLOUR and TYPE: la app siempre oscura (cabina de noche) con rojo, ámbar y verde de estado; Barlow.
+   LAYOUT: selectores arriba, la tablet a todo el ancho, notas de diseño debajo. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ef,#121011);--ink:light-dark(#221c1d,#eee6e6);--mute:light-dark(#685e5f,#a99d9d);--line:light-dark(#e3d8d4,#342c2e);--card:light-dark(#fff,#1d1819);--red:light-dark(#b3191f,#f0584d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1{font:700 clamp(32px,4.5vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:auto}
+.mute{color:var(--mute)}
+.ctl{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.sg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.sg button{font:600 16px Barlow,sans-serif;min-height:42px;padding:0 16px;border:0;border-radius:7px;background:none;color:var(--mute);cursor:pointer;transition:background 200ms cubic-bezier(.23,1,.32,1),color 200ms cubic-bezier(.23,1,.32,1),transform 150ms ease-out}
+.sg button[aria-pressed=true]{background:var(--red);color:#fff}.sg button:active{transform:scale(.97)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:18px;font-size:15px}
+.notes div{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:14px}.notes b{display:block;font:700 19px "Barlow Condensed",sans-serif;margin-bottom:4px}
+
+/* ===== maqueta de la app (se dibuja a 1024×640 y se escala) ===== */
+.mq-tab{background:#0b0909;border-radius:26px;padding:14px;box-shadow:0 18px 40px -20px #0008}
+.mq-scr{position:relative;aspect-ratio:1024/640;overflow:hidden;border-radius:12px;background:#151213}
+.app{position:absolute;left:0;top:0;width:1024px;height:640px;transform-origin:0 0;color:#eee6e6;font:14px/1.3 Barlow,sans-serif;display:grid;grid-template-rows:44px 1fr;background:#151213;
+ --a-pn:#1e191a;--a-ln:#342c2e;--a-mu:#a39696;--a-red:#f0584d;--a-amb:#f0b440;--a-ok:#5fcf87}
+.app.md{grid-template-rows:44px auto 1fr}
+.app .top{display:flex;align-items:center;gap:12px;padding:0 12px;background:#0f0c0d;border-bottom:1px solid var(--a-ln)}
+.app .top>b{font:700 19px "Barlow Condensed",sans-serif}.app .sp{flex:1}
+.app .bdg{border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px;border:1px solid;white-space:nowrap}
+.app .shadow{color:var(--a-amb)}.app .gw{color:var(--a-ok)}
+.app .vw{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:#1e191a;border:1px solid var(--a-ln)}
+.app .vw button{font:700 13px Barlow,sans-serif;color:var(--a-mu);background:none;border:0;border-radius:6px;padding:5px 12px;cursor:pointer;transition:background 200ms cubic-bezier(.23,1,.32,1),color 200ms cubic-bezier(.23,1,.32,1),transform 150ms ease-out}
+.app .vw button[aria-pressed=true]{background:#eee6e6;color:#151213}.app .vw button:active{transform:scale(.97)}
+.app .alarm{display:none;align-items:center;gap:14px;padding:8px 12px;background:var(--a-red);color:#fff;font-weight:600}
+.app.md .alarm{display:flex}
+.app .alarm b{font:700 24px "Barlow Condensed",sans-serif}.app .alarm button{margin-left:auto;background:#fff;color:#a3161c;border:0;border-radius:8px;font:700 15px Barlow,sans-serif;padding:8px 14px;cursor:pointer;transition:transform 150ms ease-out}
+.app .alarm button:active{transform:scale(.97)}
+.app .alarm.ack{background:#3a2f12;color:var(--a-amb)}.app .alarm.ack button{display:none}
+.app .body{display:grid;gap:10px;padding:10px;min-height:0;animation:in 200ms cubic-bezier(.23,1,.32,1)}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+.app .pn{background:var(--a-pn);border:1px solid var(--a-ln);border-radius:10px;min-height:0;overflow:hidden;position:relative}
+.app .pn h4{margin:0;padding:8px 10px 4px;font:700 15px "Barlow Condensed",sans-serif;color:var(--a-mu)}
+.app .map svg{display:block;width:100%;height:100%}
+.app .kpi{display:flex;gap:8px}.app .kpi div{flex:1;background:var(--a-pn);border:1px solid var(--a-ln);border-radius:10px;padding:6px 10px}
+.app .kpi b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.app .kpi span{font-size:12px;color:var(--a-mu)}
+.app .c{border:1px solid var(--a-ln);border-left:5px solid #8d8384;border-radius:8px;padding:4px 8px;background:#191516;cursor:pointer;transition:transform 150ms ease-out,box-shadow 200ms cubic-bezier(.23,1,.32,1)}
+.app .c:active{transform:scale(.97)}.app .c.sel{box-shadow:0 0 0 2px #fff}
+.app .c .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.app .c .id{font:700 16px "Barlow Condensed",sans-serif;white-space:nowrap}.app .c .r{color:var(--a-mu);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app .c .st{font-weight:700;font-size:11px}
+.app .c.in{border-left-color:var(--a-red)}.app .c.in .st{color:var(--a-red)}
+.app .c.nr{border-left-style:dashed;border-left-color:var(--a-mu)}.app .c.nr .st{color:var(--a-amb)}
+.app .c.md{background:var(--a-red);border-color:var(--a-red)}.app .c.md .r,.app .c.md .st,.app .c.md .nd{color:#fff}
+.app .c.rit{border-left-color:var(--a-amb)}.app .c.rit .st{color:var(--a-amb)}
+.app .c.fld{border-left-color:var(--a-ok)}.app .c.fld .st{color:var(--a-ok)}
+.app .c .nm{font-weight:700;font-size:14px}
+.app .c .nd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;font-size:11px;color:var(--a-mu);margin-top:2px}
+.app .c .nd i{font-style:normal;border:1px solid var(--a-ln);border-radius:4px;padding:0 4px}
+.app .bat{height:3px;border-radius:2px;background:var(--a-ln);margin-top:3px;overflow:hidden}.app .bat i{display:block;height:100%;background:var(--a-ok)}
+.app .zone{display:flex;flex-direction:column;gap:4px;padding:0 6px 6px;overflow-y:auto;max-height:calc(100% - 30px)}
+.app .zone .c{padding:3px 7px}
+.app .ring{transform-box:fill-box;transform-origin:center;animation:mqr 1.6s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes mqr{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2.4)}}
+@media(prefers-reduced-motion:reduce){.app .ring{animation:none;opacity:.4}.app .body{animation:none}}
+</style>
+</head>
+<body>
+<div class="band">
+ <h1>Maqueta de la pantalla del CI: vista principal y vista de personal</h1>
+ <p style="max-width:74ch">La tablet del carro (PWA local) con los 20 bomberos del incidente. La vista principal es para validar la contabilidad sobre el mapa; la vista de personal ordena a cada bombero por zona o cuadrilla, con su nombre, función y nodo. Datos de ejemplo: nombres, roles e identificadores de nodo son ficticios.</p>
+ <div class="ctl">
+  <div class="sg" id="ev" role="group" aria-label="Evento"><button aria-pressed="false" data-v="forestal">Forestal</button><button aria-pressed="true" data-v="estructural">Estructural</button><button aria-pressed="false" data-v="mayday">Mayday + RIT</button></div>
+  <span class="mute" style="font-size:14px">Cambia de vista con Mapa / Personal dentro de la tablet. Toca una tarjeta para ubicarla en el mapa.</span>
+ </div>
+ <div class="mq-tab" style="margin-top:14px"><div class="mq-scr"><div class="app" id="app"></div></div></div>
+ <div class="notes">
+  <div><b>Vista principal: Mapa</b>Mapa cenital al centro, conteo arriba y las 20 tarjetas en dos columnas a la derecha. Es la pantalla de validación: dentro, fuera, sin reporte y alarmas de un vistazo.</div>
+  <div><b>Vista secundaria: Personal</b>Columnas por zona (espera, piso 1, piso 2, RIT) o por cuadrilla en forestal. Cada tarjeta muestra nombre, función, cuadrilla, nodo y batería. A la derecha se mantiene el mapa con la contabilidad debajo.</div>
+  <div><b>En ambas</b>Modo sombra visible, enlace del gateway, alarma de mayday con reconocimiento de un toque (R2, R13) y el estado sin reporte (R1).</div>
+ </div>
+</div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+/* personal de ejemplo */
+const NOM=['A. Muñoz','C. Rojas','P. Díaz','J. Soto','M. Contreras','F. Silva','D. Morales','R. Pérez','L. Fuentes','S. Torres','I. Araya','N. Vargas','T. Espinoza','G. Castillo','V. Reyes','E. Núñez','H. Tapia','K. Sepúlveda','O. Bravo','B. Gallardo'];
+const ROL=['Oficial','Maquinista','Pitonero','Ayudante','Pitonero'];
+const BAT=[92,88,76,64,81,95,70,58,83,90,77,69,86,93,61,74,80,99,67,18];
+const P=NOM.map((n,i)=>({id:'B-'+String(i+1).padStart(2,'0'),nom:n,rol:ROL[i%5],node:'!'+(0x3a10+i*37).toString(16),bat:BAT[i]}));
+const T=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+/* cuadrilla por evento y estado: [clase, texto, zona] */
+const CUA={forestal:i=>i===19?'Mando':'Cuadrilla '+(Math.min(3,Math.floor(i/5))+1),
+ estructural:i=>i<5?'C1 Ataque':i<11?'C2 Búsqueda':i<15?'C3 RIT':'C4 Apoyo'};CUA.mayday=CUA.estructural;
+const EV={
+ forestal:{t:'INC-0427 · Forestal',time:'00:41:07',zones:['Cuadrilla 1','Cuadrilla 2','Cuadrilla 3','Cuadrilla 4 · mando'],
+  st:i=>i===14?['nr','SIN REPORTE · 4 min',2]:i===19?['out','Mando · carro',3]:['fld','En terreno · hace '+(10+i*3%40)+' s',Math.min(3,Math.floor(i/5))]},
+ estructural:{t:'INC-0428 · Estructural',time:'00:18:42',zones:['Espera / fuera','Dentro · piso 1','Dentro · piso 2','RIT'],
+  st:i=>i<5?['in','Dentro · P1 · '+T(300+i*41),1]:i<11?['in','Dentro · P2 · '+T(220+i*29),2]:i===19?['nr','SIN REPORTE · 1 min',0]:['out','Fuera',0]},
+ mayday:{t:'INC-0428 · Estructural',time:'00:24:15',zones:['Espera / fuera','Dentro · piso 1','Dentro · piso 2','RIT'],
+  st:i=>i===7?['md','MAYDAY · P2 · 00:42',2]:i<5?['in','Dentro · P1 · '+T(660+i*41),1]:i<11?['in','Dentro · P2 · '+T(580+i*29),2]:i<15?['rit','RIT · ingresando',3]:i===19?['nr','SIN REPORTE · 7 min',0]:['out','Fuera',0]}
+};
+/* posición en el mapa (viewBox 400×300) */
+const pos=(ev,i,s)=>{
+ if(ev==='forestal'){const g=Math.min(3,Math.floor(i/5)),k=i%5;if(i===19)return[150,262];return[[50,70],[160,58],[290,64],[300,170]][g].map((v,j)=>v+(j?((k*7)%11)-5:k*12))}
+ if(s[0]==='rit')return[176+(i-11)*14,222];
+ if(s[2]===1)return[132+(i%3)*16,70+Math.floor(i/3)*16];
+ if(s[2]===2)return i===7?[300,170]:[256+((i-5)%3)*16,62+Math.floor((i-5)/3)*16];
+ const o=i-(ev==='mayday'?15:11);return[20+(o%3)*16,70+Math.floor(o/3)*16]};
+const map=(ev,sel)=>{const e=EV[ev];let g='';
+ if(ev==='forestal')g=`<rect width="400" height="300" fill="#1a2418"/>${[50,100,150,200].map(o=>`<path d="M0 ${o+40} Q100 ${o} 200 ${o+30} T400 ${o+10}" fill="none" stroke="#2c3a29" stroke-width="2"/>`).join('')}
+  <path d="M10 34 L50 22 L90 38 L130 20 L170 34 L210 16 L250 32 L290 18 L330 34 L390 22" fill="none" stroke="#f0584d" stroke-width="5" stroke-linejoin="round" opacity=".9"/>
+  <text x="386" y="14" fill="#f0584d" font-size="12" text-anchor="end">frente de fuego</text>
+  <path d="M200 150 L188 172 L212 172Z" fill="#eee6e6"/><text x="218" y="170" fill="#a39696" font-size="12">repetidor</text>
+  <path d="M0 268 H400" stroke="#3a3133" stroke-width="16"/><text x="392" y="292" fill="#a39696" font-size="12" text-anchor="end">cuadrillas a más de 200 m</text>`;
+ else g=`<rect width="400" height="300" fill="#171314"/><rect x="0" y="246" width="400" height="54" fill="#262022"/>
+  <rect x="110" y="40" width="230" height="170" fill="#1e191a" stroke="#eee6e6" stroke-width="2.5"/>
+  <path d="M215 40 V140 M110 140 H180 M240 140 H340 M290 140 V210" stroke="#6d6264" stroke-width="2"/>
+  <text x="118" y="56" fill="#a39696" font-size="11">P1</text><text x="324" y="56" fill="#a39696" font-size="11">P2</text>
+  <rect x="198" y="207" width="26" height="6" fill="#171314"/><rect x="228" y="203" width="10" height="10" fill="#f0584d"/>
+  <text x="244" y="226" fill="#a39696" font-size="11">ancla</text><text x="20" y="58" fill="#a39696" font-size="11">espera</text>`;
+ g+=`<rect x="290" y="256" width="52" height="22" rx="3" fill="#b3191f"/><text x="284" y="272" fill="#a39696" font-size="11" text-anchor="end">carro</text>`;
+ if(ev==='mayday')g+=`<path d="M218 216 Q262 200 296 176" stroke="#f0b440" stroke-width="2" stroke-dasharray="5 4" fill="none"/>`;
+ P.forEach((p,i)=>{const s=e.st(i),[x,y]=pos(ev,i,s),c={in:'#f0584d',out:'#8d8384',fld:'#5fcf87',md:'#f0b440'}[s[0]];
+  g+=s[0]==='nr'?`<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#f0b440" stroke-width="1.5" stroke-dasharray="3 2"/>`
+   :s[0]==='rit'?`<circle cx="${x}" cy="${y}" r="6" fill="#151213" stroke="#f0b440" stroke-width="2.5"/>`
+   :`<circle cx="${x}" cy="${y}" r="${s[0]==='md'?7:6}" fill="${c}"/>`;
+  if(s[0]==='md')g+=`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#f0b440" stroke-width="2" class="ring"/>`;
+  if(p.id===sel)g+=`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#fff" stroke-width="2"/><text x="${x+13}" y="${y+4}" fill="#fff" font-size="12" font-weight="700">${p.id}</text>`});
+ return`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa cenital del incidente">${g}</svg>`};
+const card=(p,s,sel,cu)=>cu
+ ?`<div class="c ${s[0]}${p.id===sel?' sel':''}" data-id="${p.id}"><div class="hd"><span class="nm">${p.nom}</span><span class="id">${p.id}</span></div><div class="hd"><span class="r">${p.rol} · ${cu}</span></div><div class="nd"><span class="st" style="white-space:nowrap">${s[1].replace(/ · P\d · /,' ').replace(/ · /g,' ')}</span><span style="white-space:nowrap"><i>${p.node}</i> <b style="${p.bat<20?'color:#f0b440':''}">${p.bat} %</b></span></div></div>`
+ :`<div class="c ${s[0]}${p.id===sel?' sel':''}" data-id="${p.id}"><div class="hd"><span class="id">${p.id}</span><span class="r">${p.rol}</span></div><div class="st">${s[1]}</div></div>`;
+const kpi=ev=>{const S=P.map((_,i)=>EV[ev].st(i)[0]),n=k=>S.filter(x=>x===k).length;
+ return ev==='forestal'?[['20','asignados'],[n('fld'),'en terreno'],[n('out'),'mando / carro'],[n('nr'),'sin reporte'],[0,'alarmas']]
+  :[['20','asignados'],[n('in')+n('md'),'dentro'],[n('out'),'fuera'],[n('rit'),'RIT'],[n('nr'),'sin reporte'],[n('md'),'alarmas']]};
+const kv=([v,t],fs='')=>`<b style="${fs}${t==='alarmas'&&v>0?'color:#f0584d':t==='sin reporte'&&v>0?'color:#f0b440':''}">${v}</b><span>${t}</span>`;
+let EVN='estructural',VIEW='mapa',SEL=null,ACK=false;
+const app=$('#app');
+const draw=(anim)=>{const e=EVN,E=EV[e],S=P.map((_,i)=>E.st(i)),md=e==='mayday';
+ app.classList.toggle('md',md);
+ const top=`<div class="top"><b>${E.t}</b><span style="color:#a39696">${E.time}</span><span class="bdg shadow">MODO SOMBRA</span><span class="sp"></span>
+  <span class="vw" role="group" aria-label="Vista"><button aria-pressed="${VIEW==='mapa'}" data-w="mapa">Mapa</button><button aria-pressed="${VIEW==='personal'}" data-w="personal">Personal</button></span>
+  <span class="bdg gw">Gateway · ${20-S.filter(s=>s[0]==='nr').length}/20 enlazados</span></div>
+  <div class="alarm${ACK?' ack':''}"><b>MAYDAY B-08</b><span>${P[7].nom} · Pitonero · C2 Búsqueda · piso 2 · última entrada 00:23:33${ACK?' · reconocido por el CI':''}</span><button data-ack>Reconocer</button></div>`;
+ let body;
+ if(VIEW==='mapa')body=`<div class="body" style="${anim?'':'animation:none;'}grid-template-columns:1fr 360px;grid-template-rows:auto 1fr"><div style="grid-column:1/-1" class="kpi">${kpi(e).map(k=>`<div>${kv(k)}</div>`).join('')}</div><div class="pn map">${map(e,SEL)}</div><div class="pn"><div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:6px">${P.map((p,i)=>card(p,S[i],SEL)).join('')}</div></div></div>`;
+ else body=`<div class="body" style="${anim?'':'animation:none;'}grid-template-columns:repeat(4,minmax(0,1fr)) 270px">${E.zones.map((z,k)=>{const L=P.map((p,i)=>[p,S[i],i]).filter(([,s])=>s[2]===k).sort((a,b)=>(/md|nr/.test(b[1][0]))-(/md|nr/.test(a[1][0])));return`<div class="pn"><h4>${z} · ${L.length}</h4><div class="zone">${L.map(([p,s,i])=>card(p,s,SEL,CUA[e](i))).join('')}</div></div>`}).join('')}
+  <div style="display:grid;grid-template-rows:1fr auto;gap:8px;min-height:0"><div class="pn map">${map(e,SEL)}</div><div class="kpi" style="flex-wrap:wrap">${kpi(e).map(k=>`<div style="flex:1 1 30%;padding:5px 8px">${kv(k,'font-size:24px;')}</div>`).join('')}</div></div></div>`;
+ app.innerHTML=top+body};
+const fit=()=>{app.style.transform=`scale(${app.parentElement.clientWidth/1024})`};
+new ResizeObserver(fit).observe(app.parentElement);
+$('#ev').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#ev button').forEach(x=>x.setAttribute('aria-pressed',x===b));EVN=b.dataset.v;ACK=false;draw(true)});
+app.addEventListener('click',e=>{const w=e.target.closest('[data-w]'),c=e.target.closest('.c');
+ if(w){if(VIEW!==w.dataset.w){VIEW=w.dataset.w;draw(true)}return}
+ if(e.target.closest('[data-ack]')){ACK=true;draw();return}
+ if(c){SEL=SEL===c.dataset.id?null:c.dataset.id;draw()}});
+draw(false);fit();
+}
+</script>
+</body>
+</html>
