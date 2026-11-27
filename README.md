@@ -24,18 +24,24 @@ lora-beacon/
 │       ├── presupuesto-prototipado.md
 │       └── presupuesto.csv          exportación de la planilla (valores al 26-11-2026)
 └── artifacts/
-    ├── plan-beacons-bomberos.html   plan interactivo (página autocontenida; abrir en el navegador)
-    └── plan-web/                    código fuente de esa página (React + Tailwind + shadcn/ui)
+    ├── plan-beacons-bomberos.html   plan interactivo (página autocontenida)
+    ├── maqueta-ci.html              maqueta de la pantalla del CI en la tablet (página autocontenida)
+    └── plan-web/                    servidor de desarrollo y empaquetado de esas páginas (Vite)
 ```
 
 ## Artefactos
 
-- **Plan interactivo:** abre `artifacts/plan-beacons-bomberos.html` en cualquier navegador. Incluye diagrama de arquitectura, calculadora del intervalo de reporte, cronograma, lista de tareas y matriz de riesgos.
-- **Para reconstruir la página** desde `artifacts/plan-web/`:
+Las dos páginas son la fuente: HTML con CSS y JS en línea, sin dependencias salvo las fuentes de Google. Se pueden abrir directo en el navegador o editarse a mano.
+
+- **Plan interactivo** (`artifacts/plan-beacons-bomberos.html`): escena animada del incidente, diagrama de arquitectura, calculadora del intervalo de reporte, cronograma, lista de tareas y matriz de riesgos.
+- **Maqueta del CI** (`artifacts/maqueta-ci.html`): pantalla de la tablet con vista Mapa y vista Personal para los eventos forestal, estructural y mayday + RIT.
+- **Servirlas o empaquetarlas** desde `artifacts/plan-web/`:
   ```bash
   cd artifacts/plan-web
   npm install
-  npm run build     # genera dist/index.html autocontenido
+  npm run dev       # sirve artifacts/; la raíz redirige al plan, la maqueta está en /maqueta-ci.html
+  npm run build     # copia minificada de ambas páginas en dist/
+  npm run preview   # sirve dist/
   ```
 - **Planilla de presupuesto** (con fórmulas): https://claude.ai/artifact/HM77QhHeYNyTrwANenDZCx
 
