@@ -1,0 +1,117 @@
+/*
+ * Tokens de diseño U2, copiados TAL CUAL de artifacts/maqueta-ci-referencia.html (líneas 18-128).
+ * No inventes colores: cualquier cambio de token se decide en el sistema visual (U2) y se copia aquí.
+ * Tailwind los expone como utilidades en src/app.css (@theme inline).
+ */
+
+:root {
+  /* Primitivos */
+  --gris-0: #FFFFFF;
+  --gris-50: #F4F5F7;
+  --gris-100: #E5E8EC;
+  --gris-300: #B8BEC7;
+  --gris-500: #687280;
+  --gris-700: #374151;
+  --gris-800: #1F2630;
+  --gris-900: #12161C;
+  --gris-950: #0A0C10;
+
+  --rojo-alarma-100: #FDE2E2;
+  --rojo-alarma-300: #FF9A9A;
+  --rojo-alarma-400: #F24A4A;
+  --rojo-alarma-600: #D02626;
+  --rojo-alarma-800: #701015;
+  --rojo-alarma-900: #4A0B0E;
+
+  --rojo-institucional-300: #E3586C;
+  --rojo-institucional-600: #A3192E;
+
+  --verde-100: #DDF3E3;
+  --verde-300: #6FD08B;
+  --verde-600: #1E7A34;
+  --verde-900: #0E3A1A;
+
+  --ambar-100: #FFF1CC;
+  --ambar-300: #FFD166;
+  --ambar-500: #F2A900;
+  --ambar-800: #6E4700;
+
+  --azul-100: #DCE8FA;
+  --azul-300: #8AB4F8;
+  --azul-600: #1F5FBF;
+  --azul-800: #0B2A57;
+
+  /* Variables Semánticas - MODO CLARO (Por defecto) */
+  --color-fondo-lienzo: var(--gris-50);
+  --color-fondo-superficie: var(--gris-0);
+  --color-fondo-superficie-alt: var(--gris-100);
+  --color-texto-primario: var(--gris-950);
+  --color-texto-secundario: var(--gris-700);
+  --color-borde-suave: var(--gris-300);
+  --color-borde-fuerte: var(--gris-700);
+
+  --color-accion-primaria: var(--azul-600);
+  --color-accion-sobre-primaria: var(--gris-0);
+
+  --color-identidad-institucional: var(--rojo-institucional-600);
+
+  --color-estado-ok-relleno: var(--verde-600);
+  --color-estado-ok-fondo: var(--verde-100);
+  --color-estado-ok-texto: var(--verde-600);
+
+  --color-estado-alerta-relleno: var(--ambar-500);
+  --color-estado-alerta-fondo: var(--ambar-100);
+  --color-estado-alerta-texto: var(--ambar-800);
+  --color-estado-alerta-sobre-relleno: var(--gris-950);
+
+  --color-estado-sin-reporte-trazo: var(--gris-500);
+  --color-estado-sin-reporte-texto: var(--gris-700);
+
+  --color-estado-mayday-relleno: var(--rojo-alarma-600);
+  --color-estado-mayday-fondo: var(--rojo-alarma-100);
+  --color-estado-mayday-texto: var(--rojo-alarma-800);
+  --color-estado-mayday-sobre-relleno: var(--gris-0);
+
+  --mapa-fondo: #E6EAEF;
+  --mapa-curva: #CBD3DD;
+  --mapa-grilla: rgba(55, 65, 81, 0.16);
+  --mapa-quebrada: #93C5FD;
+}
+
+/* Variables Semánticas - MODO OSCURO */
+[data-theme="dark"] {
+  --color-fondo-lienzo: var(--gris-950);
+  --color-fondo-superficie: var(--gris-900);
+  --color-fondo-superficie-alt: var(--gris-800);
+  --color-texto-primario: var(--gris-0);
+  --color-texto-secundario: var(--gris-300);
+  --color-borde-suave: var(--gris-700);
+  --color-borde-fuerte: var(--gris-300);
+
+  --color-accion-primaria: var(--azul-300);
+  --color-accion-sobre-primaria: var(--gris-950);
+
+  --color-identidad-institucional: var(--rojo-institucional-300);
+
+  --color-estado-ok-relleno: var(--verde-300);
+  --color-estado-ok-fondo: var(--verde-900);
+  --color-estado-ok-texto: var(--verde-300);
+
+  --color-estado-alerta-relleno: var(--ambar-300);
+  --color-estado-alerta-fondo: #3D2800;
+  --color-estado-alerta-texto: var(--ambar-100);
+  --color-estado-alerta-sobre-relleno: var(--gris-950);
+
+  --color-estado-sin-reporte-trazo: var(--gris-300);
+  --color-estado-sin-reporte-texto: var(--gris-300);
+
+  --color-estado-mayday-relleno: var(--rojo-alarma-400);
+  --color-estado-mayday-fondo: var(--rojo-alarma-900);
+  --color-estado-mayday-texto: var(--rojo-alarma-300);
+  --color-estado-mayday-sobre-relleno: var(--gris-950);
+
+  --mapa-fondo: #161C24;
+  --mapa-curva: #25303F;
+  --mapa-grilla: rgba(184, 190, 199, 0.15);
+  --mapa-quebrada: #1E3A5F;
+}

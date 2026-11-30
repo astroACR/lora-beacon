@@ -12,8 +12,23 @@ venv/
 
 # Datos locales de pruebas (pueden contener datos personales de voluntarios)
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
-data/raw/
+data/*
+!data/README.md
+
+# Mapas offline (pesados; se generan con scripts/)
+maps/*.pmtiles
+maps/*.mbtiles
+
+# Secretos locales (clave del canal privado, etc.)
+*.local.*
+.env
+
+# Pruebas de interfaz
+web/test-results/
+web/playwright-report/
 
 # Sistema
 .DS_Store
@@ -21,3 +36,7 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Llave de firma de la APK (nunca al repositorio)
+*.jks
+*.keystore

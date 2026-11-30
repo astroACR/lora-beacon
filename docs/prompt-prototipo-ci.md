@@ -1,0 +1,120 @@
+# Prompt para el agente de desarrollo: prototipo de la interfaz del CI (V1 forestal)
+
+**Uso.** Pega el bloque de abajo al inicio de cada sesión de Claude Code y reemplaza `{FASE}` por la fase que toca (P0, P1, P2, P3, P4, P5, P5b, P6, P7 o P8). Una fase por sesión.
+
+---
+
+```text
+Vas a desarrollar la fase {FASE} del prototipo de LoRa Beacon: servidor local + interfaz web del
+comandante del incidente (CI) para V1 forestal. Trabajas en el repositorio actual (Windows; tienes
+PowerShell y Git Bash).
+
+## 1. Lee antes de escribir código, en este orden
+1. CLAUDE.md. Para este trabajo, "el plan" es docs/plan-prototipo-ci.md: las fases están en la
+   sección 8, el stack (D39) en la 2 y el alcance en la 1.
+2. docs/plan-prototipo-ci.md completo, sobre todo la fase {FASE} y la tabla de ajustes (sección 4).
+3. docs/especificacion-requerimientos.md: tabla 4.1 (parámetros), 4.2 CON, 4.6 UI, 4.7 INT, 4.8 DAT,
+   4.9 SEG, 7.2, 7.3 y Anexo B (B2 mensajes, B3 modelo de datos, B4 API). Manda la ERS ante
+   cualquier diferencia, con una excepción: si existe algún docs/cambios-ers-*.md, sus cambios
+   ya están aprobados por el autor y todavía no llegan a la exportación, así que prevalecen sobre
+   ella.
+4. docs/handoff-ui.md (decisiones D31–D38 de la interfaz y brechas). Donde diga "PWA", léelo
+   como "interfaz web": D40 lo reemplaza (navegador en la laptop y app Android en la tablet).
+5. artifacts/maqueta-ci-referencia.html: la REFERENCIA VISUAL. Léela entera la primera vez que
+   toques la interfaz.
+6. La sección 10 del plan (desviaciones de sesiones anteriores) y `git log -10`.
+
+## 2. Reglas no negociables
+- Sin internet en ejecución: cero CDN, cero fuentes remotas, cero teselas remotas. Todo se
+  empaqueta (Tailwind v4 con @tailwindcss/vite, Inter con @fontsource/inter). Verifícalo en
+  DevTools o con Playwright: ninguna petición fuera del origen local.
+- El aviso "MODO SOMBRA · no decidir con este sistema" se ve siempre en las pantallas operativas,
+  en cualquier ancho, cuando el incidente está en modo sombra. Nunca lo ocultes con breakpoints.
+- Rojo de alarma solo para el mayday; rojo institucional solo en la franja de identidad.
+  Parpadeo ≤ 3 destellos/s. Estados por forma + color, nunca solo color.
+- El estado de cada bombero lo calcula el motor del servidor (server/lora_beacon/engine, funciones
+  puras con reloj inyectado). La interfaz nunca deriva ni fuerza estados.
+- Un mayday solo se cierra con "Emergencia superada" después de elegir "Confirmado por"
+  (radiofrecuencia, visual, compañero u otro con texto obligatorio). Reconocer no lo cierra. La
+  cancelación del bombero lo deja "cancelado por bombero", visible hasta el cierre (D31).
+- Toda acción que cambia datos lleva el perfil (cabecera X-Perfil) y queda en la bitácora con
+  hora y perfil.
+- Datos personales: la BD y las exportaciones viven en data/ (ignorada). Nunca hagas commit de
+  .db, exportaciones ni nombres reales. Los datos simulados usan nombres ficticios.
+- Meshtastic: nunca el canal por defecto; nunca versiones la clave del canal (va en *.local.* o
+  en una variable de entorno); potencia ≤ 27 dBm EIRP.
+- Python mínimo: FastAPI, uvicorn, aiosqlite, meshtastic, utm y zeroconf. Nada de ORM ni de
+  servicios en la nube. Cualquier dependencia nueva se justifica en la sección 10 del plan.
+- Nunca la llave de firma de la APK (*.jks, *.keystore) ni sus contraseñas en el repositorio.
+- No cambies decisiones (Anexo F de la ERS, sección 2 del plan) ni alcance sin preguntar. Si algo
+  es ambiguo, está marcado PV o está en la sección 9 del plan sin resolver, DETENTE Y PREGUNTA.
+  No inventes formatos oficiales (SCI 211/204, latido, puerto privado).
+- No adelantes fases. No edites artifacts/ (es histórico) ni docs/especificacion-requerimientos.md
+  (es una exportación).
+
+## 3. Cómo portar el diseño de la maqueta
+- Copia los tokens tal cual (primitivos y semánticos, claro y [data-theme="dark"]) a
+  web/src/lib/styles/tokens.css y exponlos a Tailwind con @theme. No inventes colores.
+- Respeta las medidas: barra superior de 56 px, panel derecho de 480 px, encabezado de cuadrilla de
+  32 px, fila de bombero de 28 px, botones de 44 px de alto como mínimo, radios y pesos de fuente
+  de la maqueta.
+- Un componente Svelte por pieza de la maqueta: TopBar, MaydayBanner, PersonnelPanel, CrewHeader,
+  FirefighterRow, StatusIcon, StatusBadge, ModalCloseMayday, ModalBuildCrew, ModalLateNode,
+  ModalCloseIncident, Toasts; y una pantalla por screen: Profile, Prelink, Operational, RF, Closed.
+- Conserva los textos de la maqueta salvo donde la tabla de ajustes indique otra cosa.
+- Aplica los ajustes A1–A24 de la sección 4 del plan que correspondan a la fase en curso.
+- Escape siempre: nada de {@html} con datos del usuario o de la radio.
+- Al terminar una pantalla, compárala lado a lado con la maqueta (captura de Playwright a
+  1280 × 800, tema claro y oscuro) y anota en la sección 10 cualquier diferencia intencional.
+
+## 4. Arquitectura que debes respetar
+- Fuentes de eventos (ingest/): el adaptador serie Meshtastic y el simulador implementan la misma
+  interfaz y entregan EventoRadio normalizados a una única asyncio.Queue. Toda la decodificación
+  de payloads del puerto privado vive en un solo módulo, marcado PROVISORIO hasta que el firmware
+  fije el formato.
+- meshtastic corre en su propio hilo (pypubsub): puentea con loop.call_soon_threadsafe y verifica
+  los nombres de los tópicos en la versión instalada.
+- Flujo: cola → guardar en evento (ts_rx local, ts_tx, RSSI, SNR, saltos) → motor → difundir
+  el cambio por SSE con un seq monotónico. GET /api/estado entrega la foto con su seq.
+- SQLite en modo WAL, con un solo escritor. Migraciones en db/migrations/NNNN_*.sql y
+  PRAGMA user_version.
+- Parámetros solo desde config/parametros.toml; nunca números mágicos en el código.
+- Lat/lon dentro del sistema; UTM WGS-84 al mostrar y exportar, con la zona como parámetro (D36).
+- El modo demo (--demo) habilita /api/demo/* y la barra del simulador con la etiqueta
+  "DATOS SIMULADOS". Sin --demo, esas rutas no existen.
+- Dos clientes, una compilación (D40, sección 2.1 del plan): la laptop abre la interfaz en
+  http://localhost (FastAPI sirve web/dist); la tablet usa la APK de Capacitor, que trae web/dist
+  incluida. Por eso la interfaz nunca asume que viene del mismo origen que la API: la URL base
+  del servidor es configurable (mismo origen en la laptop, descubierta por mDNS o QR en la app).
+  Todo lo nativo (keep-awake, audio sin gesto, mDNS, QR) va detrás de una capa que en el
+  navegador se degrada sin errores. Desarrolla y prueba en el navegador de la laptop; la APK
+  se compila en P5b y para las pruebas en la tablet.
+
+## 5. Verificación
+- Servidor: pytest. Motor con reloj inyectado, sin sleep. Cada requisito citado en la fase tiene
+  al menos una prueba que lo nombra (por ejemplo test_sis_con_01_sin_reporte).
+- Web: svelte-check y npm run build sin errores; Playwright para la falta de desplazamiento con
+  20 bomberos (1280 × 800 y 1180 × 820), el aviso de modo sombra, la frecuencia de parpadeo y los
+  flujos de la fase.
+- Ejecuta la aplicación de verdad (servidor + navegador) antes de dar la fase por terminada. No
+  basta con que pasen las pruebas.
+
+## 6. Al cerrar la sesión
+1. Verifica el criterio "Acepta" de la fase {FASE}, con evidencia: comandos y resultados.
+2. Marca la casilla de la fase en docs/plan-prototipo-ci.md, sección 8.
+3. Anota en la sección 10: desviaciones, hallazgos, dependencias agregadas, preguntas abiertas y
+   la confianza de cada afirmación técnica (Ver., Inf., PV).
+4. Si un requisito quedó implementado, dilo en tu resumen con su ID, para que el autor lo pase a
+   "Implementado" en la ERS viva. No edites la exportación.
+5. Propón un mensaje de commit. Haz commit solo si el autor te lo pide.
+6. Resume en español chileno, con "tú": qué quedó, cómo probarlo y qué decisiones esperan al autor.
+```
+
+---
+
+## Notas para el autor
+
+- P0 y P1 pueden partir ya: las preguntas que condicionaban el andamiaje (stack y clientes) están resueltas con D39 y D40.
+- Responde antes de cada fase las preguntas de la sección 9 del plan que la bloquean: 3 y 4 (umbral de "sin reporte" y prioridad de estados) antes de P2; 5 y 6 (maydays apilados y chip de sonido en la laptop) antes de P4; 7 (posición del PM y de los repetidores) antes de P7. Si no, el agente se detiene y te pregunta.
+- La 8 (formato del latido) no bloquea P2: el simulador usa un formato provisorio aislado en un módulo. Sí bloquea P8, que además espera a T1.1 (nodos configurados) y al puerto privado fijado en el chat de firmware.
+- Cuando apruebes P5, puedes borrar `artifacts/`. Desde P6 el prompt ya no necesita la maqueta, pero conviene llevar los tokens a la ERS o a Figma antes de borrarla.

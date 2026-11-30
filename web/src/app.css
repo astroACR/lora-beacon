@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+@import './lib/styles/tokens.css';
+
+/*
+ * Tokens → utilidades de Tailwind.
+ *
+ * "inline" es obligatorio: así cada utilidad usa var(--token) directamente y el cambio de
+ * [data-theme="dark"] se aplica en el elemento. Sin "inline", Tailwind declara las variables en
+ * :root y heredaría el valor ya resuelto del modo claro.
+ *
+ * Los nombres cortos siguen las clases utilitarias de la maqueta (bg-lienzo, bg-superficie,
+ * text-primario, border-suave…). Solo se renombran tokens existentes: no se agregan colores.
+ */
+@theme inline {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Primitivos */
+  --color-gris-0: var(--gris-0);
+  --color-gris-50: var(--gris-50);
+  --color-gris-100: var(--gris-100);
+  --color-gris-300: var(--gris-300);
+  --color-gris-500: var(--gris-500);
+  --color-gris-700: var(--gris-700);
+  --color-gris-800: var(--gris-800);
+  --color-gris-900: var(--gris-900);
+  --color-gris-950: var(--gris-950);
+  --color-rojo-alarma-100: var(--rojo-alarma-100);
+  --color-rojo-alarma-300: var(--rojo-alarma-300);
+  --color-rojo-alarma-400: var(--rojo-alarma-400);
+  --color-rojo-alarma-600: var(--rojo-alarma-600);
+  --color-rojo-alarma-800: var(--rojo-alarma-800);
+  --color-rojo-alarma-900: var(--rojo-alarma-900);
+  --color-rojo-institucional-300: var(--rojo-institucional-300);
+  --color-rojo-institucional-600: var(--rojo-institucional-600);
+  --color-verde-100: var(--verde-100);
+  --color-verde-300: var(--verde-300);
+  --color-verde-600: var(--verde-600);
+  --color-verde-900: var(--verde-900);
+  --color-ambar-100: var(--ambar-100);
+  --color-ambar-300: var(--ambar-300);
+  --color-ambar-500: var(--ambar-500);
+  --color-ambar-800: var(--ambar-800);
+  --color-azul-100: var(--azul-100);
+  --color-azul-300: var(--azul-300);
+  --color-azul-600: var(--azul-600);
+  --color-azul-800: var(--azul-800);
+
+  /* Semánticos (cambian con [data-theme="dark"]) */
+  --color-lienzo: var(--color-fondo-lienzo);
+  --color-superficie: var(--color-fondo-superficie);
+  --color-superficie-alt: var(--color-fondo-superficie-alt);
+  --color-primario: var(--color-texto-primario);
+  --color-secundario: var(--color-texto-secundario);
+  --color-suave: var(--color-borde-suave);
+  --color-fuerte: var(--color-borde-fuerte);
+  --color-accion: var(--color-accion-primaria);
+  --color-sobre-accion: var(--color-accion-sobre-primaria);
+  /* Rojo institucional: solo en la franja de identidad (SW-UI-10). */
+  --color-institucional: var(--color-identidad-institucional);
+  --color-ok: var(--color-estado-ok-relleno);
+  --color-ok-fondo: var(--color-estado-ok-fondo);
+  --color-ok-texto: var(--color-estado-ok-texto);
+  --color-alerta: var(--color-estado-alerta-relleno);
+  --color-alerta-fondo: var(--color-estado-alerta-fondo);
+  --color-alerta-texto: var(--color-estado-alerta-texto);
+  --color-sobre-alerta: var(--color-estado-alerta-sobre-relleno);
+  --color-sin-reporte: var(--color-estado-sin-reporte-trazo);
+  --color-sin-reporte-texto: var(--color-estado-sin-reporte-texto);
+  /* Rojo de alarma: solo para el mayday (SW-UI-10). */
+  --color-mayday: var(--color-estado-mayday-relleno);
+  --color-mayday-fondo: var(--color-estado-mayday-fondo);
+  --color-mayday-texto: var(--color-estado-mayday-texto);
+  --color-sobre-mayday: var(--color-estado-mayday-sobre-relleno);
+  --color-mapa-fondo: var(--mapa-fondo);
+  --color-mapa-curva: var(--mapa-curva);
+  --color-mapa-grilla: var(--mapa-grilla);
+  --color-mapa-quebrada: var(--mapa-quebrada);
+}
+
+@layer base {
+  /* Como el body de la maqueta. */
+  html,
+  body {
+    background-color: var(--color-fondo-lienzo);
+    color: var(--color-texto-primario);
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+}

@@ -1,0 +1,881 @@
+> **Exportación de solo lectura** de la ERS, revisión 222 del 30-11-2026.
+> El documento maestro es el doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Ante cualquier diferencia, manda el doc vivo.
+> La exportación omite el diagrama interactivo de arquitectura (sección 5). No editar este archivo: se regenera al cerrar cada hito.
+
+# Especificación de Requerimientos del Sistema — LoRa Beacon
+
+Nov 27, 2026 · @prohibido atraparse
+
+## Control del documento
+
+Versión 0.2, borrador para revisión del autor. La portada institucional (formato UNAB) la agrega el autor; este documento parte en el control de versiones.
+
+| Campo | Valor |
+| --- | --- |
+| Documento | Especificación de Requerimientos del Sistema (hardware y software) |
+| Proyecto | LoRa Beacon: contabilidad de personal y búsqueda RIT para bomberos |
+| Código | LB-SRS |
+| Versión | 0.2 |
+| Estado | Borrador: requisitos en estado "propuesto" salvo los marcados "aprobado" |
+| Norma de referencia | ISO/IEC/IEEE 29148:2018 (estructura StRS, SyRS, SRS) |
+| Autor | Por completar en la portada |
+| Profesor guía | Por asignar |
+| Documentos relacionados | Hitos por versión y catálogo de tareas (claude/hitos-v1-v2-v3.md), Presupuesto de prototipado, Contexto del proyecto, Traspaso de UI, Plan del prototipo de la interfaz del CI (docs/plan-prototipo-ci.md) |
+
+**Revisiones**
+
+| Versión | Fecha | Cambio | Autor del cambio |
+| --- | --- | --- | --- |
+| 0.1 | 27-11-2026 | Primera versión a partir del plan, el presupuesto y las decisiones del 27-11-2026 | Autor, redactado con asistencia de Claude |
+| 0.2 | 28-11-2026 | Consolidación con el presupuesto: UWB del wearable solo TWR (PDoA en el receptor), ficha A.2 de la PCB propia, decisiones D17 y D18 | Autor, redactado con asistencia de Claude |
+| 0.2 | 29-11-2026 | Resolución de conflictos con el contexto: D24–D29, ficha A.2 de la Rev B y Anexo A renumerado, identidad de equipos en B3, SW-INT-03 y 04, repetidor protegido en V1 | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | Decisiones D31–D36 de la interfaz traducidas a requisitos y parámetros | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | D39: stack del servidor local y la interfaz (precisa D6); B4 concretado en REST + SSE; dos pendientes nuevos en H.1 | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | D40: app Android para la tablet y navegador en localhost para la laptop, sin certificados ni dominio; SW-UI-01 reescrito; SIS-INT-04 nuevo (pérdida del enlace interfaz–servidor); H.1 ajustado | Autor, redactado con asistencia de Claude |
+
+**Aprobaciones**
+
+| Rol | Nombre | Fecha | Firma |
+| --- | --- | --- | --- |
+| Autor |  |  |  |
+| Profesor guía |  |  |  |
+
+Regla de versiones: 0.x mientras existan requisitos del núcleo V1 en estado "propuesto"; 1.0 cuando el autor apruebe el núcleo V1. Cada versión agrega una fila a esta tabla y al Anexo H.
+
+## 1. Introducción
+
+### 1.1 Propósito
+
+Este documento fija qué debe cumplir el sistema LoRa Beacon, en hardware y software, de forma verificable e independiente de la plataforma. Es la referencia técnica para construir, probar y evaluar el proyecto de título, y para iteraciones futuras (prototipos comprados, PCB propia, software y presentaciones). Lo leen quien construye y la comisión evaluadora.
+
+### 1.2 Alcance
+
+El sistema entrega al comandante del incidente (CI) contabilidad automática del personal desplegado y, en etapas posteriores, ubicación en estructuras y una herramienta de búsqueda para el equipo RIT. Complementa el Sistema de Comando de Incidentes (SCI) y el PASS; no los reemplaza.
+
+| Versión | Escenario | Contenido | Prioridad |
+| --- | --- | --- | --- |
+| V1 | Forestal | Wearable, repetidor de campo, gateway, interfaz del CI con mapa, cuadrillas y exportación SCI 211/204 | Primera; base de la tesis (H1, SUS) |
+| V2 | Estructural | Registro manual de entrada y salida, piso por barómetro, LoRa en interiores | Etapas finales; dentro de la tesis (H4; H2 retirada, D38) |
+| V3 | Búsqueda RIT | Respondedor UWB en el wearable y receptor RIT | Etapas finales; dentro de la tesis (H3) |
+
+Fuera de alcance: integración con radios de la compañía, servicios en la nube, gestión integral del SCI (formularios 201, 202, 205, 206 y otros), certificación comercial del producto y decisiones automáticas sobre el personal.
+
+### 1.3 Definiciones y abreviaturas
+
+| Término | Significado |
+| --- | --- |
+| CI | Comandante del incidente |
+| SCI | Sistema de Comando de Incidentes |
+| RIT | Equipo de intervención rápida para rescatar a un bombero |
+| PASS | Alarma personal de inmovilidad integrada al equipo del bombero |
+| ERA | Equipo de respiración autónoma |
+| GTO | Grupo de trabajo operativo forestal de la compañía |
+| Nodo base | Hardware común a todos los dispositivos de radio del sistema |
+| Modo | Función que cumple un nodo base: wearable (posición nodo), repetidor o gateway (posición infraestructura, según la conexión USB; D37) o receptor RIT (V3) |
+| Capacidad | Función abstracta de hardware (radio LoRa, GNSS, acelerómetro, etc.) definida en el Anexo B1 |
+| Latido | Mensaje periódico de estado de un nodo |
+| Cuadrilla | Grupo de bomberos con un líder y una tarea, armado por el CI |
+| EIRP | Potencia isotrópica radiada equivalente (potencia de transmisión + ganancia de antena − pérdidas) |
+| Preset | Perfil de modulación de Meshtastic (por ejemplo MediumFast) |
+| EARS | Plantilla de redacción de requisitos "CUANDO … EL SISTEMA DEBE …" |
+| StRS, SyRS, SRS | Requisitos de partes interesadas, del sistema y del software (ISO/IEC/IEEE 29148) |
+| Modo sombra | Operación en incidentes reales en que nadie toma decisiones con el sistema |
+
+### 1.4 Convenciones
+
+**Identificadores.** `NIVEL-DOMINIO-nn`. Un ID nunca se reutiliza; un requisito retirado queda marcado "retirado".
+
+- Niveles: NEC (necesidad), SIS (sistema), HW (hardware), SW (software).
+- Dominios: CON contabilidad, UBI ubicación, RIT búsqueda, ASG asignación, UI interfaz, RAD radio, ENE energía, AMB ambiental y físico, REG regulatorio, DAT datos, SEG seguridad de las personas, MNT mantenimiento, INT interfaces.
+
+**Redacción.** Plantilla EARS en español, un requisito por enunciado. DEBE = obligatorio; DEBERÍA = recomendado; PUEDE = opcional.
+
+**Atributos de cada requisito.**
+
+| Atributo | Valores |
+| --- | --- |
+| Ver. | V1, V2, V3 |
+| Verificación | I inspección, A análisis, D demostración, E ensayo |
+| Confianza | Ver. verificado con fuente, Inf. inferencia, Lim. evidencia limitada, PV por verificar |
+| Estado | Propuesto, Aprobado, Implementado, Verificado |
+| Traza | Necesidad (NEC), hipótesis (H1–H4, UX) y tarea del plan |
+
+**Independencia de plataforma.** Los capítulos 3, 4 y 7 nombran capacidades, nunca componentes. Los componentes aparecen solo en el capítulo 6 y en el Anexo A. Cambiar de plataforma es escribir una ficha nueva en el Anexo A.
+
+**Parámetros.** Los valores ajustables tienen nombre y viven en la tabla 4.1; los requisitos los citan por nombre.
+
+## 2. Contexto operacional
+
+Capítulo informativo, no normativo: describe quién usa el sistema y en qué situaciones, para justificar los requisitos.
+
+### 2.1 Partes interesadas
+
+| Actor | Rol frente al sistema |
+| --- | --- |
+| Comandante del incidente (CI) | Asigna cuadrillas y tareas; usa el mapa para contabilidad y trazabilidad del personal |
+| Ayudante general | Apoya al CI operando la interfaz |
+| Operador de RF | Instala repetidores y el gateway; vigila el estado de la red |
+| Bombero | Porta el wearable; activa el mayday |
+| Líder de cuadrilla | Bombero designado líder de su cuadrilla en el sistema |
+| Equipo RIT | Busca a un bombero caído (V3) |
+| Comandancia | Autoriza el uso en incidentes y entrenamientos |
+| Comité de ética de la universidad | Autoriza los ensayos con personas y el tratamiento de datos |
+| SUBTEL | Regula el uso del espectro (LoRa y UWB) |
+| Fabricantes de EPP (MSA, chaquetón) | Se pronuncian sobre el montaje del accesorio |
+
+### 2.2 Escenarios operacionales
+
+**V1 Forestal (prioritario).** Hasta 20 bomberos de una compañía (\~70 voluntarios) desplegados en terreno abierto o quebradas, a distancias de más de 200 m del puesto de mando. El operador de RF instala uno o más repetidores en un carro o en trípode en zona segura. El gateway queda en el puesto de mando, conectado a una laptop; el CI ve el mapa en la laptop o en una tablet por WiFi local. No hay internet ni red celular asegurada. Los despliegues son largos y sin recambio de ERA.
+
+**V2 Estructural.** Domicilios (≤ 50 m) e industrias (≤ 100 m). El GNSS no sirve en el interior: la ubicación combina el último fix exterior, el registro manual de entrada y salida en la tablet y el piso por barómetro diferencial. Pruebas en el cuartel de 3 pisos y la casa de humo con fuego real.
+
+**V3 Búsqueda RIT.** Ante un mayday, el equipo RIT se acerca con la intensidad de la señal LoRa y la última ubicación, y recorre los últimos metros con un receptor que muestra distancia y dirección (UWB).
+
+### 2.3 Supuestos y dependencias
+
+- La compañía opera con el SCI oficial de Bomberos de Chile; el sistema se suma a ese procedimiento.
+- La disciplina de los bomberos asegura el modo correcto de cada nodo (interruptor tapado y marcado).
+- Los mapas de la jurisdicción y de la zona de apoyo se descargan antes de su uso. La laptop del servidor local y sus cargadores ya existen en el puesto de mando (29-11-2026).
+- Dependencias externas: autorización de la comandancia y del comité de ética, respuesta de MSA y del fabricante del chaquetón, permiso experimental de SUBTEL para UWB (V3) fuera del laboratorio.
+- El wearable es un accesorio autónomo: no se empareja a teléfonos ni radios.
+
+## 3. Requisitos de las partes interesadas (StRS)
+
+Las necesidades dicen qué quiere cada actor, en sus términos. Cada requisito del sistema traza a al menos una necesidad (Anexo D).
+
+| ID | Actor | Necesidad | Ver. |
+| --- | --- | --- | --- |
+| NEC-01 | CI | Saber en todo momento quién está desplegado, desde cuándo y si reporta actividad reciente | V1 |
+| NEC-02 | CI | Enterarse de inmediato de un mayday o de un bombero inmóvil, con su última ubicación | V1 |
+| NEC-03 | CI | Ver en un mapa dónde está aproximadamente cada bombero&#32; | V1 |
+| NEC-04 | CI | Armar cuadrillas, designar líder y asignar tareas sin que el sistema bloquee la operación | V1 |
+| NEC-05 | CI | Contar con el registro de llegadas y asignaciones del incidente sin escribirlo dos veces (SCI 211 y 204) | V1 |
+| NEC-06 | Ayudante general | Operar la interfaz de forma intuitiva, sin capacitación extensa | V1 |
+| NEC-07 | Operador de RF | Instalar repetidores rápido y ver su estado (batería, alimentación, señal) | V1 |
+| NEC-08 | Bombero | Portar el dispositivo sin modificar el EPP ni sumar tareas, y pedir ayuda con guantes | V1 |
+| NEC-09 | Bombero | Que el dispositivo no agregue un riesgo (térmico, de batería o de enganche) | V1 |
+| NEC-10 | Todos | Que el sistema funcione sin internet ni red celular | V1 |
+| NEC-11 | Comandancia y comité de ética | Que los datos personales se traten y retengan según política y ley | V1 |
+| NEC-12 | SUBTEL / autor | Operar dentro de la norma de espectro | V1 |
+| NEC-13 | CI | Saber quién entró y salió de una estructura | V2 |
+| NEC-14 | CI / RIT | Saber en qué piso está un bombero | V2 |
+| NEC-15 | RIT | Llegar a un bombero caído con distancia y dirección en los últimos metros | V3 |
+| NEC-16 | Autor | Medir las hipótesis H1–H4 y la usabilidad con datos registrados por el sistema | V1–V3 |
+
+## 4. Requisitos del sistema (SyRS)
+
+La especificación tiene 116 requisitos vigentes: 58 del sistema (este capítulo), 22 de hardware y 36 de software (SW-CON-04, SIS-UBI-04, HW-UBI-03 y HW-UBI-04 están retirados); 99 son de V1, 9 de V2 y 8 de V3. Los R1–R16 del plan se conservan con nuevo ID (Anexo E) y quedan "Aprobado (plan)"; los nuevos quedan "Propuesto".
+
+### 4.1 Parámetros
+
+| Parámetro | Valor inicial | Fuente | Conf. |
+| --- | --- | --- | --- |
+| T\_latido | 60 s | Plan | Inf. |
+| T\_reposo | 300 s | Plan | Inf. |
+| T\_mín (intervalo mínimo por bombero) | \~43 s con MediumFast; se recalcula por preset | Plan, Anexo C | Inf. |
+| D\_mov (movimiento que dispara posición) | 12 m | Autor (R5 decía 30 m) | Inf. |
+| T\_inmóvil | 150 s | Autor (R3 decía 30 s) | Inf. |
+| T\_mayday (pulsación sostenida) | 2 s | Plan (tarea 1.6) | Inf. |
+| T\_zona (alerta de tiempo en zona) | Lo fija el CI por incidente | Autor | — |
+| T\_rastro (recorrido visible) | 30 min por defecto; el CI elige 30 min, 1 h, 3 h o todo. Solo limita lo dibujado: el registro guarda todo el incidente (SIS-DAT-03) | Autor (29-11) | — |
+| T\_tel (telemetría de batería) | 300 s wearable; 600 s repetidor | Propuesta | PV |
+| U\_term (alerta térmica interna) | 60 °C | Plan (R8) | Ver. |
+| B\_baja | 20 % | Plan (R9) | Inf. |
+| U\_canal (uso máximo del canal) | 25 % | Plan (blog técnico) | Lim. |
+| EIRP\_máx | 27 dBm | SUBTEL, Res. 1985 | Ver. |
+| M\_desv (margen de desvanecimiento) | 5 dB | Hernández Ortiz et al. 2026 | Lim. |
+| M\_obst (margen por concreto, V2) | 10–15 dB | Hernández Ortiz et al. 2026 | Lim. |
+| R\_uwb (V3) | ≥ 15 m a través de 1 muro | Plan | PV |
+| N\_bomberos | 20 por incidente | Contexto operativo | Ver. |
+| T\_cancel (pulsación que cancela un mayday) | 5 s | Autor (D31); por validar en T1.6 | PV |
+| T\_bloqueo (desde la activación, sin aceptar cancelación) | 5 s | Autor (D31); por validar en T1.6 | PV |
+
+### 4.2 Contabilidad (CON)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-CON-01 | CUANDO un wearable asignado pase T\_latido sin enviar estado, EL SISTEMA DEBE marcarlo SIN REPORTE en la interfaz dentro de 5 s. | V1 | E | Inf. | Aprobado (plan) | NEC-01; T1.3 |
+| SIS-CON-02 | CUANDO un bombero active el mayday, EL SISTEMA DEBE mostrar una alarma prioritaria con nombre, cuadrilla, última posición (y, en V2, la última entrada del registro manual, SIS-UBI-08) en menos de 10 s de extremo a extremo. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3, T2.2 |
+| SIS-CON-03 | CUANDO el wearable no detecte movimiento durante T\_inmóvil, EL WEARABLE DEBE enviar una alerta de inmovilidad. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3 |
+| SIS-CON-04 | CUANDO un nodo reporte por primera vez en un incidente abierto, EL SISTEMA DEBE registrar su llegada con hora y nodo. | V1 | D | Inf. | Propuesto | NEC-05 |
+| SIS-CON-05 | EL SISTEMA DEBE mostrar, por bombero, el tiempo desplegado desde su asignación al incidente; CUANDO supere T\_zona, DEBE alertar al CI. | V1 | D | — | Propuesto | NEC-01 |
+| SIS-CON-06 | CUANDO la temperatura interna de un wearable supere U\_term, EL SISTEMA DEBE mostrar una alerta térmica de ese bombero. | V1 | E | Ver. | Aprobado (plan) | NEC-09; T5.3 |
+| SIS-CON-07 | CUANDO la batería de un nodo baje de B\_baja, EL SISTEMA DEBE avisar en la interfaz antes del despliegue y DEBERÍA avisar también durante el incidente. | V1 | D | Inf. | Aprobado (plan) | NEC-07; T1.3 |
+| SIS-CON-08 | EL SISTEMA DEBE mostrar el modo de cada nodo (wearable, repetidor, gateway) según lo informe el propio nodo. | V1 | D | Inf. | Propuesto | NEC-07 |
+| SIS-CON-09 | CUANDO un operador reconozca una alarma, EL SISTEMA DEBE registrar la hora y el perfil de quien la reconoció. | V1 | D | Inf. | Propuesto | NEC-16 |
+| SIS-CON-10 | CUANDO el gateway reciba la cancelación de un mayday, EL SISTEMA DEBE mostrarlo como "cancelado por bombero" sin retirarlo y registrar la hora y el equipo que lo canceló; un mayday cancelado solo se cierra según SIS-CON-11. | V1 | D | Inf. | Aprobado (decisión 30-11) | NEC-02, NEC-16; D31 |
+| SIS-CON-11 | CUANDO un operador cierre un mayday (activo, reconocido o cancelado por bombero), LA INTERFAZ DEBE exigir que elija "Confirmado por" (radiofrecuencia, visual, por compañero u otro con texto obligatorio) antes de habilitar el botón "Emergencia superada", única forma de cerrarlo, y EL SISTEMA DEBE registrar hora, perfil y vía de confirmación. Reconocer la alarma (SIS-CON-09) no la cierra. | V1 | D | Inf. | Aprobado (decisión 30-11) | NEC-02, NEC-16; D31 |
+
+### 4.3 Ubicación (UBI)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-UBI-01 | CUANDO el wearable se mueva más de D\_mov desde el último reporte, EL WEARABLE DEBE enviar su posición respetando T\_mín; SI está quieto, cada T\_reposo. | V1 | E | Inf. | Aprobado (plan) | NEC-03; H1; T2.2 |
+| SIS-UBI-02 | EL SISTEMA DEBE mostrar la antigüedad de la última posición de cada bombero. | V1 | D | Inf. | Propuesto | NEC-03 |
+| SIS-UBI-03 | EL SISTEMA DEBE mostrar el recorrido de cada bombero durante T\_rastro. | V1 | D | Inf. | Propuesto | NEC-03 |
+| SIS-UBI-04 | CUANDO un wearable cruce el ancla de acceso, EL SISTEMA DEBE registrar entrada o salida, hora y ancla, y actualizar el conteo de personal en zona de peligro, con ≥ 99 % de cruces correctos. | V2 | E | Inf. | Retirado (D38) | NEC-13; H2; T3.2 |
+| SIS-UBI-05 | EL SISTEMA DEBE estimar el piso de cada bombero dentro de una estructura por barómetro diferencial, con ≥ 90 % de acierto. | V2 | E | Lim. | Propuesto | NEC-14; H4; T3.3 |
+| SIS-UBI-06 | MIENTRAS un bombero esté dentro de una estructura, EL SISTEMA DEBE mostrar su última posición exterior, su último acceso y su piso estimado. | V2 | D | Inf. | Propuesto | NEC-13, NEC-14 |
+| SIS-UBI-07 | EL SISTEMA DEBE mostrar y exportar las coordenadas en UTM con datum WGS-84, incluida la última posición de la alarma de mayday; la zona UTM y la cantidad de dígitos se fijan tras validarlas con el GTO. | V1 | I | PV | Aprobado (decisión 30-11) | NEC-03; D36; T0.7 |
+| SIS-UBI-08 | CUANDO un bombero entre o salga de una estructura, LA INTERFAZ DEBE permitir registrar a mano la entrada o salida, con hora, acceso y perfil de quien registra, y actualizar el conteo de personal en zona de peligro (D38). | V2 | D | Inf. | Aprobado (decisión 30-11) | NEC-13; D38 |
+
+### 4.4 Búsqueda RIT (RIT)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-RIT-01 | CUANDO se active un mayday o el RIT lo solicite, EL WEARABLE DEBE habilitar el respondedor UWB en modo búsqueda. | V3 | D | Inf. | Aprobado (plan) | NEC-15; T4.2 |
+| SIS-RIT-02 | CUANDO el receptor RIT esté a menos de R\_uwb, EL RECEPTOR DEBE mostrar la distancia (resolución 0,1 m) y una flecha, y emitir un tono proporcional a la distancia. | V3 | E | Lim. | Aprobado (plan) | NEC-15; H3; T4.2 |
+| SIS-RIT-03 | CUANDO haya un mayday, EL RECEPTOR DEBE mostrar la última posición y la intensidad de señal LoRa del wearable para la aproximación. | V3 | D | Inf. | Propuesto | NEC-15 |
+| SIS-RIT-04 | EL SISTEMA DEBE reducir el tiempo de localización del RIT frente a la búsqueda sin receptor, con diferencia estadísticamente significativa. | V3 | E | Inf. | Aprobado (plan) | NEC-15; H3; T4.3 |
+
+### 4.5 Radio (RAD)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-RAD-01 | EL SISTEMA DEBE cifrar todo el tráfico en un canal privado; nunca en el canal por defecto de Meshtastic. | V1 | I | Ver. | Aprobado (plan) | NEC-11; T1.1 |
+| SIS-RAD-02 | EL SISTEMA DEBE entregar al gateway ≥ 95 % de las posiciones enviadas en escenario forestal con hasta N\_bomberos wearables. | V1 | E | Inf. | Aprobado (plan) | NEC-03; H1; T2.2 |
+| SIS-RAD-03 | EL SISTEMA DEBE mantener el uso del canal bajo U\_canal con N\_bomberos wearables, los repetidores y el gateway. | V1 | A, E | Lim. | Propuesto | NEC-01; T1.5 |
+| SIS-RAD-04 | EL SISTEMA DEBE diseñar cada enlace con un margen de al menos M\_desv sobre la sensibilidad del preset (V1) y M\_desv + M\_obst en interiores (V2). | V1, V2 | A | Lim. | Propuesto | NEC-03; Anexo C |
+
+### 4.6 Interfaz y usabilidad (UI)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-UI-01 | LA INTERFAZ DEBE mostrar a los N\_bomberos en una pantalla de tablet sin desplazamiento, con alarmas visibles a 1 m. | V1 | D | Inf. | Aprobado (plan) | NEC-01, NEC-06; T1.4 |
+| SIS-UI-02 | LA INTERFAZ DEBE obtener una puntuación SUS ≥ 70 con 5 o más CI o capitanes en escenario simulado. | V1 | E | Inf. | Aprobado (plan) | NEC-06; UX; T6.2 |
+| SIS-UI-03 | EL WEARABLE DEBE informar su estado sin pantalla: LED y vibración o tono para enlace OK, batería baja y mayday enviado. | V1 | D | Inf. | Aprobado (plan) | NEC-08; T1.6 |
+| SIS-UI-04 | EL WEARABLE DEBE activar el mayday con una pulsación sostenida de T\_mayday, operable con guantes. | V1 | E | Inf. | Propuesto | NEC-02, NEC-08; T1.6 |
+| SIS-UI-05 | CUANDO se asigne un wearable en el cuartel o en el incidente, EL SISTEMA DEBE permitirlo desde el gateway o la tablet (con un código), sin app ni cables. | V1 | D | Inf. | Aprobado (plan) | NEC-08; T1.6 |
+| SIS-UI-06 | CUANDO un mayday esté activo, hayan pasado T\_bloqueo desde su activación y se haya soltado el botón, EL WEARABLE DEBE aceptar una nueva pulsación sostenida de T\_cancel como cancelación y enviarla al gateway, también si el mayday ya fue reconocido. La pulsación que activó el mayday NO DEBE cancelarlo, aunque dure más de T\_cancel. | V1 | E | PV | Aprobado (decisión 30-11) | NEC-02, NEC-08; D31; T1.6 |
+
+### 4.7 Interfaces y autonomía (INT)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-INT-01 | EL SISTEMA DEBE funcionar sin internet ni red celular. | V1 | D | Ver. | Aprobado (plan) | NEC-10 |
+| SIS-INT-02 | EL WEARABLE DEBE operar de forma autónoma, sin emparejarse a teléfono, radio ni otro equipo. | V1 | I | Ver. | Aprobado (plan) | NEC-08 |
+| SIS-INT-03 | CUANDO se pierda la conexión entre el nodo gateway y el servidor local, EL SISTEMA DEBE indicarlo en la interfaz dentro de 5 s y reanudar la ingesta al reconectar sin perder eventos ya almacenados. | V1 | E | Inf. | Propuesto | NEC-01 |
+| SIS-INT-04 | CUANDO la interfaz pierda la conexión con el servidor local, LA INTERFAZ DEBE indicarlo dentro de 5 s con el tiempo transcurrido, en un aviso distinto del de SIS-INT-03, marcar como antiguos los datos que siguen en pantalla y, al reconectarse sola, traer las actualizaciones pendientes. | V1 | E | Inf. | Propuesto | NEC-01, NEC-10; D40 |
+
+### 4.8 Datos (DAT)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-DAT-01 | CUANDO se cierre un incidente, EL SISTEMA DEBE exportar el registro y aplicar la política de retención. | V1 | D | Inf. | Aprobado (plan) | NEC-11 |
+| SIS-DAT-02 | CUANDO se cierre un incidente, EL SISTEMA DEBE exportar el control de recursos (llegadas) y las asignaciones en el formato de los formularios SCI 211 y SCI 204 que usa Bomberos de Chile. | V1 | I | PV | Aprobado (decisión 27-11) | NEC-05 |
+| SIS-DAT-03 | EL SISTEMA DEBE registrar cada evento recibido con hora de envío y de recepción, RSSI, SNR y saltos, para medir las hipótesis. | V1 | I | Ver. | Propuesto | NEC-16 |
+| SIS-DAT-04 | EL SISTEMA DEBE tratar los datos personales de los voluntarios con consentimiento informado, datos mínimos y la política aprobada por el comité de ética. | V1 | I | PV | Propuesto | NEC-11; T0.2 |
+
+### 4.9 Seguridad de las personas (SEG)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-SEG-01 | MIENTRAS el sistema opere en modo sombra, LA INTERFAZ DEBE indicarlo de forma permanente, y nadie toma decisiones operativas con él. | V1 | I | Inf. | Aprobado (plan) | NEC-09; T6.1 |
+| SIS-SEG-02 | EL WEARABLE DEBE montarse sin modificar el EPP ni el ERA, en una ubicación aprobada por la compañía. El montaje forestal se definirá con voluntarios y líderes del GTO y con las autoridades del cuerpo; la mochila de hidratación (tipo Camelbak) que usan los bomberos forestales es una opción por verificar. | V1 | I | PV | Propuesto | NEC-08; T0.3, T5.2 |
+| SIS-SEG-03 | EL WEARABLE DEBE cortar la carga y avisar CUANDO la temperatura interna supere U\_term. | V2 | E | Ver. | Propuesto | NEC-09; T5.3b |
+| SIS-SEG-04 | EL WEARABLE NO DEBE presentar partes salientes que puedan engancharse en vegetación o estructuras. | V1 | I | Inf. | Propuesto | NEC-09 |
+
+### 4.10 Ambientales y físicos (AMB)
+
+Valores propuestos en la v0.1 y aprobados por el autor el 27-11-2026; no vienen de una norma.
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-AMB-01 | EL WEARABLE DEBE operar entre −5 °C y +50 °C de ambiente. | V1 | E | — | Aprobado (autor) | NEC-09 |
+| SIS-AMB-02 | EL WEARABLE Y EL REPETIDOR DEBEN resistir un chorro de agua sin dejar de operar (equivalente a IP65). | V2 | E | — | Aprobado (autor) | NEC-09; T5.2 |
+| SIS-AMB-03 | EL WEARABLE DEBERÍA pesar 150 g o menos con batería y carcasa. | V1 | I | — | Aprobado (autor) | NEC-08 |
+| SIS-AMB-04 | EL WEARABLE DEBE seguir operando tras una caída de 1,5 m sobre superficie dura. | V1 | E | — | Aprobado (autor) | NEC-09 |
+| SIS-AMB-05 | EL WEARABLE, BAJO EL CHAQUETÓN, DEBE seguir transmitiendo durante los ensayos de Clase I (100 °C, 25 min) y Clase II (160 °C, 15 min) de NIST. | V2 | E | Ver. | Aprobado (plan) | NEC-09; T5.3 |
+
+### 4.11 Energía (ENE)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-ENE-01 | EL WEARABLE DEBE operar al menos 12 h con el perfil real de mensajes. | V1 | A, E | Inf. | Aprobado (plan) | NEC-08; T5.4 |
+| SIS-ENE-02 | EL REPETIDOR DEBE operar al menos 4 h con su batería y de forma continua con 12 V del carro. | V1 | E | — | Aprobado (autor) | NEC-07 |
+| SIS-ENE-03 | CADA NODO DEBE informar nivel de batería y si está con alimentación externa cada T\_tel. | V1 | D | Ver. | Propuesto | NEC-07 |
+
+### 4.12 Regulatorios (REG)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-REG-01 | CADA combinación de radio y antena DEBE declarar su EIRP calculado con la potencia medida, y este DEBE ser ≤ EIRP\_máx en 915–928 MHz. | V1 | A, I | Ver. | Propuesto | NEC-12; T1.1 |
+| SIS-REG-02 | EL SISTEMA NO DEBE emitir UWB fuera del laboratorio sin el permiso experimental de SUBTEL. | V3 | I | Ver. | Aprobado (plan) | NEC-12; T0.5 |
+| SIS-REG-03 | EL SISTEMA DEBE cumplir la Ley 21.719 de protección de datos personales según su vigencia. | V1 | I | PV | Propuesto | NEC-11 |
+
+### 4.13 Mantenimiento (MNT)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
+| --- | --- | --- | --- | --- | --- | --- |
+| SIS-MNT-01 | Cambiar de plataforma de hardware NO DEBE requerir modificar los requisitos de los capítulos 3, 4 y 7; solo una ficha nueva del Anexo A. | V1 | I | — | Aprobado (autor) | Principio rector |
+| SIS-MNT-02 | LA CONFIGURACIÓN de todos los nodos DEBE reproducirse desde un archivo versionado. | V1 | D | Inf. | Propuesto | T1.1 |
+| SIS-MNT-03 | EL FIRMWARE DEBERÍA actualizarse sin abrir la carcasa. | V1 | D | Inf. | Propuesto | — |
+
+## 5. Arquitectura de referencia
+
+Capítulo informativo. En V1 la información va del wearable a la interfaz pasando por cuatro piezas, y cada paso está definido por un contrato del Anexo B.
+
+&#91;embedded content: arquitectura V1 · 4 piezas en cadena, 2 más en etapas finales\]
+
+El wearable reporta por la malla, el repetidor extiende el alcance y el gateway entrega al servidor local, que alimenta la interfaz. El barómetro (V2) y el receptor RIT (V3) se suman a la misma malla sin cambiar los contratos; el ancla pasó a brainstorming (D38).
+
+## 6. Requisitos de hardware
+
+Todo el hardware de radio parte de un nodo base común; cada modo agrega lo suyo. Los requisitos nombran capacidades (Anexo B1); la implementación concreta de cada plataforma está en el Anexo A.
+
+### 6.1 Nodo base (todas las versiones)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-RAD-01 | EL NODO BASE DEBE contar con radio LoRa en 915–928 MHz, potencia configurable y compatible con los presets de Meshtastic. | V1 | I | Ver. | Aprobado (autor) |
+| HW-UBI-01 | EL NODO BASE DEBE contar con receptor GNSS. | V1 | I | Ver. | Aprobado (autor) |
+| HW-CON-01 | EL NODO BASE DEBE contar con acelerómetro capaz de detectar inmovilidad. | V1 | E | Ver. | Aprobado (autor) |
+| HW-SEG-01 | EL NODO BASE DEBE medir su temperatura interna con resolución de 1 °C o mejor. | V1 | E | Inf. | Propuesto |
+| HW-UI-01 | EL NODO BASE DEBE tener un botón operable con guantes. | V1 | E | Inf. | Propuesto |
+| HW-UI-02 | EL NODO BASE DEBE tener indicador luminoso y vibración o tono. | V1 | I | Inf. | Aprobado (plan) |
+| HW-ENE-01 | EL NODO BASE DEBE tener batería recargable con medición de nivel. | V1 | I | Ver. | Propuesto |
+| HW-INT-01 | EL NODO BASE DEBE tener un selector físico de modo, tapado y marcado, con dos posiciones: nodo (wearable) e infraestructura (D37). | V1 | I | — | Aprobado (autor) |
+| HW-INT-02 | EL NODO BASE DEBE tener un puerto USB para conexión al servidor local, configuración y firmware. | V1 | I | Ver. | Propuesto |
+| HW-UBI-02 | EL NODO BASE DEBE admitir un barómetro. | V2 | I | Ver. | Aprobado (autor) |
+| HW-RIT-01 | EL NODO BASE DEBE admitir un módulo UWB con medición de distancia (TWR); el ángulo (PDoA) lo mide solo el receptor RIT (HW-RIT-02). | V3 | I | Ver. | Aprobado (plan) |
+
+### 6.2 Por modo
+
+**Wearable**
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-ENE-02 | LA BATERÍA DEL WEARABLE DEBE dimensionarse para SIS-ENE-01 con el consumo medido. | V1 | A | Inf. | Propuesto |
+| HW-AMB-01 | LA CARCASA DEL WEARABLE DEBE cumplir SIS-AMB-01, 03 y 04 y, en V2, SIS-AMB-02 y 05. | V1 | E | PV | Propuesto |
+| HW-SEG-02 | EL MONTAJE DEL WEARABLE DEBE cumplir SIS-SEG-02 y SIS-SEG-04. | V1 | I | PV | Propuesto |
+
+**Repetidor de campo**
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-RAD-02 | EL REPETIDOR DEBE usar una antena omnidireccional externa con conector tipo N y cable corto, con ganancia tal que cumpla SIS-REG-01. | V1 | A, I | Ver. | Propuesto |
+| HW-RAD-03 | EL REPETIDOR DEBERÍA instalarse con la antena a 3 m o más de altura, separada al menos 1 m de las antenas de radio del carro. | V1 | E | Inf. | Propuesto |
+| HW-RAD-04 | EL REPETIDOR PUEDE incluir un filtro de 915 MHz en la entrada si las pruebas muestran interferencia de las radios del carro. | V1 | E | PV | Propuesto |
+| HW-ENE-03 | EL REPETIDOR DEBE aceptar 12 V del carro y batería propia para SIS-ENE-02. | V1 | E | — | Aprobado (autor) |
+| HW-AMB-02 | EN V1, EL REPETIDOR DEBE instalarse protegido (dentro del carro o bajo techo, con solo la antena afuera) y en trípode solo con buen tiempo; EN V2, DEBE montarse en el techo del carro (base magnética) o en trípode y cumplir SIS-AMB-02 (D29). | V1 | D | Inf. | Propuesto |
+
+**Gateway y servidor local**
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-INT-03 | EL NODO GATEWAY DEBE conectarse por USB al servidor local y alimentarse por él, con antena externa como la del repetidor. | V1 | D | Inf. | Propuesto |
+| HW-INT-04 | EL SERVIDOR LOCAL (laptop) DEBE tener USB, poder ofrecer una red WiFi local y operar con batería o 12 V durante todo el incidente. | V1 | D | Inf. | Propuesto |
+
+**Ancla de acceso (V2)** — retirada a brainstorming el 30-11-2026 (D38); sus requisitos quedan como retirados.
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-UBI-03 | EL ANCLA DEBE detectar el paso de un wearable por un acceso y su sentido (entrada o salida), a menos de 2 m. | V2 | E | Inf. | Retirado (D38) |
+| HW-UBI-04 | EL ANCLA DEBERÍA ser un nodo base en modo ancla, con BLE y UWB. | V2 | I | Inf. | Retirado (D38) |
+
+**Receptor RIT (V3)**
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| HW-RIT-02 | EL RECEPTOR RIT DEBE tener UWB con TWR y PDoA, pantalla legible con guantes y tono audible con ERA puesto. | V3 | E | Inf. | Propuesto |
+
+### 6.3 Etapas de hardware
+
+| Etapa | Plataforma | Carcasa | Uso |
+| --- | --- | --- | --- |
+| Rev A: prototipo comprado | Kit WisBlock (ficha A.1) | PETG o ASA impreso; caja comercial IP67 para el modo sombra forestal (D25) | V1 completa: banco, cobertura y ejercicio H1 |
+| Rev A extendida | WisBlock + barómetro + UWB por cable | PETG o ASA | V2 y V3 en laboratorio, cuartel y casa de humo |
+| Rev B: base propia | Base propia con módulos WisBlock, energía LiFePO4 y DWM3001C (ficha A.2) | Por escenario (D25): caja comercial IP67 en forestal; ULTEM 9085 + aislación en estructural | Validar energía, UWB integrado y montaje; plataforma final de la tesis, con los ensayos térmicos T5.3 y T5.3b (D23); modo sombra solo con carcasa resistente (D24) |
+| Rev C: PCB propia | Ficha A.3: todos los chips en una placa (KiCad) | ULTEM 9085 + aislación | Trabajo futuro (D23) |
+
+## 7. Requisitos de software
+
+El software tiene tres piezas: el firmware de los nodos, la ingesta con el motor de estados en el servidor local y la interfaz web local. Se comunican solo por los contratos del Anexo B.
+
+### 7.1 Firmware de los nodos
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| SW-RAD-01 | EL FIRMWARE DEBE basarse en Meshtastic y conservar compatibilidad de protocolo con nodos Meshtastic estándar. | V1 | D | Inf. | Propuesto |
+| SW-RAD-02 | EL FIRMWARE DEBE configurarse con región ANZ, canal privado con clave propia, preset del Anexo C y potencia que cumpla SIS-REG-01. | V1 | I | Ver. | Aprobado (plan) |
+| SW-INT-01 | AL ARRANCAR, EL FIRMWARE DEBE leer el selector de modo, aplicar el rol que corresponde (Anexo A.4) e informar el modo en cada latido. En la posición infraestructura, DEBE actuar como gateway mientras tenga una conexión USB de datos con el servidor local y como repetidor en caso contrario; la sola alimentación por USB no lo hace gateway (D37). | V1 | D | PV | Propuesto |
+| SW-CON-01 | EL FIRMWARE DEBE detectar la inmovilidad con el acelerómetro y generar el evento de SIS-CON-03. | V1 | E | PV | Propuesto |
+| SW-CON-02 | CUANDO se active el mayday, EL FIRMWARE DEBE enviarlo como mensaje directo al nodo gateway con confirmación de extremo a extremo (want\_ack) y avisar al bombero por vibración o tono al recibirla; si no llega tras los reintentos de Meshtastic, DEBE repetirlo cada T\_latido hasta la confirmación. Además, DEBE difundir el mayday en el canal privado como respaldo (D28). El wearable aprende el node\_id y la clave pública del gateway cuando este los anuncia al abrir el incidente (D27). | V1 | E | Ver. | Propuesto |
+| SW-UBI-01 | EL FIRMWARE DEBE enviar posiciones según SIS-UBI-01. | V1 | E | Inf. | Aprobado (plan) |
+| SW-ENE-01 | EL FIRMWARE DEBE enviar telemetría de batería, voltaje, uso del canal y temperatura interna cada T\_tel. | V1 | D | Ver. | Propuesto |
+| SW-UBI-02 | EL FIRMWARE DEBE enviar la presión barométrica para el cálculo de piso diferencial. | V2 | D | Inf. | Propuesto |
+| SW-RIT-01 | EL FIRMWARE DEBE activar el respondedor UWB según SIS-RIT-01 y el receptor DEBE cumplir SIS-RIT-02 y 03. | V3 | E | Inf. | Propuesto |
+| SW-INT-03 | CUANDO se asigne un wearable a un incidente, EL SISTEMA DEBE comprobar que tiene el node\_id y la clave pública del gateway, y avisar si faltan (D28). | V1 | D | Inf. | Propuesto |
+| SW-INT-04 | AL ABRIR un incidente, EL NODO GATEWAY DEBE anunciar su node\_id y su clave pública en el canal privado (D27). | V1 | D | Inf. | Propuesto |
+| SW-CON-05 | CUANDO el wearable acepte una cancelación (SIS-UI-06), EL FIRMWARE DEBE dejar de repetir el mayday y enviar la cancelación por el mismo camino que el mayday: mensaje directo con confirmación y difusión de respaldo (D28). | V1 | E | Inf. | Propuesto |
+
+### 7.2 Ingesta y motor de estados (servidor local)
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| SW-DAT-01 | LA INGESTA DEBE leer los paquetes del nodo gateway por puerto serie y guardarlos en la tabla evento (Anexo B3) con los campos de SIS-DAT-03. | V1 | E | Inf. | Aprobado (plan) |
+| SW-CON-03 | EL MOTOR DE ESTADOS DEBE calcular el estado de cada bombero (OK, sin reporte, inmóvil, mayday, alerta térmica, batería baja) a partir de los eventos y los parámetros de 4.1. | V1 | E | Inf. | Aprobado (plan) |
+| SW-CON-04 | Retirado el 27-11-2026: Meshtastic entrega la confirmación al wearable de forma nativa en los mensajes directos (ver SW-CON-02). | V1 | E | Inf. | Retirado |
+| SW-INT-02 | LA INGESTA DEBE cumplir SIS-INT-03 ante desconexiones del puerto serie. | V1 | E | Inf. | Propuesto |
+| SW-DAT-02 | EL ESQUEMA DE DATOS DEBE versionarse y migrarse sin pérdida de registros. | V1 | I | Inf. | Propuesto |
+| SW-UBI-03 | EL MOTOR DE ESTADOS DEBE estimar el piso con la diferencia de presión entre el wearable y una referencia en el puesto de mando. | V2 | E | Lim. | Propuesto |
+
+### 7.3 Interfaz web local
+
+| ID | Requisito | Ver. | Verif. | Conf. | Estado |
+| --- | --- | --- | --- | --- | --- |
+| SW-UI-01 | EL SERVIDOR LOCAL DEBE entregar los datos y recibir las acciones de la interfaz por la red WiFi local, sin internet ni red celular. LA INTERFAZ DEBE funcionar en el navegador de la laptop del servidor y en una app Android instalada a mano en la tablet, que trae la interfaz incluida y encuentra el servidor en la red local sin que nadie escriba una dirección (D40). | V1 | D | Inf. | Propuesto |
+| SW-UI-02 | AL INICIAR, LA INTERFAZ DEBE pedir elegir un perfil (CI, ayudante general, operador de RF) sin contraseña. En V1 los perfiles tienen los mismos permisos. | V1 | D | — | Aprobado (autor) |
+| SW-UI-03 | LA INTERFAZ DEBERÍA abrir en vista operativa para el CI y el ayudante, y en vista técnica (señal, uso del canal, batería de repetidores) para el operador de RF. | V1 | D | — | Propuesto |
+| SW-UI-04 | LA INTERFAZ DEBE mostrar un mapa con mapas descargados previamente de la jurisdicción y la zona de apoyo; fuera de cobertura, DEBE mostrar las posiciones sobre una grilla UTM con datum WGS-84 (D36). | V1 | D | Inf. | Propuesto |
+| SW-UI-05 | EL MAPA DEBE mostrar bomberos con su estado, repetidores con batería y alimentación, y el puesto de mando. | V1 | D | Inf. | Propuesto |
+| SW-UI-06 | LA INTERFAZ DEBE mostrar tarjetas agrupadas por cuadrilla, con el líder primero. | V1 | D | Inf. | Propuesto |
+| SW-ASG-01 | CUANDO un operador seleccione uno o más bomberos en el mapa o en la lista, LA INTERFAZ DEBE permitir agruparlos en una cuadrilla, designar un líder entre ellos y escribir la tarea como texto libre. | V1 | D | — | Aprobado (autor) |
+| SW-ASG-02 | LA INTERFAZ NO DEBE exigir datos previamente registrados (tareas, unidades ni nombres) para completar una asignación; un nodo sin asignar se puede nombrar en el momento. | V1 | D | — | Aprobado (autor) |
+| SW-ASG-03 | CUANDO un bombero pase a otra cuadrilla, EL SISTEMA DEBE cerrar su pertenencia anterior y conservar el historial. | V1 | D | — | Aprobado (autor) |
+| SW-ASG-04 | EL SISTEMA DEBE registrar hora y perfil de cada cambio de cuadrilla, líder o tarea. | V1 | D | — | Aprobado (autor) |
+| SW-DAT-03 | LA EXPORTACIÓN DEBE generar los registros SCI 211 (llegadas) y SCI 204 (asignaciones) en el formato oficial de Bomberos de Chile, más el registro completo en formato abierto (CSV). | V1 | I | PV | Aprobado (decisión 27-11) |
+| SW-DAT-04 | LA INTERFAZ DEBE permitir reproducir un incidente cerrado sobre el mapa. | V1 | D | Inf. | Propuesto |
+| SW-SEG-01 | LA INTERFAZ DEBE cumplir SIS-SEG-01 con un aviso permanente de modo sombra. | V1 | I | Inf. | Aprobado (plan) |
+| SW-UI-07 | AL ABRIR un incidente nuevo, LA INTERFAZ DEBE mostrar la pantalla de enlace de wearables antes de dar acceso a la vista operativa; se enlazan solo los equipos que se activarán, sin exigir N\_bomberos (D32). | V1 | D | Inf. | Aprobado (decisión 30-11) |
+| SW-UI-08 | CUANDO se recargue la interfaz con un incidente abierto, LA INTERFAZ DEBE volver directo a la vista operativa después de verificar la conexión con los nodos y traer las últimas actualizaciones, sin pasar de nuevo por el enlace (D32). | V1 | D | Inf. | Aprobado (decisión 30-11) |
+| SW-UI-09 | CUANDO haya un mayday activo, LA INTERFAZ DEBE hacer parpadear su alarma a no más de 3 destellos por segundo (WCAG 2.3.1) y emitir un beep no invasivo, también en el primer mayday tras abrir la interfaz (D34). | V1 | D | Ver. | Aprobado (decisión 30-11) |
+| SW-UI-10 | LA INTERFAZ DEBE ofrecer modos claro y oscuro de alto contraste y reservar el rojo de alarma para el mayday; el rojo institucional solo se usa en elementos de identidad (D34). | V1 | I | Inf. | Aprobado (decisión 30-11) |
+| SW-UI-11 | LA INTERFAZ DEBE mostrar las condiciones actuales: el terreno, sobre el mapa topográfico descargado, y el clima de la estación meteorológica portátil del puesto de mando, con la hora de la lectura (D35). | V1 | D | PV | Aprobado (decisión 30-11) |
+| SW-ASG-05 | CUANDO aparezca en la vista operativa un nodo sin enlazar, LA INTERFAZ DEBE mostrarlo como "sin enlazar" y permitir enlazarlo ahí mismo, con nombre y una cuadrilla nueva, antes de que se despliegue; nadie sale solo (D32). El mínimo de integrantes por cuadrilla queda por verificar con el GTO. | V1 | D | PV | Aprobado (decisión 30-11) |
+
+Fuera de V1: dibujar polígonos de divisiones en el mapa (la división o unidad se escribe como texto), gateways secundarios de solo lectura, y las zonas de seguridad y rutas de escape (LCES) con el modo evacuación y su pase de lista (D33; opciones en claude/brainstorming.md). El diseño visual de la interfaz se trabaja aparte (documento de traspaso de UI).
+
+## 8. Verificación
+
+Cada requisito se verifica con uno de cuatro métodos y un criterio medible; las hipótesis de la tesis se demuestran con ensayos sobre los requisitos que las sostienen. Las tareas (T) conservan el número del plan; su descripción, su criterio de aceptación, su versión y su mes están en el catálogo del documento de hitos (claude/hitos-v1-v2-v3.md).
+
+### 8.1 Métodos
+
+| Método | Qué es | Evidencia que deja |
+| --- | --- | --- |
+| I Inspección | Revisar documentos, configuración o el objeto físico | Lista de chequeo firmada, foto o archivo de configuración |
+| A Análisis | Cálculo o modelo | Planilla o informe con supuestos (por ejemplo, Anexo C) |
+| D Demostración | Mostrar que la función ocurre, sin medir cantidades | Registro del sistema o video |
+| E Ensayo | Medir en condiciones controladas contra un criterio numérico | Datos crudos, análisis e intervalo de confianza |
+
+### 8.2 Hipótesis y ensayos
+
+| Hipótesis | Criterio | Requisitos | Ensayo | Lugar | Ver. |
+| --- | --- | --- | --- | --- | --- |
+| H1 | Entrega de posiciones forestales ≥ 95 % | SIS-RAD-02, SIS-UBI-01, SIS-RAD-03 | Mapa de cobertura (T2.1) y ejercicio con el GTO, hasta 20 nodos (T2.2) | Quebrada | V1 |
+| UX | SUS ≥ 70; NASA-TLX reportado | SIS-UI-01, SIS-UI-02, SW-ASG-01 a 05 | Escenario simulado con 5 o más CI o capitanes (T6.2) | Cuartel | V1 |
+| H2 | Retirada de la tesis (D38) | — | El ancla pasó a brainstorming | Cuartel, casa de humo | V2 |
+| H4 | Piso correcto ≥ 90 % | SIS-UBI-05, SW-UBI-03 | Estimación en el cuartel de 3 pisos (T3.3) | Cuartel | V2 |
+| H3 | Localización RIT más rápida con receptor (A/B) | SIS-RIT-02, SIS-RIT-04 | Equipos con y sin receptor, orden aleatorio (T4.3) | Casa de humo | V3 |
+
+### 8.3 Ensayos de soporte
+
+| Ensayo | Requisitos | Criterio |
+| --- | --- | --- |
+| Latencia de mayday de extremo a extremo | SIS-CON-02, SW-CON-02 | < 10 s en el 100 % de 50 activaciones |
+| Motor de estados con eventos simulados | SIS-CON-01, 03, 07; SW-CON-03 | Todas las transiciones esperadas, prueba automatizada |
+| Uso del canal real vs. calculado | SIS-RAD-03 | Uso medido < U\_canal con 20 nodos; error de predicción informado (T1.5) |
+| Consumo y autonomía | SIS-ENE-01, SIS-ENE-02 | Consumo medido con medidor de energía; ≥ 12 h wearable, ≥ 4 h repetidor |
+| Usabilidad del wearable con guantes | SIS-UI-03, SIS-UI-04, SIS-UI-06 | 5 bomberos lo usan sin instrucciones; T\_cancel y T\_bloqueo validados (T1.6) |
+| Sellado | SIS-AMB-02 | Opera tras chorro de agua (T5.2) |
+| Térmico en horno, luego casa de humo | SIS-AMB-05, SIS-SEG-03 | Transmite en Clase I y II; corte a U\_term (T5.3, T5.3b) |
+| Declaración de EIRP | SIS-REG-01 | Potencia medida + ganancia − pérdidas ≤ 27 dBm por combinación |
+| Modo sombra | SIS-SEG-01 | N incidentes sin interferencia operativa (T6.1), solo con carcasa resistente (D24, D25) |
+
+## Anexo A. Fichas de plataforma y de modo
+
+Una ficha dice cómo una plataforma concreta cumple cada capacidad del Anexo B1 y qué huecos tiene. Cambiar de plataforma es agregar una ficha; los requisitos no cambian.
+
+### A.1 Plataforma V1: kit RAK WisBlock (Rev A)
+
+Kit comprado como "900MHz None + Base Board n Mods 3" (tienda oficial RAK en AliExpress), \~$47.500 sin IVA. Barómetro y UWB se compran aparte. WisBlock solo admite baterías LiPo de 3,7–4,2 V.
+
+| Capacidad | Componente | Ranura | Estado | Conf. |
+| --- | --- | --- | --- | --- |
+| CAP-RAD | RAK4631 (nRF52840 + SX1262), 22 dBm máx., antena 2 dBi | Núcleo | Cubierta | Ver. |
+| CAP-GNSS | RAK12501 | A (UART) | Cubierta | Ver. |
+| CAP-ACC | RAK1904 | B | Cubierta | Ver. |
+| CAP-BARO (V2) | RAK1902 | C | Por comprar | Ver. |
+| CAP-UWB (V3) | DWM3001CDK por cable (DW3110: 1 antena, sin PDoA); luego módulo IO propio | IO | Por comprar | Inf. |
+| CAP-BLE (V2) | Radio BLE del nRF52840 | Núcleo | Cubierta | Ver. |
+| CAP-TEMP | Sensor interno del nRF52840 o sensor dedicado | — | Hueco: elegir y validar | PV |
+| CAP-BTN | Botón externo a un GPIO | IO | Hueco | PV |
+| CAP-IND | LED de la placa base + vibrador o zumbador externo | IO | Hueco parcial | PV |
+| CAP-MODO | Selector externo tapado a GPIO | IO | Hueco | PV |
+| CAP-BAT | LiPo 3,7 V con medición por la placa base | Conector de batería | Por comprar | Ver. |
+| CAP-USB | USB de la placa base | — | Cubierta | Ver. |
+
+Verificar que las ranuras no entren en conflicto con el WisBlock IO Pin Mapper antes de comprar.
+
+**Declaración de EIRP (SIS-REG-01)**
+
+| Modo | Potencia | Antena | Pérdida de cable | EIRP | Cumple |
+| --- | --- | --- | --- | --- | --- |
+| Wearable | 22 dBm | 2 dBi | 0 dB | 24 dBm | Sí |
+| Repetidor y gateway | 22 dBm | 5,8 dBi fibra | \~1 dB | \~26,8 dBm | Sí, sin margen: medir |
+
+La potencia se declara con el valor medido, no con el configurado: la interfaz del RAK4631 permite configurar hasta +30 dBm, pero el transceptor se satura en 22 dBm (Hernández Ortiz et al., 2026).
+
+### A.2 Plataforma Rev B: base propia con módulos WisBlock
+
+Plataforma final de la tesis (D23). Es una placa base propia (KiCad) que recibe los mismos módulos WisBlock de la Rev A y suma la energía LiFePO4 y el UWB de la ficha A.3, para validarlos antes de integrar todo en una placa. Carcasa por escenario (D25): caja comercial IP67 en forestal; ULTEM 9085 + aislación en estructural.
+
+| Capacidad | Componente | Estado | Conf. |
+| --- | --- | --- | --- |
+| CAP-RAD | Módulo RAK4631 (nRF52840 + SX1262), 22 dBm máx.; misma antena que A.1 | Propuesto | Ver. |
+| CAP-GNSS | Módulo RAK12501 | Propuesto | Ver. |
+| CAP-ACC | Módulo RAK1904 | Propuesto | Ver. |
+| CAP-BARO (V2) | Módulo RAK1902; membrana de ventilación en la carcasa | Propuesto | Inf. |
+| CAP-BLE (V2) | BLE del nRF52840 del RAK4631 | Propuesto | Ver. |
+| CAP-UWB (V3) | DWM3001C en la base, por UART o SPI; solo TWR (D17) | Propuesto | Ver. |
+| CAP-BAT | LiFePO4 3,6 V con BQ25170, buck-boost a 3,3 V y MAX17260 (como en A.3) | Hueco: buck-boost y driver del medidor | PV |
+| CAP-TEMP | Sensor interno del MAX17260, junto a la batería | Propuesto | Inf. |
+| CAP-BTN, CAP-IND, CAP-MODO | En la base propia; cierran los huecos de A.1 | Hueco | PV |
+| CAP-USB | USB de la base propia hacia el nRF52840 | Propuesto | Ver. |
+
+Aplican los criterios PCB-01, PCB-05, PCB-06, PCB-07 y PCB-08 de la ficha A.3. La declaración de EIRP es la de la ficha A.1, porque la radio y las antenas son las mismas. Los conectores de los módulos WisBlock en la base están por verificar con la documentación de RAK.
+
+### A.3 Plataforma PCB propia (Rev C)
+
+Aprobada por el autor el 28-11-2026 (D18). Usa módulos ya validados en RF: el diseño propio se limita a alimentación, sensores y las antenas de LoRa, BLE y GNSS, porque la antena UWB viene integrada en el DWM3001C. Batería LiFePO4 de 3,6 V (plan, tarea 5.1).
+
+| Capacidad | Componente | Estado | Conf. |
+| --- | --- | --- | --- |
+| CAP-RAD | RAK4630-9 (nRF52840 + SX1262, 15 × 23 mm), hasta 22 dBm; antena LoRa por pad de 50 Ω o conector MHF | Propuesto | Ver. |
+| CAP-BLE (V2) | BLE del nRF52840 del RAK4630; pad propio de 50 Ω y antena chip de 2,4 GHz | Propuesto | Ver. |
+| CAP-GNSS | Quectel L76K (mismo chip del RAK12501); antena GNSS externa por u.FL, con vista al cielo | Propuesto | PV |
+| CAP-ACC | ST LIS3DH (mismo chip del RAK1904) | Propuesto | Inf. |
+| CAP-BARO (V2) | ST LPS22HB (mismo chip del RAK1902); la carcasa necesita membrana de ventilación | Propuesto | Inf. |
+| CAP-UWB (V3) | DWM3001C (DW3110 + nRF52833 + antena integrada) como coprocesador por UART o SPI; solo TWR | Propuesto | Ver. |
+| CAP-BAT | LiFePO4 3,6 V; cargador BQ25170 (VSET a 3,6 V, NTC en TS); buck-boost a 3,3 V; medidor MAX17260 | Hueco: buck-boost y driver del medidor | Ver. / PV |
+| CAP-TEMP | Sensor interno del MAX17260 (±1 °C), junto a la batería | Propuesto | Inf. |
+| CAP-BTN, CAP-IND, CAP-MODO | Iguales que en A.1 | Hueco | PV |
+| CAP-USB | USB del nRF52840 | Propuesto | Ver. |
+
+Criterios de diseño de esta plataforma (propuestos; no cuentan en el total del capítulo 4):
+
+| ID | Criterio | Conf. |
+| --- | --- | --- |
+| PCB-01 | La potencia LoRa se mide en un punto de prueba de 50 Ω para declarar el EIRP con el valor medido (SIS-REG-01) | Ver. |
+| PCB-02 | Cada radio tiene una línea de 50 Ω (coplanar con plano de tierra) y una red π de ajuste antes de su antena | Inf. |
+| PCB-03 | Antenas en bordes opuestos: LoRa y UWB hacia afuera del cuerpo, GNSS hacia el cielo con el bombero de pie | Inf. |
+| PCB-04 | La ganancia realizada de cada antena se mide sobre un torso o fantoma y se registra en el Anexo C | Inf. |
+| PCB-05 | El MCU corta la alimentación del UWB (encendido solo con mayday) y del GNSS | Inf. |
+| PCB-06 | El nivel de batería se mide por conteo de coulomb, porque la curva del LiFePO4 es plana | Ver. |
+| PCB-07 | Componentes de −40 a +85 °C; la temperatura interna no pasa de 85 °C en la Clase II | Inf. |
+| PCB-08 | La Rev B tiene puentes para medir la corriente de cada riel y SWD para ambos MCU | Inf. |
+
+Revisiones (D18): Rev A, kit WisBlock con LiPo (ficha A.1); Rev B, base propia con los módulos WisBlock, la energía LiFePO4 de esta ficha y el DWM3001C; Rev C, esta ficha con todos los chips en una placa, con antenas ajustadas con VNA dentro de la carcasa y sobre el cuerpo. Pendiente: elegir el buck-boost de 3,3 V, y escribir el driver del MAX17260 o fijar la curva de LiFePO4 en la variante de firmware (PV).
+
+### A.4 Fichas de modo
+
+| Modo | Rol Meshtastic | Capacidades | Mensajes (B2) | Alimentación | Ver. |
+| --- | --- | --- | --- | --- | --- |
+| Wearable | TRACKER (plan, T1.1) | RAD, GNSS, ACC, TEMP, BTN, IND, BAT, MODO | Posición, latido, mayday, inmovilidad, térmica, telemetría | LiPo | V1 |
+| Repetidor | ROUTER (REPEATER no aparece en la lista de nodos) | RAD, BAT, MODO, IND | Telemetría, latido con modo | 12 V del carro o batería | V1 |
+| Gateway | CLIENT conectado por puerto serie (PV) | RAD, USB, MODO | Confirmación de mayday | USB del servidor local | V1 |
+| Ancla (retirada a brainstorming, D38) | Por definir | — | — | Por definir | V2 |
+| Receptor RIT | Por definir | RAD, UWB, pantalla, tono | Ninguno nuevo; escucha | Batería | V3 |
+
+## Anexo B. Control de interfaces
+
+Cuatro contratos separan las piezas del sistema. Mientras se respeten, se puede cambiar el hardware, el firmware o la interfaz sin tocar el resto.
+
+### B1. Capacidades
+
+| ID | Capacidad | Mínimo exigido | Modos | Ver. |
+| --- | --- | --- | --- | --- |
+| CAP-RAD | Radio LoRa | 915–928 MHz, presets Meshtastic, potencia configurable | Todos | V1 |
+| CAP-GNSS | Posición satelital | Fix exterior con hora | Wearable | V1 |
+| CAP-ACC | Acelerómetro | Detectar inmovilidad durante T\_inmóvil | Wearable | V1 |
+| CAP-TEMP | Temperatura interna | Resolución ≤ 1 °C hasta al menos 80 °C | Wearable | V1 |
+| CAP-BTN | Botón | Pulsación sostenida con guantes | Wearable | V1 |
+| CAP-IND | Indicadores | Luz + vibración o tono | Wearable, repetidor | V1 |
+| CAP-BAT | Batería | Recargable, nivel medible | Todos salvo gateway | V1 |
+| CAP-MODO | Selector de modo | Físico, tapado, 2 posiciones: nodo e infraestructura (D37) | Todos | V1 |
+| CAP-USB | Conexión de datos | Serie por USB | Gateway; todos para configurar | V1 |
+| CAP-BARO | Barómetro | Resolución suficiente para distinguir pisos (por validar en T3.3) | Wearable; gateway como referencia de piso | V2 |
+| CAP-BLE | Bluetooth de baja energía | Escaneo y anuncio | Wearable (sin uso asignado desde D38) | V2 |
+| CAP-UWB | Banda ultra ancha | TWR con 1 antena en el wearable; TWR + PDoA con 2 antenas en el receptor | Wearable, receptor | V3 |
+
+### B2. Mensajes por radio
+
+Se usan los paquetes estándar de Meshtastic cuando alcanzan, y un puerto privado para los eventos propios. Supuesto de tamaño: \~50 bytes por paquete de posición.
+
+| Mensaje | Transporte | Campos mínimos | Cuándo | Origen | Ver. |
+| --- | --- | --- | --- | --- | --- |
+| Posición | POSITION\_APP (estándar) | lat, lon, alt, hora del fix | Según SIS-UBI-01 | Wearable | V1 |
+| Telemetría | TELEMETRY\_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire, temperatura | Cada T\_tel | Todos | V1 |
+| Latido | Puerto privado | modo, estado local, contador | Cada T\_latido | Todos | V1 |
+| Mayday | Puerto privado, mensaje directo al gateway con want\_ack, más difusión de respaldo en el canal privado (D28) | id, hora, última posición conocida | Al activar; Meshtastic reintenta hasta 5 envíos y luego el firmware repite cada T\_latido | Wearable | V1 |
+| Confirmación de mayday | ACK nativo de Meshtastic (automático, de extremo a extremo) | id del mayday | Al recibirlo | Gateway | V1 |
+| Inmovilidad | Puerto privado | hora de inicio | Al cumplirse T\_inmóvil | Wearable | V1 |
+| Alerta térmica | Puerto privado | temperatura | Al superar U\_term | Wearable | V1 |
+| Acceso | Retirado (D38): el registro de entrada y salida es manual en la tablet | wearable, ancla, sentido, hora | Al cruzar | — | V2 |
+| Presión | TELEMETRY\_APP, ambiente (estándar) | presión | Cada T\_tel o al cambiar | Wearable; gateway como referencia | V2 |
+| Cancelación de mayday | Puerto privado, mismo camino que el mayday (D28) | id del mayday, hora | Al aceptar T\_cancel (SIS-UI-06) | Wearable | V1 |
+
+Puerto propuesto: PRIVATE\_APP (256) u otro del rango privado; se fija en la implementación. Tiempo en aire con MediumFast: mayday de \~40 bytes 0,16 s y confirmación de \~20 bytes 0,11 s; ida y vuelta 0,27 s con 1 salto y 0,81 s con 3 saltos (cálculo propio, sin esperas de contención).
+
+### B3. Modelo de datos
+
+Las siete tablas del plan, más tres para cuadrillas y tareas. Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia.
+
+| Tabla | Campos | Origen |
+| --- | --- | --- |
+| bombero | id PK, nombre, rol, activo | Plan |
+| dispositivo | id PK (etiqueta impresa en la carcasa), node\_id actual (cambia con la 2.8; historial en nodo\_historial: dispositivo\_id, node\_id, desde, hasta; D27), tipo (wearable, rit, repetidor, gateway), hw\_version | Plan (+ gateway) |
+| incidente | id PK, tipo (forestal, estructural, entrenamiento), inicio, fin, modo\_sombra | Plan |
+| asignacion | incidente\_id, bombero\_id, dispositivo\_id, desde, hasta; UNIQUE(incidente\_id, dispositivo\_id) | Plan |
+| evento | tipo (pos, latido, mayday, inmovil, acceso, termica, bateria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON | Plan |
+| acceso | bombero\_id, acceso (texto), sentido (entrada, salida), ts, perfil (registro manual en la tablet, D38) | Plan (V2) |
+| alarma | tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (dispositivo), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil) |
+| cuadrilla | id PK, incidente\_id, nombre, lider\_bombero\_id, unidad\_sci (texto), creada, disuelta | Nueva |
+| miembro\_cuadrilla | cuadrilla\_id, bombero\_id, desde, hasta | Nueva |
+| tarea | cuadrilla\_id, texto, desde, perfil | Nueva |
+
+### B4. Interfaz entre el servidor local y la interfaz web
+
+Implementación (D39): REST para las acciones y SSE para el flujo de eventos, con un número de secuencia que permite retomar tras una reconexión (SW-UI-08). Rutas en docs/plan-prototipo-ci.md, sección 7.
+
+| Operación | Función |
+| --- | --- |
+| Estado actual | Foto del incidente: bomberos, estados, posiciones, cuadrillas, nodos |
+| Flujo de eventos | Actualizaciones en vivo hacia la interfaz (sin recargar) |
+| Cuadrillas | Crear, cambiar miembros, líder y tarea |
+| Reconocer alarma | Registra hora y perfil |
+| Exportar | SCI 211, SCI 204 y registro completo en CSV |
+
+## Anexo C. Presupuesto de enlace y de canal
+
+MediumFast deja unos 40 dB de margen a 1 km en espacio libre y usa 6–18 % del canal con 20 bomberos; LongSlow satura el canal y se descarta.
+
+### C.1 Canal
+
+Tiempo en aire con la fórmula de Semtech para un paquete de \~50 bytes (supuesto), preámbulo de 16 símbolos. Uso del canal = 20 bomberos × 1 paquete cada 60 s, sin telemetría ni colisiones: la realidad es peor.
+
+| Preset | SF / ancho de banda | Tiempo en aire | Uso, 1 salto | Uso, 3 saltos | Decisión |
+| --- | --- | --- | --- | --- | --- |
+| ShortFast | SF7 / 250 kHz | 0,053 s | 1,8 % | 5,3 % | Alternativa; se compara en T2.1 (D19) |
+| MediumFast | SF9 / 250 kHz | 0,181 s | 6,0 % | 18,1 % | Preset inicial (D2) |
+| LongFast | SF11 / 250 kHz | 0,641 s | 21,4 % | 64,1 % | Descartado: satura con 20 nodos |
+| LongSlow | SF12 / 125 kHz | 3,547 s | 118 % | 355 % | Descartado: excede el canal |
+
+### C.2 Enlace
+
+Pérdida en espacio libre a 915 MHz: 77,7 dB a 200 m, 91,7 dB a 1 km y 101,2 dB a 3 km (cálculo propio). Atenuación tolerada medida en laboratorio con cable y atenuadores (Hernández Ortiz et al., 2026): ShortFast 110–120 dB, MediumFast 135–150 dB, LongFast \~155 dB.
+
+| Concepto | Valor (MediumFast, 1 km) | Conf. |
+| --- | --- | --- |
+| Atenuación tolerada (cota baja) | 135 dB | Lim. |
+| Espacio libre | −91,7 dB | Ver. |
+| Margen de desvanecimiento M\_desv | −5 dB | Lim. |
+| Disponible para cuerpo, vegetación y relieve | \~38 dB | Inf. |
+
+Las ganancias de antena (+2 dBi wearable, +5,8 dBi repetidor) suman a favor. En interiores (V2) se restan además 10–15 dB por concreto y \~10 dB por losa (evidencia limitada). El ensayo T2.1 reemplaza estos supuestos por datos de terreno.
+
+## Anexo D. Matriz de trazabilidad
+
+Toda necesidad tiene al menos un requisito y un método de verificación; ninguna queda huérfana.
+
+| Necesidad | Requisitos del sistema | Hardware y software | Hipótesis | Ver. |
+| --- | --- | --- | --- | --- |
+| NEC-01 Quién está y desde cuándo | SIS-CON-01, 05; SIS-RAD-03; SIS-UI-01; SIS-INT-03, 04 | SW-CON-03, SW-UI-06 | — | V1 |
+| NEC-02 Mayday e inmovilidad | SIS-CON-02, 03, 10, 11; SIS-UI-04, 06 | HW-CON-01, HW-UI-01; SW-CON-01, 02, 05; SW-INT-03, 04; SW-UI-09 | — | V1 |
+| NEC-03 Ubicación en mapa | SIS-UBI-01, 02, 03, 07; SIS-RAD-02, 04 | HW-UBI-01; SW-UBI-01; SW-UI-04, 05, 11 | H1 | V1 |
+| NEC-04 Cuadrillas sin bloqueo | — | SW-ASG-01 a 05 | UX | V1 |
+| NEC-05 Registro SCI 211 y 204 | SIS-CON-04; SIS-DAT-02 | SW-DAT-03 | — | V1 |
+| NEC-06 Interfaz intuitiva | SIS-UI-01, 02 | SW-UI-01, 02, 03, 07, 08, 10 | UX | V1 |
+| NEC-07 Estado de repetidores | SIS-CON-07, 08; SIS-ENE-02, 03 | HW-RAD-02 a 04; HW-ENE-03; HW-AMB-02; SW-ENE-01 | — | V1 |
+| NEC-08 Portar sin cambiar el EPP | SIS-UI-03, 04, 05; SIS-INT-02; SIS-AMB-03; SIS-ENE-01; SIS-SEG-02 | HW-UI-02; HW-ENE-02; HW-SEG-02 | — | V1 |
+| NEC-09 Sin riesgo agregado | SIS-CON-06; SIS-SEG-01, 03, 04; SIS-AMB-01, 02, 04, 05 | HW-SEG-01; HW-AMB-01; SW-SEG-01 | — | V1, V2 |
+| NEC-10 Sin internet | SIS-INT-01, 04 | SW-UI-01 | — | V1 |
+| NEC-11 Datos personales | SIS-RAD-01; SIS-DAT-01, 04; SIS-REG-03 | SW-DAT-02 | — | V1 |
+| NEC-12 Norma de espectro | SIS-REG-01, 02 | SW-RAD-02; Anexo A.1 | — | V1, V3 |
+| NEC-13 Entradas y salidas | SIS-UBI-06, 08 | — | H2 | V2 |
+| NEC-14 Piso | SIS-UBI-05, 06 | HW-UBI-02; SW-UBI-02, 03 | H4 | V2 |
+| NEC-15 Búsqueda RIT | SIS-RIT-01 a 04 | HW-RIT-01, 02; SW-RIT-01 | H3 | V3 |
+| NEC-16 Medir hipótesis | SIS-CON-09, 10, 11; SIS-DAT-03 | SW-DAT-01 | H1–H4 | V1–V3 |
+
+Requisitos de mantenimiento sin necesidad directa (SIS-MNT-01 a 03, SW-RAD-01, SW-INT-01, 02) trazan al principio rector de independencia de plataforma.
+
+## Anexo E. Equivalencias R1–R16 del plan
+
+Los 16 requisitos del plan se conservan; siete tienen ajustes, aprobados por el autor el 27-11-2026.
+
+| Plan | Nuevo ID | Cambio |
+| --- | --- | --- |
+| R1 | SIS-CON-01 | Ninguno |
+| R2 | SIS-CON-02 | Agrega la cuadrilla a la alarma; "presione el botón" pasa a "active el mayday" (ver SIS-UI-04) |
+| R3 | SIS-CON-03 | T\_inmóvil ajustado por el autor a 150 s (antes 30 s) |
+| R4 | SIS-UBI-04 | Incorpora el criterio ≥ 99 % de H2; retirado el 30-11 (D38) |
+| R5 | SIS-UBI-01 | D\_mov ajustado por el autor a 12 m (antes 30 m) |
+| R6 | SIS-RIT-01 | Ninguno |
+| R7 | SIS-RIT-02 | Ninguno |
+| R8 | SIS-CON-06 | Umbral como parámetro U\_term |
+| R9 | SIS-CON-07 | Agrega aviso recomendado durante el incidente |
+| R10 | SIS-INT-01 | Ninguno |
+| R11 | SIS-RAD-01 | Ninguno |
+| R12 | SIS-DAT-01 | Ninguno; la exportación SCI va en SIS-DAT-02 |
+| R13 | SIS-UI-01 | Ninguno |
+| R14 | SIS-INT-02 | Ninguno |
+| R15 | SIS-UI-03 | Ninguno |
+| R16 | SIS-UI-05 | La asignación es con código; la opción del ancla se retiró (D38) |
+
+## Anexo F. Registro de decisiones
+
+Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026 y diez del 30-11-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
+
+| ID | Decisión | Alternativa descartada | Motivo | Estado |
+| --- | --- | --- | --- | --- |
+| D1 | Meshtastic sobre LoRa 915–928 MHz, región ANZ, ≤ 27 dBm EIRP | LoRaWAN con gateway; MeshCore | Sin infraestructura, malla en quebradas, hardware barato | Vigente |
+| D2 | MediumFast al inicio; ShortFast con repetidores; intervalo adaptativo | LongFast y LongSlow | Capacidad del canal con 20 nodos (Anexo C) | Vigente, ampliada 27-11 |
+| D3 | Kit WisBlock desde el inicio, sin T1000-E; PCB propia después | T1000-E comercial en Fases 1–2 | Costo del T1000-E; mismos chips que la PCB final | Cambiada 27-11 |
+| D4 | RIT con UWB: distancia TWR + ángulo PDoA, activado por mayday | Bluetooth Channel Sounding; intensidad RSSI | Mejor puntaje en la matriz del plan | Vigente, V3 |
+| D5 | Contabilidad estructural con ancla de acceso | Registro manual en tablet | Automatiza la contabilidad del SCI | Vigente, V2; concepto por profundizar |
+| D6 | Python + SQLite + interfaz web local; ATAK opcional | Solo ATAK; nube | Dominio del lenguaje, sin internet, UX propia | Vigente |
+| D7 | Montaje en pechera o arnés del ERA sin modificar EPP; ULTEM 9085 + aislación | Casco (MSA lo prohíbe); PEEK | Protección bajo el traje | Vigente; montaje forestal por definir con el GTO (opción: mochila de hidratación) |
+| D8 | Horno como ensayo térmico principal; casa de humo como validación | Solo casa de humo | Repetible antes del fuego real | Vigente |
+| D9 | Alcance por versiones: V1 forestal prioritaria; V2 y V3 dentro de la tesis en etapas finales | Desarrollo paralelo de las tres capas | Foco para una persona; H2–H4 se mantienen | Vigente 27-11 |
+| D10 | Un nodo base con modos y selector físico tapado y marcado | Hardware distinto por función | Menos diseños y repuestos | Vigente 27-11 |
+| D11 | Repetidor de campo: operador de RF, carro o trípode, ≥ 4 h, misma potencia, antena de mayor ganancia y altura | Más potencia de transmisión | El enlace de subida limita; norma de EIRP | Vigente 27-11 |
+| D12 | Complementar el SCI con contabilidad y exportación SCI 211 y 204 | Aplicación integral del SCI | Alcance, hipótesis medibles, adopción por la institución | Vigente 27-11 |
+| D13 | Cuadrillas con líder y tarea en texto libre | Catálogo de tareas | No bloquear la operación | Vigente 27-11 |
+| D14 | Perfiles sin inicio de sesión | Cuentas con contraseña | Equipo local sin internet; rapidez | Vigente 27-11 |
+| D15 | Requisitos independientes de la plataforma, con fichas y contratos | Requisitos por hardware | Cambiar de plataforma sin rehacer el enfoque | Vigente 27-11 |
+| D16 | Un solo documento según ISO/IEC/IEEE 29148 con anexos | Varios documentos; documento por capas | Una fuente de verdad mantenible por una persona | Vigente 27-11 |
+| D17 | UWB: el wearable solo responde TWR con 1 antena; el ángulo (PDoA) lo mide el receptor RIT con 2 antenas | PDoA en el wearable y en el ancla | El DW3110 y el DWM3001C no tienen PDoA; modelo AirTag; el presupuesto ya separaba los kits | Vigente 28-11; precisa D4 |
+| D18 | Tres revisiones: A, kit WisBlock con LiPo; B, base propia con módulos WisBlock, energía LiFePO4 y DWM3001C; C, PCB con los mismos chips (RAK4630, LIS3DH, LPS22HB, L76K) y DWM3001C | Chips sueltos (nRF52840 + SX1262 + DW3110); GNSS SAM-M10Q; PCB completa sin etapa intermedia | Mismos chips que V1 (resultados comparables, variante rak4631); sin diseño RF a 6,5–8 GHz; energía validada antes de integrar todo | Aprobada por el autor 28-11 |
+| D19 | MediumFast es el preset de V1 en todos los escenarios, con o sin repetidores; ShortFast queda como alternativa que se compara en T2.1 | Cambiar a ShortFast cuando haya repetidores | Un solo preset evita coordinar el cambio en todos los nodos durante el incidente; el canal queda en 6–18 % (Anexo C) | Aprobada por el autor 29-11; precisa D2 |
+| D20 | El sellado (SIS-AMB-02) y el corte de carga por temperatura (SIS-SEG-03) pasan a V2, junto con sus ensayos T5.2 y T5.3b | Ensayo básico en F1; terreno V1 con restricción | Sus ensayos están en F6 (meses 8–10), después de H1 y del modo sombra forestal | Aprobada por el autor 29-11 |
+| D21 | Firmware base: Meshtastic 2.7.26 (beta) para T1.1; se evalúa pasar a 2.8 cuando haya una beta, antes de G1. El node\_id no se usa como identidad fija del bombero (Anexo B3) | 2.8.1 alpha desde el inicio | 2.8.1 es alpha y Meshtastic recomienda esperar; 2.8 cambia el número de nodo y trae entrega verificada de mensajes directos | Aprobada por el autor 29-11 |
+| D22 | H1 y la prueba de canal con 6 wearables reales más nodos de carga que simulan el tráfico de N\_bomberos; la entrega se mide en los reales | Comprar kits hasta 20 nodos; préstamo | No aumenta el déficit (\~910.000 CLP más con 14 kits) | Aprobada por el autor 29-11 |
+| D23 | La Rev C (PCB propia, ficha A.3) pasa a trabajo futuro; la tesis cierra con la Rev B, y V2 y V3 se ensayan con WisBlock extendido o con la Rev B | Rev C como entregable; solo diseño en KiCad | Carga de los meses 8–10 para una persona; saldo del presupuesto pasa a positivo | Aprobada por el autor 29-11; precisa D18 |
+| D24 | El modo sombra en incidentes reales (T6.1) solo se hace con una carcasa resistente, cualquiera sea la revisión (A, B o C) | Modo sombra con la Rev A en los meses 4–5; restringirlo a quienes no están en la línea de fuego | Batería y carcasa sin ensayar cerca del fuego; lo revisará el comité de ética (G0) | Aprobada por el autor 29-11; precisa D20 |
+| D25 | Carcasa resistente por escenario: en forestal, sellado (SIS-AMB-02), Clase I y corte térmico (SIS-SEG-03), con caja comercial IP67 de policarbonato o nylon; en estructural, además Clase II, con ULTEM 9085 por servicio externo | ULTEM para todo; PETG o ASA con aislación | El PETG y el ASA se ablandan cerca de 80–100 °C; la Clase II viene de ensayos de bomberos estructurales | Aprobada por el autor 29-11; precisa D7 |
+| D26 | 4 nodos de carga (kit básico sin GNSS) con fondos de la Etapa 3; si llegan tarde, la carga se inyecta desde los repetidores | Solo carga desde los repetidores; 2 nodos más repetidores | La carga repartida en el terreno reproduce mejor las colisiones; \~$153.000 con IVA y envío | Aprobada por el autor 29-11; precisa D22 |
+| D27 | Cada equipo se identifica por un id propio (etiqueta impresa) como clave; el node\_id se guarda con su historial; el gateway anuncia su node\_id y su clave pública al abrir el incidente | Fijar la versión 2.7; clave pública como identidad | En la 2.8 el número de nodo se deriva de la clave pública y cambia al actualizar | Aprobada por el autor 29-11; precisa D21 |
+| D28 | Mayday por mensaje directo con confirmación de extremo a extremo (ya existe en la 2.7) más difusión de respaldo en el canal privado; al asignar se comprueba la clave del gateway. Corrige la justificación de D21: la 2.8 agrega verificación criptográfica, no la confirmación | Sin respaldo; solo difusión | Los mensajes directos necesitan la clave pública del destinatario; el mayday no puede depender de un solo camino | Aprobada por el autor 29-11 |
+| D29 | En V1 el repetidor va protegido (dentro del carro o bajo techo, con la antena afuera) y en trípode solo con buen tiempo; su sellado llega con V2 | Requisito de sellado propio en V1; todo a V2 sin restricción | Sin costo y coherente con D20 | Aprobada por el autor 29-11; precisa D20 |
+| D30 | La UX de la interfaz del CI se diseña y prototipa en Figma (flujos en FigJam), en la cuenta del autor, siguiendo el plan de desarrollo UX U0–U6 de claude/handoff-ui.md | Tipo Design de Claude; mantener diseño en ambas herramientas | Estándar reconocible por el comité y la comandancia y paso directo a código; una sola fuente evita duplicar trabajo | Aprobada por el autor 29-11 |
+| D31 | Cierre del mayday. El bombero lo cancela con una nueva pulsación de 5 s, aceptada solo pasados 5 s desde la activación; queda marcado como "cancelado por bombero" y, aun así, se cierra en la tablet con el mismo flujo de abajo. El bombero puede cancelar también después de que el mayday fue reconocido. Desde la tablet lo cierra cualquier perfil con el botón "Emergencia superada", tras elegir de forma obligatoria "Confirmado por": radiofrecuencia, visual, por compañero u otro (con texto). | Cancelar manteniendo apretado de forma continua; cierre solo por el CI; cancelación sin registro | Evita cancelar sin querer al seguir apretando. En forestal un mayday puede obligar a escapar a pie o en vehículo, así que el cierre exige una confirmación explícita; la disciplina de quien opera la tablet reemplaza los permisos (SW-UI-02) | Aprobada por el autor 30-11; tiempos por validar en T1.6 |
+| D32 | Enlace previo obligatorio. La pantalla de enlace de wearables va antes de la vista operativa; se enlazan solo los equipos que se activarán. Un bombero que llega después se enlaza y sale en una cuadrilla nueva, nunca solo. Al recargar, la interfaz vuelve a la vista operativa tras verificar la conexión con los nodos y las últimas actualizaciones. | Operar sin enlace previo; exigir los N\_bomberos enlazados | Cada nodo visible tiene dueño y la clave del gateway (SW-INT-03) sin bloquear despliegues parciales | Aprobada por el autor 30-11 |
+| D33 | Zonas de seguridad y rutas de escape (LCES) fuera del alcance de V1; las opciones evaluadas y el modo evacuación quedan en claude/brainstorming.md | Marcado manual por radio; marcado desde el wearable del líder; zonas precargadas por el CI | Las define cada cuadrilla en terreno y cambian continuamente; V1 prioriza la contabilidad | Aprobada por el autor 30-11 |
+| D34 | Dirección visual de la interfaz: modos claro y oscuro de alto contraste; rojo institucional solo en elementos de identidad, separado del rojo de alarma; el mayday parpadea (como máximo 3 destellos por segundo, WCAG 2.3.1) y suena un beep no invasivo; lienzo de diseño de 1280 × 800 px en horizontal, revisado en 1180 × 820. | Rojo como acento general; una sola paleta | Un rojo reservado mantiene la urgencia del mayday; el alto contraste sirve al sol y de noche | Aprobada por el autor 30-11; la estética se ajusta tras el primer prototipo |
+| D35 | El clima de "condiciones actuales" sale de la estación meteorológica portátil del puesto de mando; modelo y conexión por validar con el GTO (claude/informacion-por-validar.md) | Sin fuente de clima | El equipo ya existe; si se conecta a la laptop, el dato entra sin digitar | Aprobada por el autor 30-11 |
+| D36 | Las coordenadas se muestran y exportan en UTM con datum WGS-84, según el estándar operativo nacional; la zona UTM y los dígitos se validan con el GTO | Latitud y longitud en grados | Es el formato que se dicta por radio en la operación; el registro interno puede seguir en latitud y longitud y convertirse al mostrar y exportar | Aprobada por el autor 30-11 |
+| D37 | Selector físico de 2 posiciones: nodo (wearable) e infraestructura. En infraestructura el equipo actúa como gateway mientras tenga conexión USB de datos con el servidor local, y como repetidor si no la tiene | Selector de 3 posiciones: wearable, repetidor y gateway (D10) | Menos posiciones que confundir en terreno; el rol de infraestructura se deduce de la conexión. Cuidado: la sola alimentación por USB, por ejemplo en el carro, no debe activar el modo gateway (inferencia) | Aprobada por el autor 30-11; precisa D10 |
+| D38 | El ancla de acceso pasa a brainstorming por baja factibilidad física. H2 sale de la tesis; NEC-13 se cubre en V2 con un registro manual de entrada y salida en la tablet, del que sale la "última entrada" del mayday | Mantener el ancla en V2; dejar NEC-13 sin cubrir; reformular H2 con otra técnica | El autor considera el concepto física y técnicamente falible; el registro manual replica la contabilidad estructural del SCI sin hardware nuevo | Aprobada por el autor 30-11; reemplaza D5 |
+| D39 | Stack del servidor local y la interfaz web. Servidor: FastAPI + uvicorn, SQLite con aiosqlite sin ORM, migraciones SQL numeradas con PRAGMA user\_version y conversión UTM con la librería utm. Interfaz: Svelte 5 + Vite + TypeScript + Tailwind v4 empaquetado, Inter local, MapLibre GL JS + PMTiles con grilla UTM propia (proj4). Tiempo real: SSE hacia la interfaz y REST para las acciones. Nada se pide fuera de la red local. | Flask; SQLAlchemy + Alembic; React + Vite; Leaflet con teselas raster; WebSocket | Lee el puerto serie y sirve eventos a la vez (SW-INT-02); dependencias mínimas para 10 tablas (SW-DAT-02); la maqueta preferida pasa casi 1:1 a componentes que escapan el texto libre (SW-ASG-02); las teselas vectoriales se recolorean en modo claro y oscuro (D34); EventSource se reconecta solo y retoma con Last-Event-ID (SW-UI-08) | Aprobada por el autor 30-11; precisa D6 |
+| D40 | Clientes de la interfaz sin certificados ni dominio. La laptop abre la interfaz en su navegador por localhost, que el navegador trata como contexto seguro. La tablet usa una app Android (Capacitor) con la misma interfaz de D39 incluida, instalada a mano. La app encuentra el servidor por mDNS en la red local, con un código QR que muestra la laptop como respaldo y la dirección escrita como último recurso. Pantalla encendida y audio sin toque previo por funciones nativas de la app. La API publica su versión y la app avisa si no es compatible. | Navegador de la tablet por HTTP sin service worker; HTTPS con CA local instalada en cada tablet; dominio propio con certificado público y DNS local | Funciona sin internet ni en operación ni en mantenimiento (un certificado público exige renovarlo con internet cada \~60 días). No requiere controlar las IP ni los certificados de las tablets. La app trae la interfaz, así que muestra el estado sin conexión si cae el servidor | Aprobada por el autor 30-11; precisa D39 y SW-UI-01 |
+
+## Anexo G. Referencias
+
+Fuentes citadas en esta versión. Las marcadas "del plan" se consultaron para el plan de desarrollo original (consultadas el 26-11-2026).
+
+**Normas y regulación**
+
+- ISO/IEC/IEEE 29148:2018, Systems and software engineering — Life cycle processes — Requirements engineering (acceso pagado).
+- SUBTEL, Resolución 1985 refundida, equipos de alcance reducido (del plan).
+- Ley 21.719 de protección de datos personales: rige desde el 15-10-2027 según la [Ley 21.855](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf) (Diario Oficial, 23-11-2026).
+- Bomberos de Chile, Guía SCI, Anexo 2: contabilidad de personal (del plan).
+- Bomberos de Chile, [Resolución SCI Nº 20-01](https://www.bomberos.cl/images/mini_sitio_sno/sci/descargas/Resolucion%20SCI%20N%C2%BA20-01.pdf).
+
+**Formularios SCI (ejemplos de CONAFOR, México; por contrastar con el formato chileno)**
+
+- [SCI 211 Control de recursos](https://idefor.cnf.gob.mx/documents/2984/download).
+- [SCI 204 Asignaciones tácticas](https://idefor.cnf.gob.mx/documents/2964/download).
+
+**Radio y Meshtastic**
+
+- Hernández Ortiz, Quiroz Puentes y Rugeles (2026). [Resilience Analysis in Off-Grid LoRa Mesh Networks: Evaluation of Meshtastic Profiles in Long-Range Propagation Scenarios](https://arxiv.org/html/2605.17063v1). arXiv:2605.17063v1, preprint sin revisión de pares.
+- Meshtastic, [Telemetry Module Configuration](https://meshtastic.org/docs/configuration/module/telemetry/).
+- Meshtastic, [Device Configuration (roles)](https://meshtastic.org/docs/settings/config/device).
+- Meshtastic, configuración de posición y región LoRa por país (del plan).
+
+**Hardware de la PCB propia (consultadas el 28-11-2026)**
+
+- Qorvo, [DW3110](https://www.qorvo.com/products/p/DW3110) (1 puerto de antena, sin PDoA) y [DW3120](https://www.qorvo.com/products/p/DW3120) (2 puertos, con PDoA).
+- Qorvo, [DWM3001C](https://qorvo.com/products/p/DWM3001C) y [QM33120WDK1](https://www.qorvo.com/products/p/QM33120WDK1).
+- RAKwireless, [RAK4630 Datasheet](https://docs.rakwireless.com/product-categories/wisduo/rak4630-module/datasheet/).
+- Semtech, [SX1262 Recommendations for Best Performance](https://cdn.sparkfun.com/assets/f/f/b/4/2/SX1262_AN-Recommendations_for_Best_Performance.pdf).
+- Analog Devices, [MAX17260](https://www.analog.com/en/products/max17260.html) (admite LiFePO4).
+
+**Bomberos, térmica y búsqueda (del plan)**
+
+- NIST TN 1850, radios a temperatura elevada.
+- DHS, baterías para equipos de bomberos; DHS, sistema de proximidad UWB para RIT.
+- Margiani et al., AoA y distancia UWB; Tiemann et al., CELIDON.
+- New Jersey, guías de entrenamiento RIC; Fire Engineering, búsqueda con cuerda y sistemas de contabilidad (Project Mayday).
+- Jiang et al., CHI 2004, pantallas para el CI.
+- ANB, malla curricular 2025–2028 (curso RIT).
+
+## Anexo H. Pendientes y registro de cambios
+
+La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
+
+### H.1 Pendientes de diseño
+
+- [x] Ajustar los hitos del plan a V1, V2 y V3, manteniendo H2, H3 y H4 dentro de la tesis (documento de hitos, 27-11-2026).
+- [ ] Definir el montaje forestal con voluntarios y líderes del GTO y autoridades del cuerpo; evaluar la mochila de hidratación (SIS-SEG-02). Se desarrollará en una reunión con la operativa del GTO forestal.
+- [ ] Obtener el formato oficial de los formularios SCI 211 y 204 de Bomberos de Chile (SIS-DAT-02). Se consultará en la misma reunión con el GTO.
+- [x] Valores ambientales aprobados por el autor el 27-11-2026 (SIS-AMB-01 a 04).
+- [ ] Cerrar los huecos de la ficha A.1: sensor de temperatura, botón, indicador y selector de modo. Se trabaja en un chat aparte.
+- [ ] Confirmar el rol Meshtastic del gateway y la lectura del selector en el firmware (SW-INT-01). Se trabaja en un chat aparte.
+- [ ] Fijar el puerto privado de los mensajes propios (Anexo B2).
+- [x] Definido por el autor el 29-11: "condiciones actuales" incluye terreno y clima.
+- [ ] Definir cómo entran terreno y clima sin internet (mapa topográfico descargado; clima anotado por el CI o medido por una estación portátil) y si se necesitan requisitos nuevos.
+- [x] Ancla de acceso: resuelto el 30-11 (D38). Pasa a brainstorming por baja factibilidad física; H2 sale de la tesis y NEC-13 se cubre con registro manual en la tablet (SIS-UBI-08).
+- [x] Ajustes a R2, R3, R4, R5, R8, R9 y R16 aprobados por el autor el 27-11-2026 (Anexo E).
+
+* [x] Última entrada del mayday (SIS-CON-02): resuelto el 30-11, sale del registro manual de V2 (D38, SIS-UBI-08).
+* [ ] Brechas del traspaso de UI: zonas de seguridad y rutas de escape (LCES), valor por defecto de T\_zona, pantalla de elección de perfil y pantalla previa al despliegue.
+* [ ] Comprar 4 nodos de carga con la Etapa 3 antes de T2.2 (D26).
+* [ ] Elegir la caja comercial IP67 del escenario forestal y cotizar el ULTEM 9085 para estructural (D25).
+* [ ] Probar en banco que el mayday directo falla sin la clave del gateway y que la difusión de respaldo llega (D28).
+* [ ] Verificar los conectores de los módulos WisBlock para la base propia (ficha A.2).
+
+- [ ] T\_zona por defecto, a validar con CI (T0.6).
+- [ ] Mínimo de integrantes por cuadrilla (D32).
+- [ ] Zona UTM y dígitos de las coordenadas (D36, SIS-UBI-07).
+- [ ] Patrones de vibración o tono distintos para "mayday enviado" y "mayday cancelado": propuesta pendiente del autor (SIS-UI-03).
+- [ ] Validar T\_cancel y T\_bloqueo en T1.6 (SIS-UI-06).
+- [ ] Verificar en la app de la tablet y en el navegador de la laptop que el beep suena desde el primer mayday; propuesta: habilitar el audio al elegir el perfil, porque los navegadores bloquean el sonido sin una interacción previa (SW-UI-09; inferencia).
+- [ ] Modelo, conexión e integración automática o manual de la estación meteorológica (D35, SW-UI-11).
+- [x] Elegir entre interfaz sin service worker y HTTPS con una CA local: resuelto el 30-11 con D40 (app Android para la tablet, localhost para la laptop).
+- [ ] Fijar la tolerancia de "sin reporte": latidos perdidos tolerados y margen de llegada (SIS-CON-01; plan del prototipo, E2).
+- [ ] Verificar el router o hotspot del puesto de mando: equipo, quién lo administra y si tiene conexión 4G. El sistema puede compartirlo, pero no debe depender de su internet (docs/informacion-por-validar.md).
+- [ ] Verificar que los plugins de la app (descubrimiento mDNS, lector QR) funcionen sin internet. Algunos lectores descargan su modelo la primera vez.
+- [x] Choque de D32 con SIS-UI-05 y SW-ASG-02, resuelto por el autor el 30-11: SIS-UI-05 se amplía al cuartel o el incidente; SW-ASG-02 se mantiene y se agrega SW-ASG-05.
+- [ ] Las preguntas para la reunión con el GTO están en claude/informacion-por-validar.md.
+
+* [ ] Presupuesto: con la Rev C fuera (D23), el saldo pasa a +217.155 CLP; con los nodos de carga y sus baterías (D26) queda en +20.146 CLP al 29-11-2026, antes de lo por cotizar (planilla, revisión 13), pero la Etapa 2 (2.047.960) aún supera el fondo universidad en \~48.000; el QM33120WDK1 y los instrumentos de RF son lo más caro.
+* [ ] Confirmar si el laboratorio de la universidad tiene analizador de espectro, VNA y medidor de consumo (SIS-REG-01, G1, ficha A.3). El tinySA y el PPK2 se usan en V1 pero están en la Etapa 2; decisión del autor del 29-11: consultar al laboratorio antes de mover el presupuesto.
+* [x] Rev C (PCB propia): trabajo futuro (D23, 29-11-2026).
+
+### H.2 Pendientes externos
+
+- [ ] Comité de ética de la universidad.
+- [ ] Autorización de la comandancia.
+- [ ] Respuesta de MSA y del fabricante del chaquetón sobre el montaje.
+- [ ] Permiso experimental de SUBTEL para UWB fuera del laboratorio.
+- [ ] Asignación de profesor guía.
+
+### H.3 Registro de cambios
+
+| Fecha | Versión | Cambio |
+| --- | --- | --- |
+| 27-11-2026 | 0.1 | Primera versión: estructura ISO/IEC/IEEE 29148, requisitos de V1 a V3, contratos de interfaz, fichas WisBlock y decisiones D9–D16 |
+| 28-11-2026 | 0.2 | Consolidación con el presupuesto (revisión 8 de la planilla): CAP-UWB y HW-RIT-01 con PDoA solo en el receptor, ficha A.2, etapas de hardware, decisiones D17 y D18, referencias y pendientes |
+| 28-11-2026 | 0.2 | D18 aprobada: revisiones A (kit WisBlock, LiPo), B (base propia, LiFePO4) y C (PCB con los chips de WisBlock); ficha A.2 con L76K, LIS3DH, LPS22HB y energía BQ25170 + buck-boost + MAX17260 |
+| 29-11-2026 | 0.2 | D19 (MediumFast fijo) y D20 (SIS-AMB-02 y SIS-SEG-03 pasan a V2); HW-AMB-01 y Anexo C ajustados; SW-CON-04 fuera del Anexo D; totales: 104 vigentes, 85 V1, 11 V2, 8 V3; pendiente de instrumentos con PPK2 |
+| 29-11-2026 | 0.2 | D21 (firmware 2.7.26), D22 (H1 con 6 reales y carga simulada) y D23 (Rev C a trabajo futuro); tabla 6.3 y H.1 ajustadas; Anexo G con la Ley 21.855 (vigencia de la Ley 21.719 al 15-10-2027) |
+| 29-11-2026 | 0.2 | T\_rastro aprobado por el autor: 30 min por defecto, con opciones de 30 min, 1 h, 3 h o todo; solo limita el recorrido dibujado |
+| 29-11-2026 | 0.2 | H.1: "condiciones actuales" = terreno y clima (nuevo pendiente sobre su fuente sin internet); ancla de acceso en revisión por ser falible; montaje forestal y formato SCI a la reunión con el GTO; huecos de A.1, rol del gateway y selector a un chat aparte |
+| 29-11-2026 | 0.2 | Resolución de 10 conflictos con los documentos de contexto: decisiones D24 a D29; ficha A.2 (Rev B) nueva y Anexo A renumerado (A.3 Rev C, A.4 modos); B3 con id propio del equipo; SW-CON-02 con difusión de respaldo; SW-INT-03 y 04 nuevos (106 vigentes); HW-AMB-02 en dos etapas; última entrada pendiente; tareas en el catálogo de hitos |
+| 30-11-2026 | 0.2 | D31–D35 (chat de UI) y D36 (UTM) traducidas: parámetros T\_cancel y T\_bloqueo; nuevos SIS-UI-06, SIS-CON-10 y 11, SIS-UBI-07, SW-CON-05, SW-UI-07 a 11 (116 vigentes, 97 de V1); SW-UI-04 con grilla UTM; mensaje de cancelación en B2; campos de cancelación y cierre en la tabla alarma (B3); LCES y modo evacuación fuera de V1; pendientes en H.1. En espera: choque de D32 con SIS-UI-05 y SW-ASG-02 |
+| 30-11-2026 | 0.2 | Choques de D32 resueltos por el autor: SIS-UI-05 se amplía a "en el cuartel o en el incidente"; SW-ASG-02 se mantiene y se agrega SW-ASG-05 (nodo sin enlazar se enlaza en la vista operativa con cuadrilla nueva). 117 vigentes, 98 de V1 |
+| 30-11-2026 | 0.2 | D37 (selector de 2 posiciones; gateway o repetidor según la conexión USB de datos): HW-INT-01, SW-INT-01, CAP-MODO y definición de modo. D38 (ancla a brainstorming): H2 retirada; SIS-UBI-04, HW-UBI-03 y 04 retirados; SIS-UBI-08 nuevo (registro manual de entrada y salida); SIS-CON-02, SIS-UI-05, B1, B2, B3, A.4, Anexos D y E, 8.2 y H.1 ajustados. 115 vigentes: 98 de V1, 9 de V2 y 8 de V3 |
+| 30-11-2026 | 0.2 | D39 (stack del prototipo: FastAPI, SQLite con aiosqlite, Svelte 5 + Vite, MapLibre + PMTiles, SSE + REST; precisa D6). B4 con la implementación. H.1: service worker o HTTPS local, y tolerancia de "sin reporte" |
+| 30-11-2026 | 0.2 | D40 (app Android con Capacitor para la tablet, localhost para la laptop, descubrimiento por mDNS con QR de respaldo, sin certificados ni dominio; precisa D39). SW-UI-01 reescrito. SIS-INT-04 nuevo: aviso de pérdida del enlace interfaz–servidor (116 vigentes: 58 del sistema; 99 de V1). Anexo D ajustado (NEC-01, NEC-10). H.1: interfaz y HTTPS resuelto; nuevos pendientes de router del PM y plugins sin internet |

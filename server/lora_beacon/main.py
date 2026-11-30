@@ -1,0 +1,77 @@
+"""Arranque del servidor local: sirve la interfaz compilada (web/dist) y, desde P3, la API.
+
+Uso:
+    uv run lora-beacon                # lee config/parametros.toml
+    uv run lora-beacon --config ruta.toml
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import config
+
+MENSAJE_SIN_COMPILAR = (
+    "La interfaz no está compilada. Ejecuta `npm run build` en web/ "
+    "(o scripts/start.ps1, que lo hace por ti)."
+)
+
+
+def crear_app(parametros: config.Parametros, web_dist: Path = config.RUTA_WEB_DIST) -> FastAPI:
+    app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None)
+    app.state.parametros = parametros
+
+    # Las rutas /api/* se registran antes de este montaje (desde P3); el montaje en "/"
+    # captura todo lo demás, así que debe ir al final.
+    if (web_dist / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
+    else:
+
+        @app.get("/", response_class=PlainTextResponse, status_code=503)
+        def sin_compilar() -> str:
+            return MENSAJE_SIN_COMPILAR
+
+    return app
+
+
+def fabrica() -> FastAPI:
+    """Para uvicorn --reload (desarrollo), que necesita importar la app por nombre."""
+    return crear_app(config.cargar())
+
+
+def cli() -> None:
+    import uvicorn
+
+    parser = argparse.ArgumentParser(prog="lora-beacon", description="Servidor local de LoRa Beacon")
+    parser.add_argument("--config", type=Path, default=config.RUTA_PARAMETROS, help="archivo de parámetros")
+    parser.add_argument("--web-dist", type=Path, default=config.RUTA_WEB_DIST, help="interfaz compilada")
+    parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
+    parser.add_argument(
+        "--recargar",
+        action="store_true",
+        help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
+    )
+    args = parser.parse_args()
+
+    parametros = config.cargar(args.config)
+    host, puerto = parametros.servidor.host, args.puerto or parametros.servidor.puerto
+    if args.recargar:
+        uvicorn.run(
+            "lora_beacon.main:fabrica",
+            factory=True,
+            reload=True,
+            reload_dirs=[str(Path(__file__).parent)],
+            host=host,
+            port=puerto,
+        )
+    else:
+        uvicorn.run(crear_app(parametros, args.web_dist), host=host, port=puerto)
+
+
+if __name__ == "__main__":
+    cli()

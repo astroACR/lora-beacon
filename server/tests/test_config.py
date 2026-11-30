@@ -1,0 +1,54 @@
+"""config/parametros.toml contiene la tabla 4.1 de la ERS y se valida al cargar."""
+
+from pathlib import Path
+
+import pytest
+
+from lora_beacon import config
+
+
+def test_tabla_4_1_valores_iniciales():
+    p = config.cargar()
+    e = p.estados
+    assert (e.t_latido_s, e.t_reposo_s, e.t_min_s) == (60, 300, 43)
+    assert (e.d_mov_m, e.t_inmovil_s, e.t_mayday_s) == (12, 150, 2)
+    assert (e.t_cancel_s, e.t_bloqueo_s) == (5, 5)
+    assert (e.t_tel_wearable_s, e.t_tel_repetidor_s) == (300, 600)
+    assert (e.u_term_c, e.b_baja_pct) == (60, 20)
+    r = p.radio
+    assert (r.u_canal_pct, r.eirp_max_dbm, r.m_desv_db, r.m_obst_db) == (25, 27, 5, [10, 15])
+    assert p.incidente.n_bomberos == 20
+    assert p.incidente.t_rastro_defecto == "30m"
+    assert p.incidente.t_rastro_opciones == ["30m", "1h", "3h", "todo"]
+    assert p.v3.r_uwb_m == 15
+
+
+def test_eirp_no_supera_27_dbm():
+    # CLAUDE.md: potencia LoRa ≤ 27 dBm EIRP (SUBTEL, Res. 1985).
+    assert config.cargar().radio.eirp_max_dbm <= 27
+
+
+def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
+    texto = config.RUTA_PARAMETROS.read_text(encoding="utf-8")
+    viejo, nuevo = reemplazo
+    assert viejo in texto
+    ruta = tmp_path / "parametros.toml"
+    ruta.write_text(texto.replace(viejo, nuevo, 1), encoding="utf-8")
+    return ruta
+
+
+@pytest.mark.parametrize(
+    "reemplazo, mensaje",
+    [
+        (("t_latido_s = 60", "t_latido = 60"), "faltan claves"),
+        (("b_baja_pct = 20", "b_baja_pct = 20\nb_alta_pct = 90"), "claves desconocidas"),
+        (("t_inmovil_s = 150", 't_inmovil_s = "150"'), "debe ser"),
+        (("t_inmovil_s = 150", "t_inmovil_s = true"), "debe ser"),
+        (('t_rastro_defecto = "30m"', 't_rastro_defecto = "2h"'), "t_rastro_opciones"),
+        (('hemisferio = "S"', 'hemisferio = "sur"'), "hemisferio"),
+        (("[v3]", "[v4]"), "secciones desconocidas"),
+    ],
+)
+def test_carga_estricta(tmp_path, reemplazo, mensaje):
+    with pytest.raises(config.ErrorConfig, match=mensaje):
+        config.cargar(_escribir(tmp_path, reemplazo))

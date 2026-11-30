@@ -1,0 +1,224 @@
+# Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
+
+Versión 0.2, 30-11-2026. Estado: **aprobado para ejecutar**. Stack (D39) y clientes (D40) aprobados por el autor; las propuestas E2–E4, A6, A17 y A20 siguen abiertas en la sección 9 y bloquean solo las fases que las usan.
+Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; exportación en `docs/especificacion-requerimientos.md`). Ante cualquier diferencia con este plan, manda la ERS.
+Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
+
+## 1. Objetivo
+
+Construir el prototipo funcional de V1 forestal: servidor local (ingesta, motor de estados, SQLite, API) e interfaz web del CI. La interfaz porta el diseño de la maqueta preferida (`artifacts/maqueta-ci-referencia.html`), ajustado a la ERS.
+
+Cubre las tareas **T1.2** (ingesta: primero con simulador y después con el gateway real), **T1.3** (motor de estados) y **T1.4** (interfaz del CI), y aporta al hito **G1** ("20 nodos simulados sin desplazamiento"). Es también la base de la etapa U5 del plan UX (interfaz con datos simulados: en el navegador de la laptop y en la app de la tablet, D40) y de la evaluación SUS (T6.2).
+
+**Fuera de este plan:** firmware de los nodos (T1.1, T1.6), V2 (registro manual de entrada y salida, piso), V3 (RIT), zonas de seguridad y rutas de escape (D33) y gateways secundarios.
+
+## 2. Stack (D39, aprobado por el autor el 30-11-2026)
+
+Toma las recomendaciones de la imagen (FastAPI, SQLite, Svelte o React + Vite, MapLibre o Leaflet) y en cada fila elige una opción. Ninguna cambia D6 (Python + SQLite + web local): solo la concreta. Registrada en la ERS viva el 30-11-2026 (Anexo F, B4 y H.1; revisión 217).
+
+| Capa | Elección | Alternativa | Motivo | Conf. |
+|---|---|---|---|---|
+| Ingesta y API | **FastAPI + uvicorn** | Flask; `http.server` | Es asíncrono: lee el serie y sirve SSE a la vez (SW-INT-02). La librería `meshtastic` entrega paquetes por `pypubsub` en un hilo propio, y se puentean a asyncio con `loop.call_soon_threadsafe` | Inf. |
+| Base de datos | **SQLite con aiosqlite, sin ORM**; migraciones SQL numeradas con `PRAGMA user_version`; modo WAL | SQLAlchemy + Alembic | Son 10 tablas (B3). CLAUDE.md pide "lo mínimo para la web", y `user_version` cumple SW-DAT-02 sin sumar dependencias | Inf. |
+| Interfaz | **Svelte 5 + Vite + TypeScript + Tailwind v4** (empaquetado) | React + Vite | La maqueta es HTML con plantillas y un estado global, y pasa casi 1:1 a componentes Svelte. Svelte escapa el texto por defecto: la maqueta usa `innerHTML` con nombres en texto libre (SW-ASG-02), un riesgo de inyección. Además, el paquete para la tablet es más liviano. React sirve igual si prefieres su ecosistema | Inf. |
+| Mapa | **MapLibre GL JS + PMTiles** (un archivo por zona, servido por FastAPI con peticiones `Range`), más una capa propia de grilla UTM | Leaflet con teselas raster | Con teselas vectoriales las curvas de nivel se recolorean para los modos claro y oscuro (D34); un raster queda fijo. PMTiles es un solo archivo, cómodo de llevar a la laptop | Inf. |
+| Tiempo real | **SSE** (servidor → interfaz) + **REST** (acciones) | WebSocket | El flujo es de un solo sentido (B4). EventSource se reconecta solo y reenvía `Last-Event-ID`, lo que sirve para "traer las últimas actualizaciones" (SW-UI-08) | Ver. (estándar HTML) |
+| UTM | `utm` (Python puro) en el servidor; `proj4` en la web solo para dibujar la grilla | `pyproj` | `pyproj` trae binarios de PROJ, más pesados de lo necesario | Inf. |
+| Fuente tipográfica | Inter con `@fontsource/inter` (local) | Google Fonts | Funciona sin internet (SIS-INT-01) | Ver. |
+| Entorno | `uv` (Python 3.12), `npm` | pip + venv | Archivo de bloqueo reproducible | — |
+| App de la tablet (D40) | **Capacitor** (Android), con plugins de keep-awake, descubrimiento mDNS/NSD y lector QR; `zeroconf` en el servidor | Navegador por HTTP; HTTPS con CA local; dominio con certificado público | Ver la sección 2.1 | Inf. |
+
+### 2.1 Clientes de la interfaz (D40, aprobado por el autor el 30-11-2026)
+
+Un navegador solo habilita el service worker, Wake Lock y la instalación como app en un contexto seguro (Ver., MDN). Una tablet que abre `http://192.168.x.x` no lo es. Para no depender de certificados, de un dominio ni de internet, la interfaz tiene dos clientes. Ambos usan la misma compilación de Svelte:
+
+| Cliente | Cómo abre la interfaz | Qué resuelve | Conf. |
+|---|---|---|---|
+| Laptop del PM | Navegador en `http://localhost:<puerto>`, servido por FastAPI | `localhost` cuenta como contexto seguro: service worker y Wake Lock disponibles | Ver. |
+| Tablet Android | App con **Capacitor** que trae `web/dist` incluida y se instala a mano | La interfaz vive en la app: se ve sin servidor ("sin conexión con el servidor"). Pantalla encendida con un plugin nativo (keep-awake) y audio sin toque previo con un ajuste nativo del WebView | Inf.; el audio, PV |
+
+Detalles que fija D40:
+- **Conexión.** La app usa el origen `http://localhost` (`server.androidScheme: 'http'`) y permite tráfico HTTP hacia la red local (`server.cleartext: true`). FastAPI acepta ese origen por CORS. PV: probar en la tablet que el WebView no bloquee las peticiones ni el SSE.
+- **Descubrimiento.** El servidor se anuncia por mDNS/DNS-SD (`_lorabeacon._tcp`, con la librería `zeroconf`). La app lo busca con NsdManager de Android, a través de un plugin. El respaldo es un código QR que muestra la laptop (en la vista RF), y el último recurso es escribir la dirección. La app recuerda el último servidor y vuelve a buscarlo al reconectar. Inf.
+- **Versiones.** `GET /api/version` publica la versión del contrato B4. Si no es compatible, la app muestra "Actualiza la app de la tablet" y no opera. Inf.
+- **Sin internet en ningún plugin.** Cada plugin se verifica con los datos móviles y el WiFi con internet apagados. Algunos lectores QR descargan su modelo la primera vez. PV.
+- **Firma.** La llave (`*.jks` o `*.keystore`) va fuera del repositorio y con respaldo: si se pierde, la app no se puede actualizar encima de la versión instalada. Ver.
+- **Solo Android.** Un iPad exigiría pasar por la App Store o TestFlight. Ver.
+- **Red.** El sistema usa el router o hotspot del PM, si existe (PV con el GTO), o el hotspot de la laptop. Nunca depende de una conexión 4G o a internet.
+- **Descartado:** el dominio propio con certificado público (queda en `docs/brainstorming.md`) y el HTTPS con CA local en las tablets.
+
+## 3. Qué se porta de la maqueta tal cual
+
+Estos elementos se copian con sus valores exactos:
+- Tokens U2: primitivos y variables semánticas de los modos claro y oscuro.
+- Barra superior de 56 px con la franja institucional, que es el único uso del rojo institucional.
+- Banner de mayday con 3 estados: activo (parpadeo), reconocido y cancelado por bombero (borde punteado).
+- Panel derecho de 480 px: encabezado de cuadrilla de 32 px con "Rotar", filas de 28 px con el líder primero (★) y columnas de latido y tiempo desplegado.
+- Íconos por forma, nunca solo por color: círculo (OK), triángulo (inmóvil), rombo (térmica), círculo punteado (sin reporte) y anillo ámbar (batería baja).
+- Botones de 44 px de alto, toasts en lugar de `alert()` y modales de cierre de mayday, armado de cuadrilla, nodo tardío y cierre de incidente.
+- Pantallas: perfil, enlace previo, vista operativa, vista técnica RF y cierre con exportación y reproducción.
+- El motor de audio (Web Audio) con patrones distintos para mayday y cancelación, desbloqueado al elegir el perfil.
+
+## 4. Qué se ajusta respecto de la maqueta
+
+| # | En la maqueta | Ajuste | Requisito | Conf. |
+|---|---|---|---|---|
+| A1 | Tailwind y la fuente Inter por CDN | Se empaqueta todo localmente; ninguna petición sale de la red local | SIS-INT-01, SW-UI-01 | Ver. |
+| A2 | Aviso de modo sombra con `hidden sm:inline-flex` (se oculta en pantallas angostas) | Siempre visible, en todo tamaño y pantalla operativa | SIS-SEG-01, SW-SEG-01 | Ver. |
+| A3 | Casilla "Operar en modo sombra" en la pantalla de perfil | Pasa a ser un atributo del incidente al abrirlo (`incidente.modo_sombra`) y no se cambia durante el incidente | B3, SIS-SEG-01 | Inf. |
+| A4 | El usuario elige entre "incidente abierto" y "nuevo" | Lo decide el servidor: si hay un incidente abierto, tras el perfil va directo a la operativa; si no, al enlace previo | SW-UI-07, SW-UI-08 | Inf. |
+| A5 | Estados calculados en el navegador con `setInterval`; al cerrar un mayday, `status = 'ok'` a mano | El motor de estados del servidor calcula todo; la interfaz solo muestra y envía acciones | SW-CON-03 | Inf. |
+| A6 | Un solo mayday a la vez | Varios simultáneos: banners apilados, primero los activos sin reconocer y por antigüedad | SIS-CON-02 | Inf. (propuesta) |
+| A7 | Con el mayday activo solo se ofrece "Reconocer" | "Reconocer" como acción principal y "Cerrar mayday" como secundaria, porque SIS-CON-11 permite cerrar desde activo, reconocido o cancelado | SIS-CON-09, 10, 11 | Ver. (ERS) |
+| A8 | "Posición hace X" usa la edad del latido | Se separan: el estado depende del último contacto y la antigüedad de la posición es un dato aparte | SIS-CON-01, SIS-UBI-02 | Ver. (brecha del traspaso) |
+| A9 | Tiempo desplegado y alerta "Rotar" solo por cuadrilla | Tiempo por bombero desde su asignación, con alerta T_zona por bombero; el encabezado muestra el de la cuadrilla | SIS-CON-05 | Ver. (brecha del traspaso) |
+| A10 | En el mapa solo se inspecciona | Selección múltiple también desde el mapa (casilla en la tarjeta de inspección) | SW-ASG-01 | Ver. (ERS) |
+| A11 | Nodo tardío: el compañero solo sale de los bomberos en el PM | Cualquier bombero puede ser compañero; el mínimo de integrantes queda como parámetro (PV con el GTO) | SW-ASG-05 | PV |
+| A12 | Hora de llegada fija "11:22" en el SCI 211 | La primera recepción del nodo en el incidente | SIS-CON-04 | Ver. (ERS) |
+| A13 | Los tres botones exportan la bitácora | SCI 211 desde llegadas, SCI 204 desde cuadrilla, miembros y tarea, y registro completo desde `evento`. Formato **provisorio** (ejemplos de CONAFOR) con esa marca en el archivo hasta T0.7 | SIS-DAT-02, SW-DAT-03 | PV |
+| A14 | Mapa SVG dibujado a mano y zona "19H" fija | MapLibre + PMTiles con grilla UTM; sin teselas, solo grilla. Zona y dígitos como parámetro | SW-UI-04, SIS-UBI-07, D36 | PV (zona) |
+| A15 | Clima fijo | Ingreso manual con hora de lectura y perfil, detrás de un adaptador que después lee la estación | SW-UI-11, D35 | PV |
+| A16 | Uso del canal fijo (14,2 %) | `channel_utilization` y `air_util_tx` de DeviceMetrics, comparados con U_canal | SIS-RAD-03, B2 | Ver. (B2) |
+| A17 | Repetidores en posiciones fijas del código | Telemetría real. La posición sale del GNSS del nodo si el firmware la emite en modo infraestructura; si no, la marca el operador de RF en el mapa. Lo mismo vale para el PM | SW-UI-05 | PV |
+| A18 | La barra del simulador siempre visible | Solo con `--demo`, con la etiqueta "DATOS SIMULADOS". El simulador inyecta en la misma cola que la ingesta real, así que prueba el motor de verdad | SIS-SEG-01 | Inf. |
+| A19 | `innerHTML` con texto libre | Componentes con escape automático | Seguridad | Ver. |
+| A20 | Audio desbloqueado solo al elegir perfil | En la app de la tablet, el audio queda habilitado sin gesto (ajuste nativo, D40). En el navegador de la laptop, al recargar (SW-UI-08) no hay gesto previo: un chip permanente "Activar sonido" en la barra hasta el primer toque. El perfil se guarda en `sessionStorage` | SW-UI-09 | Inf. (propuesta); el audio nativo, PV |
+| A21 | Reproducción por porcentaje | Línea de tiempo real desde `evento.ts_rx`, con la hora en el control | SW-DAT-04 | Inf. |
+| A22 | Enlace previo con batería y clave simuladas | Batería desde la telemetría; clave del gateway según lo que informe el wearable (campo por definir con el firmware) | SIS-CON-07, SW-INT-03 | PV |
+| A23 | Vista RF con "Posición infraestructura" en texto fijo | Modo según lo informe cada nodo en su latido | SIS-CON-08, D37 | Ver. (ERS) |
+| A24 | Solo existe el aviso del enlace con el gateway | Aviso aparte "Sin conexión con el servidor · hace X s", cuando cae el SSE de la propia interfaz. Los datos que quedan en pantalla se marcan como antiguos | SIS-INT-04 (aprobado por el autor el 30-11; en la ERS viva, revisión 222) | Inf. |
+
+## 5. Propuestas del motor de estados (requieren aprobación del autor)
+
+- **E1. Último contacto.** Cualquier paquete del dispositivo (latido, posición o telemetría) renueva el último contacto. Inf.
+- **E2. Umbral de "sin reporte".** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Recomendación: umbral = K × T_latido + T_gracia, con K = 2 latidos y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se sigue viendo en cada fila desde el primer segundo. Esto cambia la lectura de SIS-CON-01 y necesita tu decisión. Inf.
+- **E3. Prioridad del estado mostrado:** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
+- **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov. Depende del formato del latido (H.1: puerto privado sin fijar). PV.
+- **E5. El mayday no se cierra solo.** Solo cambia por reconocer, por la cancelación del bombero o por el cierre con "Confirmado por". Ver. (D31)
+
+## 6. Estructura de carpetas
+
+```
+lora-beacon/
+├── artifacts/            # HISTÓRICO, congelado; se borra tras P5 (ver artifacts/README.md)
+│   └── maqueta-ci-referencia.html   # referencia visual del prototipo
+├── docs/                 # ERS, hitos, traspasos, este plan y el prompt del agente
+├── config/               # parametros.toml (tabla 4.1) y config. de nodos (SIS-MNT-02)
+├── server/               # Python: FastAPI, ingesta, motor, SQLite, exportación
+│   ├── pyproject.toml
+│   ├── lora_beacon/
+│   │   ├── main.py       # arranque, sirve web/dist y la API
+│   │   ├── config.py     # carga config/parametros.toml
+│   │   ├── ingest/       # serial_meshtastic.py, simulador.py, modelo EventoRadio
+│   │   ├── engine/       # motor de estados puro
+│   │   ├── db/           # conexión, repositorios, migrations/0001_inicial.sql
+│   │   ├── api/          # REST + SSE (B4)
+│   │   ├── export/       # sci211.py, sci204.py, registro_csv.py
+│   │   └── geo/          # utm.py
+│   └── tests/
+├── web/                  # Svelte 5 + Vite + TS + Tailwind v4
+│   ├── src/lib/{styles,components,screens,stores,api,map}/
+│   ├── public/
+│   ├── capacitor.config.ts   # app de la tablet (D40), creada en P5b
+│   ├── android/          # proyecto Android que genera Capacitor (P5b)
+│   └── tests/            # Playwright (sin desplazamiento, parpadeo, flujos)
+├── maps/                 # .pmtiles (ignorados) + README de origen y licencia
+├── scripts/              # mapas, escenarios de simulación, latencia
+└── data/                 # BD y exportaciones (ignorado: datos personales)
+```
+
+No hay carpeta de firmware: llega con T1.1 y T1.6, que se trabajan en otro chat.
+
+## 7. Contrato B4 propuesto (API)
+
+Cada acción que cambia datos lleva el perfil en la cabecera `X-Perfil` (CI, ayudante general u operador de RF; sin contraseña, D14) y queda en la bitácora con hora y perfil (SIS-CON-09, SW-ASG-04).
+
+| Método y ruta | Función |
+|---|---|
+| `GET /api/estado` | Foto completa: incidente, bomberos con estado, posición, UTM, edades y tiempo desplegado, cuadrillas, alarmas, nodos de infraestructura, clima, parámetros y `seq` |
+| `GET /api/eventos` (SSE) | Cambios en vivo con `id = seq`; con `Last-Event-ID` reenvía lo pendiente o pide una foto nueva |
+| `GET /api/salud` | Enlace gateway–servidor: conectado y segundos desde el último paquete (SIS-INT-03) |
+| `GET /api/version` | Versión del servidor y del contrato B4, para que la app de la tablet compruebe compatibilidad (D40) |
+| mDNS `_lorabeacon._tcp` | Anuncio del servidor en la red local, con la dirección y el puerto (D40) |
+| `POST /api/incidentes` · `POST /api/incidentes/{id}/cerrar` | Abrir (nombre, tipo, T_zona, modo sombra) y cerrar (aplica la retención, SIS-DAT-01) |
+| `POST /api/enlaces` · `DELETE /api/enlaces/{dispositivo}` | Enlazar un dispositivo con un bombero (nombre libre) y validar batería y clave |
+| `POST /api/cuadrillas` · `PATCH /api/cuadrillas/{id}` | Crear y cambiar miembros, líder o tarea, conservando el historial (SW-ASG-03) |
+| `POST /api/alarmas/{id}/reconocer` · `POST /api/alarmas/{id}/cerrar` | Reconocer; cerrar con `confirmado_por` y texto obligatorio si es "otro" |
+| `PUT /api/clima` · `PUT /api/pm` · `PUT /api/infra/{id}/posicion` | Datos manuales |
+| `GET /api/export/{sci211,sci204,registro}.csv` | Exportación |
+| `GET /api/incidentes/{id}/reproduccion` | Posiciones y estados por tiempo |
+| `POST /api/demo/*` | Solo con `--demo`: inyectar mayday, cancelación, inmovilidad, térmica, nodo tardío y corte del gateway |
+
+## 8. Fases
+
+Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca su casilla y anota desviaciones en la sección 10.
+
+- [x] **P0. Andamiaje.** (30-11-2026; ver la sección 10) `server/pyproject.toml` (uv) con FastAPI, uvicorn, aiosqlite, meshtastic y utm. `web/` con Svelte 5, Vite, TS, Tailwind v4 y `@fontsource/inter`. Tokens U2 copiados a `web/src/lib/styles/tokens.css`. FastAPI sirve `web/dist`. `config/parametros.toml` con la tabla 4.1. Scripts de arranque (`dev` y `start`). Prerrequisito: la laptop de desarrollo tiene Python 3.12.4, Node 22 y npm 10, pero no `uv` (al 30-11). Hay que instalarlo (`winget install astral-sh.uv` o `pip install uv`) y anotarlo en la sección 10.
+  *Acepta:* con el WiFi apagado, la laptop abre la página, que carga sin errores de red (DevTools: 0 peticiones fuera de la red local); `pytest` y `npm run build` pasan.
+- [ ] **P1. Datos (B3).** `migrations/0001_inicial.sql` con las 10 tablas de B3, más `nodo_historial` y `bitacora`. Repositorios. `evento` con `ts_tx`, `ts_rx`, RSSI, SNR y saltos (SIS-DAT-03).
+  *Acepta:* una prueba crea la BD desde cero y desde la versión anterior (`user_version`) sin perder filas; la BD queda en `data/`.
+- [ ] **P2. Motor de estados + simulador (T1.3).** `EventoRadio` normalizado; simulador de 20 bomberos, 2 repetidores y el gateway con el escenario de la maqueta; motor puro con E1–E5.
+  *Acepta:* pruebas automáticas de todas las transiciones de SIS-CON-01, 02, 03, 06, 07, 10 y 11 con reloj inyectado (sin `sleep`).
+- [ ] **P3. API y tiempo real (B4).** REST, SSE con `seq`, `/api/salud` y bitácora con perfil.
+  *Acepta:* al detener la fuente, `/api/salud` y el SSE informan "sin enlace" en ≤ 5 s; al reanudar no falta ningún evento (SIS-INT-03). Un cliente que se reconecta con `Last-Event-ID` recibe lo pendiente.
+- [ ] **P4. Interfaz: lectura (T1.4).** Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador) y A24.
+  *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil; el aviso de modo sombra se ve en todas las pantallas operativas.
+- [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Ajustes A10, A11 y A18.
+  *Acepta:* el flujo completo de la maqueta funciona contra el servidor en modo `--demo`; cada acción queda en la bitácora con hora y perfil. **El autor revisa la paridad visual con la maqueta → decide si se borra `artifacts/`.**
+- [ ] **P5b. App de la tablet (D40).** Capacitor en `web/` (`androidScheme: 'http'`, `cleartext: true`), CORS para `http://localhost` en FastAPI, anuncio mDNS con `zeroconf`, `GET /api/version`, búsqueda del servidor por NSD con respaldo por QR (el código se muestra en la vista RF de la laptop) y dirección manual, keep-awake, audio sin gesto (A20) y pantalla "Actualiza la app" si la versión no es compatible. Llave de firma fuera del repositorio. Guía de instalación manual en `web/README.md`. Prerrequisito: Android Studio con el SDK (`ANDROID_HOME` está vacío al 30-11) y un JDK compatible con la versión de Gradle que use Capacitor. La laptop tiene Java 26, que probablemente Gradle no admita todavía; lo usual es JDK 21 (PV: revisar la documentación de Capacitor y Gradle al instalar).
+  *Acepta:* la APK, instalada a mano en una tablet Android con los datos móviles apagados y en un WiFi sin internet: encuentra la laptop sin escribir la dirección; muestra los 20 bomberos sin desplazamiento; la pantalla sigue encendida 30 min con la app abierta; el beep suena en el primer mayday sin tocar la pantalla (si no se logra, queda anotado y se usa el chip de A20); al apagar el servidor aparece "Sin conexión con el servidor" en ≤ 5 s y se recupera sola al volver; con una versión de API distinta muestra "Actualiza la app".
+- [ ] **P6. Mapa offline.** MapLibre + PMTiles servido con `Range`, estilos claro y oscuro, grilla UTM, marcadores por forma, rastros por T_rastro, repetidores con batería y alimentación, y el PM. Script en `scripts/` para generar el PMTiles de la zona de prueba. Fuente de datos topográficos con licencia que permita uso offline (PV: revisa la política de descarga de cada fuente antes de bajar teselas).
+  *Acepta:* con la red apagada el mapa se ve; sin el archivo `.pmtiles` cae a la grilla UTM sin errores.
+- [ ] **P7. Vista RF, cierre y exportación.** Vista técnica (A16, A17, A23), clima manual (A15), cierre de incidente, SCI 211, SCI 204 y CSV (A12, A13), y reproducción (A21).
+  *Acepta:* los tres CSV se abren en una planilla con acentos correctos (UTF-8 con BOM) y las coordenadas en UTM; la reproducción recorre el incidente simulado completo.
+- [ ] **P8. Ingesta real (T1.2).** Adaptador serie con `meshtastic`: reconexión, `ts_rx` local, RSSI, SNR y saltos, e historial de `node_id` (D27). **Requiere T1.1 terminada y el puerto privado fijado (H.1).**
+  *Acepta:* 100 paquetes reales con RSSI y SNR en `evento` (criterio de T1.2); desconectar y reconectar el USB no pierde eventos ya almacenados.
+
+## 9. Decisiones y preguntas para el autor
+
+1. ~~Aprobar el stack de la sección 2~~: aprobado el 30-11 como D39 y registrado en la ERS viva (revisión 217).
+2. ~~¿Service worker o HTTPS local?~~: resuelto el 30-11 con D40 (app Android para la tablet, `localhost` para la laptop; sección 2.1). Registrado en la ERS viva (revisión 222). El aviso tablet–servidor (A24) pasó a requisito el 30-11 como SIS-INT-04.
+3. ¿Se acepta el umbral de E2 (K = 2, T_gracia = 15 s)? Implica dos parámetros nuevos en la tabla 4.1. **Bloquea P2.**
+4. ¿Prioridad de estados E3? **Bloquea P2.**
+5. ¿Banners apilados para varios maydays (A6)? **Bloquea P4.**
+6. ¿Chip "Activar sonido" al recargar en el navegador de la laptop (A20)? En la tablet lo resuelve la app (D40). **Bloquea P4.**
+7. ¿Posición del PM y de los repetidores: GNSS del nodo o marcada a mano (A17)? Esto también va al chat de firmware. **Bloquea P7.**
+8. Formato del latido y del campo "tiene la clave del gateway" (A22, E4): se coordina con el chat de firmware. P2 usa un formato provisorio; **bloquea P8.**
+
+Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por defecto, mínimo de integrantes por cuadrilla, formato SCI 211/204, la estación meteorológica y el router o hotspot del PM.
+
+## 10. Desviaciones y hallazgos
+
+(El agente anota aquí, por fase, lo que se desvió del plan y por qué.)
+
+### P0. Andamiaje (30-11-2026)
+
+**Criterio de aceptación.**
+- `uv run pytest` en `server/`: 12 pasan (carga de la tabla 4.1, carga estricta y FastAPI sirviendo `web/dist`). Ver.
+- `npm run check` (svelte-check con `--fail-on-warnings`): 0 errores, 0 advertencias. `npm run build`: pasa. Ver.
+- `npm run test:e2e` (Playwright contra FastAPI sirviendo `dist/`): 2 pasan. La prueba `test_sis_int_01_sin_peticiones_fuera_del_origen_local` corta toda petición fuera del origen local y comprueba 0 peticiones externas, 0 fallidas, 0 errores de consola e Inter cargada desde `/assets`. La otra comprueba el cambio de tokens entre los modos claro y oscuro. Ver.
+- `scripts/start.ps1` y `scripts/dev.ps1` corridos de verdad: la página, el favicon, el JS y el CSS responden 200 desde `127.0.0.1:8000`, y en desarrollo el proxy `/api` de Vite llega al servidor. Ver.
+- **Pendiente del autor:** la prueba literal "con el WiFi apagado y DevTools abierto". La prueba automática la simula cortando las peticiones externas, pero no apaga la tarjeta de red.
+- En `dist/` solo aparecen como URL absolutas los espacios de nombres XML (`w3.org`) y los enlaces que Svelte pone en el texto de sus mensajes de error (`svelte.dev/e/…`). Ninguno genera peticiones. Ver.
+
+**Entorno.**
+- `uv` 0.13.10 instalado con `winget install astral-sh.uv` el 30-11. Requiere abrir una terminal nueva para que quede en el PATH. Ver.
+- Versiones resueltas: FastAPI 0.165, uvicorn 0.55, aiosqlite 0.22.1, meshtastic 2.7.11, utm 0.9.0; Svelte 5.59, Vite 8.4, Tailwind 4.3.5, TypeScript 6.0.3, @fontsource/inter 5.3, Playwright 1.65 (Chromium 159). Ver.
+
+**Desviaciones y decisiones menores.**
+- **TypeScript fijado en ^6.** npm instaló TypeScript 7, pero svelte-check 4.7.9 exige 5 o 6 como dependencia par. Se revisa cuando svelte-check soporte TypeScript 7. Ver.
+- **`httpx2` en lugar de `httpx`** como dependencia de desarrollo. El TestClient de FastAPI necesita un cliente HTTP, y Starlette 1.10 marca `httpx` como obsoleto y pide `httpx2`. Es solo para pruebas y no viaja en operación. Ver.
+- **Playwright** como dependencia de desarrollo. Ya estaba previsto en las secciones 5 y 6 del plan y se adelantó a P0 para verificar que no salen peticiones externas. El navegador de pruebas se descarga de internet una sola vez (`npx playwright install chromium`), solo en la máquina de desarrollo. Ver.
+- **`meshtastic>=2.7,<2.8`.** Se resolvió la 2.7.11. Es la versión de la librería de Python, que se publica aparte del firmware 2.7.26 (D21). La compatibilidad con el firmware se comprueba en P8. Inf.
+- **meshtastic trae `bleak` y `winrt-*`** (Bluetooth) como dependencias transitivas. No se usan (la conexión es USB serie), pero vienen con el paquete. Inf.
+- **Subconjunto de la fuente:** solo `latin` de Inter, en los pesos 400, 500, 600 y 700. Cubre el español (Latin-1). Los signos fuera del subconjunto, como "≤", se dibujan con la fuente del sistema. Inf.
+- **`data-theme` en `<html>`, no en `<body>`** (la maqueta lo pone en el body). Así el modo oscuro también cubre el fondo del documento y los controles nativos (`color-scheme: dark`). Los tokens no cambian. Inf.
+- **Tokens en Tailwind con `@theme inline`** y nombres cortos tomados de las clases de la maqueta (`bg-lienzo`, `text-primario`, `border-suave`, `bg-mayday`, `bg-institucional`…). Sin `inline`, el modo oscuro no se aplicaría a las utilidades. La paleta por defecto de Tailwind sigue activa, porque la maqueta usa `bg-black/60`, `accent-blue-600`, `text-amber-600` y `bg-gray-400`. Se mapean a tokens en P4. Inf.
+- **`[geo]` en `parametros.toml`:** zona 19, hemisferio S, marcado PROVISORIO. Es la zona de la maqueta (19H). La zona y los dígitos se validan con el GTO (D36, H.1), y los dígitos no se fijaron. PV.
+- **`[servidor]` en `parametros.toml`** (host `127.0.0.1`, puerto 8000). No es de la tabla 4.1. Escucha solo en localhost hasta P5b, cuando la tablet necesite `0.0.0.0` con CORS y mDNS. El proxy de Vite lee ese mismo puerto. Inf.
+- **Sin valor de T_zona** en `parametros.toml`: la tabla 4.1 dice que lo fija el CI en cada incidente. Tampoco se agregaron K ni T_gracia (E2), que esperan la pregunta 3 de la sección 9. Ver.
+- **Página de P0:** muestra los tokens con un botón de cambio de tema. Las pantallas reales llegan en P4.
+- **Scripts solo en PowerShell** (`scripts/dev.ps1` y `scripts/start.ps1`), con BOM UTF-8 para que PowerShell 5.1 lea bien los acentos. Si se necesitan en macOS o Linux, se agregan versiones `.sh`. Inf.
+- `uv run lora-beacon --recargar` usa la fábrica `lora_beacon.main:fabrica`, porque uvicorn necesita importar la app por nombre para recargar. Ver.
+
+**Preguntas abiertas:** ninguna nueva. Antes de P2 siguen pendientes las preguntas 3 y 4 de la sección 9.

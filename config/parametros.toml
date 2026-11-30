@@ -1,0 +1,54 @@
+# Parámetros del sistema LoRa Beacon.
+#
+# Copia de la tabla 4.1 de la ERS (exportación del 30-11-2026). Manda la ERS viva:
+# https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD
+# Si la ERS cambia un valor, se cambia aquí (SIS-MNT-02). El código nunca repite estos números.
+#
+# Unidades en el nombre de la clave: _s segundos, _min minutos, _m metros, _pct porcentaje,
+# _c grados Celsius, _dbm, _db. Confianza como en la ERS: Ver., Inf., Lim., PV.
+#
+# NUNCA va aquí la clave del canal privado de Meshtastic: va en un archivo *.local.* (ignorado)
+# o en una variable de entorno.
+
+[estados]
+t_latido_s = 60             # T_latido. Plan. Inf.
+t_reposo_s = 300            # T_reposo. Plan. Inf.
+t_min_s = 43                # T_mín, intervalo mínimo por bombero: ~43 s con MediumFast; se recalcula por preset (Anexo C). Inf.
+d_mov_m = 12                # D_mov, movimiento que dispara posición. Autor (R5 decía 30 m). Inf.
+t_inmovil_s = 150           # T_inmóvil. Autor (R3 decía 30 s). Inf.
+t_mayday_s = 2              # T_mayday, pulsación sostenida. Plan (tarea 1.6). Inf.
+t_cancel_s = 5              # T_cancel, pulsación que cancela un mayday. Autor (D31); por validar en T1.6. PV.
+t_bloqueo_s = 5             # T_bloqueo, desde la activación, sin aceptar cancelación. Autor (D31); por validar en T1.6. PV.
+t_tel_wearable_s = 300      # T_tel, telemetría de batería del wearable. Propuesta. PV.
+t_tel_repetidor_s = 600     # T_tel, telemetría de batería del repetidor. Propuesta. PV.
+u_term_c = 60               # U_term, alerta térmica interna. Plan (R8). Ver.
+b_baja_pct = 20             # B_baja. Plan (R9). Inf.
+
+[radio]
+u_canal_pct = 25            # U_canal, uso máximo del canal. Plan (blog técnico). Lim.
+eirp_max_dbm = 27           # EIRP_máx. SUBTEL, Res. 1985. Ver.
+m_desv_db = 5               # M_desv, margen de desvanecimiento. Hernández Ortiz et al. 2026. Lim.
+m_obst_db = [10, 15]        # M_obst, margen por concreto (V2). Hernández Ortiz et al. 2026. Lim.
+
+[incidente]
+n_bomberos = 20                                 # N_bomberos por incidente. Contexto operativo. Ver.
+t_rastro_defecto = "30m"                        # T_rastro por defecto (autor, 29-11). Solo limita lo dibujado.
+t_rastro_opciones = ["30m", "1h", "3h", "todo"] # Opciones que elige el CI.
+# T_zona (alerta de tiempo en zona) no tiene valor por defecto: lo fija el CI al abrir cada
+# incidente (tabla 4.1). El valor sugerido queda pendiente de la reunión con el GTO.
+
+[v3]
+r_uwb_m = 15                # R_uwb, alcance UWB a través de 1 muro (≥). Plan. PV.
+
+[geo]
+# PROVISORIO (PV): la zona UTM y los dígitos se fijan con el GTO (D36, SIS-UBI-07, Anexo H.1).
+# 19 S es la zona de la maqueta (19H). La cantidad de dígitos queda pendiente y no se fija aquí.
+zona_utm = 19
+hemisferio = "S"
+
+[servidor]
+# No es de la tabla 4.1: dirección y puerto del servidor local.
+# 127.0.0.1 solo atiende a la laptop (localhost, D40). La tablet necesita escuchar en la red
+# local (0.0.0.0); eso se habilita en P5b junto con CORS y el anuncio mDNS.
+host = "127.0.0.1"
+puerto = 8000
