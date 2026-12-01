@@ -1,22 +1,29 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Las pruebas corren contra el servidor real (FastAPI sirviendo web/dist), como la laptop del PM.
-// Puerto propio para no chocar con un servidor de desarrollo abierto.
+//
+// * webServer: el servidor SIN --demo, en un puerto propio, con una BD de prueba (data/ui-prueba.db)
+//   que scripts/sembrar_equipos.py recrea con wearables ficticios (no hay ingesta real hasta P8).
+// * Las pruebas en modo demo levantan su propio servidor (tests/servidor.ts), cada uno con su BD.
 const PUERTO = 8765;
+const BD = '../data/ui-prueba.db';
 
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   reporter: 'list',
+  timeout: 90_000,
   use: {
     baseURL: `http://127.0.0.1:${PUERTO}`,
     viewport: { width: 1280, height: 800 },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } }],
   webServer: {
-    command: `npm run build && uv run --project ../server lora-beacon --puerto ${PUERTO}`,
+    command:
+      `npm run build && uv run --project ../server python ../scripts/sembrar_equipos.py --bd ${BD} --recrear` +
+      ` && uv run --project ../server lora-beacon --puerto ${PUERTO} --bd ${BD}`,
     url: `http://127.0.0.1:${PUERTO}/`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 180_000,
   },
 });

@@ -21,6 +21,7 @@ def test_tabla_4_1_valores_iniciales():
     assert p.incidente.n_bomberos == 20
     assert p.incidente.t_rastro_defecto == "30m"
     assert p.incidente.t_rastro_opciones == ["30m", "1h", "3h", "todo"]
+    assert p.incidente.t_zona_opciones_min == [120, 180, 240]  # opciones de la maqueta (PV con el GTO)
     assert p.v3.r_uwb_m == 15
 
 
@@ -72,6 +73,11 @@ def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
         (("periodo_evaluacion_s = 1", "periodo_evaluacion_s = 0"), "SIS-CON-01"),
         (("pulso_sse_s = 2", "pulso_sse_s = 3"), "SIS-INT-04"),
         (("pulso_sse_s = 2", "pulso_sse_s = 0"), "SIS-INT-04"),
+        (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = []"), "t_zona_opciones_min"),
+        (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = [120, 0]"), "t_zona_opciones_min"),
+        (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = [120, 120]"), "t_zona_opciones_min"),
+        (("t_zona_opciones_min = [120, 180, 240]", 't_zona_opciones_min = ["2h"]'), "t_zona_opciones_min"),
+        (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = [1.5]"), "t_zona_opciones_min"),
     ],
 )
 def test_carga_estricta(tmp_path, reemplazo, mensaje):

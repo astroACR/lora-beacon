@@ -1,5 +1,14 @@
 # scripts/: utilidades de desarrollo
 
-- Generación de mapas offline (PMTiles) para `maps/`.
+- `dev.ps1` y `start.ps1`: arranque en desarrollo (servidor con recarga + Vite) y en operación.
+- `sembrar_equipos.py`: registra wearables ficticios (por defecto LB-01 a LB-05, sin node_id) en una BD de prueba de `data/`, para probar el enlace previo sin `--demo` mientras no exista la ingesta real (P8). Lo usa `web/playwright.config.ts`. Nunca escribe fuera de `data/` ni recrea `data/lora_beacon.db`.
+
+  ```powershell
+  uv run --project server python scripts/sembrar_equipos.py --bd data/ui-prueba.db --recrear
+  ```
+
+Pendientes:
+
+- Generación de mapas offline (PMTiles) para `maps/` (P6).
 - Escenarios de simulación (20 bomberos, maydays en serie, cortes del gateway) para el banco G1.
 - Medición de latencia de mayday del lado del servidor (recepción → interfaz).

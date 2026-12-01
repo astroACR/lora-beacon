@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.4, 01-12-2026 (0.3 del 30-11). Estado: **en ejecución; P0–P3 terminadas**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D68 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva.
+Versión 0.4, 01-12-2026 (0.3 del 30-11). Estado: **en ejecución; P0–P4 terminadas**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D68 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva.
 Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`, con las decisiones recientes aún por conciliar). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -173,9 +173,9 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   *Acepta:* pruebas automáticas de todas las transiciones de SIS-CON-01, 02, 03, 06, 07, 10 y 11 con reloj inyectado (sin `sleep`).
 - [x] **P3. API y tiempo real (B4).** (01-12-2026; ver la sección 10) REST, SSE con `seq`, `/api/salud` y bitácora con perfil. Migración `0002` con la tabla `despliegue` y la columna `cuadrilla.orden` (D56, D57), sus repositorios (incluida la lista de despliegues con sus integrantes, D58) y el tiempo desplegado del despliegue en curso con la alerta de T_zona en la foto; el simulador siembra los despliegues de la maqueta.
   *Acepta:* al detener la fuente, `/api/salud` y el SSE informan "sin enlace" en ≤ 5 s; al reanudar no falta ningún evento (SIS-INT-03). Un cliente que se reconecta con `Last-Event-ID` recibe lo pendiente.
-- [ ] **P4. Interfaz: lectura (T1.4).** Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador), A24 y A29, más la parte de lectura de A25 (sección "No identificados" y banner "Equipo no identificado") y A26 (mayday sin incidente también en perfil y enlace previo). El enlace previo incluye sus acciones: abrir el incidente (nombre, tipo, T_zona y modo sombra) y enlazar wearables con sus avisos (SW-UI-07, A4, A22), porque es el camino obligatorio a la vista operativa. Alcance fijado por el autor el 01-12.
+- [x] **P4. Interfaz: lectura (T1.4).** (01-12-2026; ver la sección 10) Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador), A24 y A29, más la parte de lectura de A25 (sección "No identificados" y banner "Equipo no identificado") y A26 (mayday sin incidente también en perfil y enlace previo). El enlace previo incluye sus acciones: abrir el incidente (nombre, tipo, T_zona y modo sombra) y enlazar wearables con sus avisos (SW-UI-07, A4, A22), porque es el camino obligatorio a la vista operativa. Alcance fijado por el autor el 01-12.
   *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil y, después de recargar, aparece el chip "Activar sonido" y el beep suena tras tocarlo (D45); dos maydays simultáneos se ven como banners apilados en el orden de D44 y D65; el contador de mayday sigue D66; sin `--demo` se abre un incidente y se enlaza un wearable desde la interfaz; el aviso de modo sombra se ve en todas las pantallas operativas.
-- [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), desplegar, replegar y reordenar cuadrillas (D56, D57), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Ajustes A10, A11, A18, A28 y la acción "Identificar nodo" de A25.
+- [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), desplegar, replegar y reordenar cuadrillas (D56, D57), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Desenlazar ("Quitar", con motivo) y cambiar equipo (D63, D68), en el enlace previo y en la vista operativa (asignado por el autor el 01-12). Ajustes A10, A11, A18, A28 y la acción "Identificar nodo" de A25. Antes, decidir dónde va lo que no cabe en el alto de la lista (sección 10, P4, hallazgo 1).
   *Acepta:* el flujo completo de la maqueta funciona contra el servidor en modo `--demo`; cada acción queda en la bitácora con hora y perfil. **El autor revisa la paridad visual con la maqueta → decide si se borra `artifacts/`.**
 - [ ] **P5b. App de la tablet (D40).** Capacitor en `web/` (`androidScheme: 'http'`, `cleartext: true`), CORS para `http://localhost` en FastAPI, anuncio mDNS con `zeroconf`, `GET /api/version`, búsqueda del servidor por NSD con respaldo por QR (el código se muestra en la vista RF de la laptop) y dirección manual, keep-awake, audio sin gesto (A20) y pantalla "Actualiza la app" si la versión no es compatible. Llave de firma fuera del repositorio. Guía de instalación manual en `web/README.md`. Prerrequisito: Android Studio con el SDK (`ANDROID_HOME` está vacío al 30-11) y un JDK compatible con la versión de Gradle que use Capacitor. La laptop tiene Java 26, que probablemente Gradle no admita todavía; lo usual es JDK 21 (PV: revisar la documentación de Capacitor y Gradle al instalar).
   *Acepta:* la APK, instalada a mano en una tablet Android con los datos móviles apagados y en un WiFi sin internet: encuentra la laptop sin escribir la dirección; muestra los 20 bomberos sin desplazamiento; la pantalla sigue encendida 30 min con la app abierta; el beep suena en el primer mayday sin tocar la pantalla (si no se logra, queda anotado y se usa el chip de A20); al apagar el servidor aparece "Sin conexión con el servidor" en ≤ 5 s y se recupera sola al volver; con una versión de API distinta muestra "Actualiza la app".
@@ -199,6 +199,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 Las decisiones D42–D46 están registradas en la ERS viva (revisión 235).
 
 8. ~~Formato del latido y del campo "tiene la clave del gateway" (A22, E4)~~: fijado el 01-12 por el chat de firmware (D60–D62). P8 espera ahora los vectores de prueba.
+9. **Alta de equipos sin `--demo` (para P8).** Hoy solo el simulador registra equipos en `dispositivo`. Para P4 el autor resolvió el 01-12 que las pruebas siembren el inventario (`scripts/sembrar_equipos.py`). Falta el flujo real: inventario versionado (SIS-MNT-02), alta en el cuartel o al identificar un nodo (D47). Propuesta: llevarlo a H.1 de la ERS.
 
 Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por defecto, mínimo de integrantes por cuadrilla, formato SCI 211/204, la estación meteorológica y el router o hotspot del PM.
 
@@ -392,3 +393,91 @@ El autor pidió revisar ambigüedades y conflictos de los documentos de contexto
 **Documentos actualizados:** `CLAUDE.md`, `contexto-proyecto.md`, este plan, `prompt-prototipo-ci.md`, `handoff-ui.md` y `handoff-firmware.md` (v0.4, con autorización del autor). H.1: un pendiente nuevo (sensor de temperatura del nRF52840 frente a CAP-TEMP, PV) y uno resuelto (traspaso v0.4).
 
 **Recomendación al autor:** seguir el software en paralelo con el firmware. Falta un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco), equivalente a este, para llevarlo al chat de firmware.
+
+### P4. Interfaz: lectura (01-12-2026)
+
+Decisiones del autor en la sesión: sin `--demo`, las pruebas siembran los equipos (pregunta 9 de la sección 9), y desenlazar y cambiar equipo (D63) van en P5 (sección 8).
+
+**Criterio de aceptación.** `npx playwright test`: 16 pruebas pasan, también 3 veces seguidas (`--repeat-each=3`: 48 de 48). Todas corren contra uvicorn real y Chromium. Ver.
+
+| Criterio | Evidencia | Prueba |
+|---|---|---|
+| 20 bomberos sin desplazamiento a 1280 × 800 y 1180 × 820 (SIS-UI-01) | Ni la lista ni la página se desplazan; las 20 filas quedan enteras dentro de la ventana | `test_sis_ui_01_20_bomberos_sin_desplazamiento_*` |
+| Parpadeo ≤ 3 destellos/s (SW-UI-09) | `document.getAnimations()` mide todas las animaciones: banner 650 ms (1,5/s, valor de la maqueta), halo del ícono 1 s y aviso del gateway 2 s | `test_sw_ui_09_parpadeo_maximo_3_destellos_por_segundo` |
+| Beep tras el perfil, chip "Activar sonido" tras recargar y beep al tocarlo (D45) | Espía de Web Audio: antes del perfil no suena nada; al elegirlo, AudioContext `running` y beep de 880 Hz; un mayday nuevo suena al llegar; la cancelación, a 620 Hz; tras recargar vuelve directo a la operativa con el chip y 3,5 s sin sonido; al tocar el chip, suena | `test_sw_ui_09_d45_*` |
+| Dos maydays apilados en el orden de D44 y D65 | Cuatro alarmas en los tres grupos; dentro de cada grupo, la más antigua arriba; el cancelado, con borde punteado y sin parpadeo | `test_d44_d65_*` |
+| Contador de mayday según D66 | 16 OK, 3 en alerta y 1 mayday; el mayday de un nodo no identificado sube a 2 sin cambiar OK ni "en alerta"; uno reconocido sigue contando; T_zona no cuenta como alerta | `test_d66_a29_*` |
+| Sin `--demo`: abrir un incidente y enlazar un wearable | Servidor sin `--demo` con la BD sembrada: código desconocido rechazado, avisos visibles, reasignar con confirmación (D68), operativa con un solo equipo y bitácora con perfil `ci` | `test_sw_ui_07_abrir_incidente_y_enlazar_sin_demo` |
+| Modo sombra en todas las pantallas operativas | Visible, dentro de la ventana y de la barra de 56 px en 7 anchos (360 a 1920); también en el perfil y el enlace previo si el incidente es en modo sombra | `test_sis_seg_01_a2_*` |
+
+- **Además:**
+  - SIS-INT-04 (A24), con el servidor matado de verdad (`taskkill`): aviso en ≤ 5 s con "hace N s" y datos marcados como antiguos; al volver el servidor (otra instancia), se reconecta sola y trae el estado nuevo.
+  - SW-UI-08: la recarga va directo a la operativa.
+  - A25: sección "No identificados", marcador y banner "Equipo no identificado · !0badcafe".
+  - A26: mayday sin incidente visible en el perfil y en el enlace previo.
+  - A8 y A9: la tarjeta separa el último contacto de la antigüedad de la posición; reloj ámbar en las 5 filas de C3 y "Rotar" en su encabezado.
+  - SIS-INT-01: ninguna petición sale del origen local, tampoco la API ni el SSE.
+  - Todo Ver.
+- `npm run check`: 0 errores y 0 advertencias. `npm run build`: pasa. `uv run pytest`: 263 (255 + 8 nuevas). Ver.
+- **La aplicación corrida de verdad:** además de las pruebas, capturas a 1280 × 800, en claro y oscuro, de la maqueta y de la interfaz (perfil, enlace previo, operativa, banners apilados y sin conexión), comparadas lado a lado. Las de la interfaz quedan en `web/test-results/capturas/`. Ver.
+- **Pendiente del autor:** la prueba con el WiFi apagado (como en P0) y oír el beep con los parlantes de la laptop (H.1).
+
+**Diferencias intencionales con la maqueta** (comparación lado a lado):
+- **Barra superior:** sin "Vista Técnica RF" ni "Cerrar incidente" (P7). Los contadores no filtran la lista: un filtro olvidado puede esconder a alguien. Si hace falta, se decide en P5. El operador de RF entra a la operativa hasta P7.
+- **Banner:**
+  - "Reconocer" y "Cerrar mayday" se ven, deshabilitados, con el orden de A7; se habilitan en P5.
+  - Muestra "Activado HH:MM", lo que hace visible el orden de D65.
+  - Sin distancia ni rumbo desde el PM mientras el PM no tenga posición: en el demo, el gateway no la emite (D46: GNSS en modo infraestructura por confirmar; marca manual en P7). Por lo mismo, el mapa no dibuja el PM ni los repetidores.
+- **Lista:**
+  - Sin casillas de selección ni barra "Armar cuadrilla" (P5).
+  - El encabezado de una cuadrilla replegada dice "Replegada".
+  - Las condiciones secundarias (D43) van como insignias más chicas, al lado de la principal.
+  - El ícono de mayday es un punto fijo con un halo que late; en la maqueta, `animate-ping` hacía desaparecer el punto.
+- **Mapa provisional:**
+  - Solo la grilla, sin las curvas, la quebrada ni el camino, que eran dibujo de la maqueta.
+  - Escala automática con un paso de 10 m a 50 km. Los rótulos de coordenadas van abajo para no quedar bajo los superpuestos.
+  - Los marcadores usan las formas de la lista (la maqueta usaba el triángulo para toda alerta). El no identificado lleva "?", salvo en mayday: ahí manda la forma del mayday y el "?" pasa al rótulo.
+  - Sin el clima (P7), los selectores de rastro y rotación (P5) ni los rastros (P6). La tarjeta de inspección no trae "Asignar / Cambiar cuadrilla" (P5).
+- **Enlace previo:**
+  - Sin "Cuadrilla inicial" ni "Cargar plantilla completa": armar cuadrillas es de P5.
+  - Botón propio "Abrir incidente", porque enlazar exige un incidente abierto.
+  - T_zona sin opción marcada (tabla 4.1). Campo Tipo: forestal o entrenamiento; el estructural es V2.
+  - "Iniciar Vista Operativa" no se bloquea por los avisos: SIS-CON-07 pide avisar y D32, no bloquear. La maqueta lo bloqueaba, y sin `--demo` ningún equipo reporta, así que nunca se habilitaría.
+  - Sin Quitar ni Cambiar equipo (P5).
+- **Perfil:** sin la casilla de modo sombra (A3) ni la elección de incidente (A4). Un recuadro muestra el estado del servidor.
+- **Rótulo "DATOS SIMULADOS"** sobre el mapa con `--demo`. A18 es de P5: se adelantó solo el rótulo, por seguridad, sin la barra del simulador.
+
+**Diseño y decisiones menores.**
+- **Estado** (`web/src/lib/stores/servidor.svelte.ts`). Guarda las entidades tal cual llegan. Un `cambios` se aplica solo si su seq es el siguiente, de la misma instancia; ante un hueco o una instancia nueva, la interfaz pide la foto completa. Si el navegador da por cerrado el EventSource, se reabre a mano con `?desde=`. Inf.
+- **Reloj.** Hora del servidor de cada mensaje, avanzada con el reloj monotónico del navegador; las edades se muestran al segundo. Las horas de reloj (HH:MM) salen del texto ISO, en la hora local del servidor aunque la tablet esté en otra zona. Inf.
+- **SIS-INT-04.** Aviso si pasan 2 pulsos sin mensajes (4 s con `pulso_sse_s = 2`) o si se corta el SSE. Con el servidor perdido, el aviso del gateway se oculta (su último estado ya no es confiable). La lista y el mapa llevan una trama diagonal y el rótulo "Datos antiguos". Inf.
+- **Audio (A20, D45).** Se desbloquea al elegir el perfil, con el chip o con el primer toque o tecla en cualquier parte, como dice D45: "hasta el primer toque". Suena un beep cada 3,2 s mientras haya un mayday activo sin reconocer, uno inmediato con cada mayday nuevo y, para la cancelación, el patrón de la maqueta. Inf.
+- **Contadores (D66).** "OK" y "en alerta" cuentan bomberos por el estado que calculó el motor. Un bombero en mayday no suma a ninguno de los dos: lo cuenta el contador de mayday. Es una interpretación; el autor puede corregirla. Inf.
+- **Geometría.** La distancia y el rumbo desde el PM y los "más cercanos" (los 2 bomberos con cuadrilla más próximos, como en la maqueta) se calculan en la interfaz desde las UTM, en el plano y en la misma zona. No son estados. Inf.
+- **Colores.** Se quitó la paleta por defecto de Tailwind (`--color-*: initial`): ninguna utilidad puede usar un color fuera de los tokens. Los colores de la maqueta que no eran tokens se reemplazaron por tokens.
+- **Almacenamiento local.** Tema en `localStorage` (preferencia visual, sin datos personales); perfil en `sessionStorage` (A20).
+
+**Servidor: cambios chicos para la interfaz.**
+- Cada bombero trae `avisos_enlace`, de la misma función que responde `POST /api/enlaces` (`entidades.avisos_enlace`), para que el enlace previo no derive los avisos.
+- `[incidente].t_zona_opciones_min = [120, 180, 240]` en `parametros.toml`: nuevo, fuera de la tabla 4.1. Son las opciones de la maqueta, sin ninguna marcada; PV con el GTO. Lo valida `config.py` y llega en `parametros`.
+- `--demo --bd data/demo-<nombre>.db` (`main.es_bd_demo`): el modo demo acepta otra BD, solo en `data/` y con el prefijo `demo`. Así las pruebas levantan servidores en paralelo sin borrar `data/demo.db` ni una BD real.
+- `scripts/sembrar_equipos.py` registra wearables ficticios en una BD de prueba de `data/` (decisión del autor).
+- 8 pruebas nuevas (263 en total). Sin dependencias nuevas, ni de Python ni de npm. Ver.
+
+**Hallazgos y preguntas abiertas.**
+1. **Alto de la lista (SIS-UI-01), para decidir antes de P5.** A 1280 × 800, 20 filas de 28 px y 5 encabezados de 32 px ocupan 730 de los 744 px disponibles. No cabe nada más: ni la sección "No identificados" (60 px con un nodo; `test_a25_*` lo documenta), ni el aviso "sin enlazar", ni la barra "Armar cuadrilla" de P5 (unos 57 px). La propia maqueta, con esa barra, ya desplaza la lista: O. Bravo queda oculto en la captura. Opciones:
+   - llevar la barra de acciones a la columna del mapa;
+   - mostrar "No identificados" y "sin enlazar" sobre el mapa, como los banners;
+   - achicar los encabezados de cuadrilla.
+
+   Inf.
+2. **Alta de equipos sin `--demo`:** pregunta 9 de la sección 9, para P8.
+3. **Posición del PM (D46):** sin ella, el banner no da distancia ni rumbo y el mapa no dibuja el PM ni los repetidores. Depende de lo que responda el chat de firmware o de la marca manual de P7.
+4. **Requisitos con la interfaz de lectura implementada** (el autor decide si pasan a "Implementado"):
+   - SIS-UI-01: con los 20 del escenario; ver el hallazgo 1.
+   - SW-UI-02, SW-UI-07, SW-UI-08 y SW-UI-10.
+   - SW-UI-09: en el navegador de la laptop; la tablet, en P5b.
+   - SIS-SEG-01 y SW-SEG-01; SIS-INT-04.
+   - SW-UI-06: la lectura; reordenar es de P5.
+   - SIS-CON-01 (edad del contacto en cada fila), SIS-CON-02 (banner) y SIS-CON-05 (tiempo desplegado y alerta).
+   - SIS-UBI-02 (antigüedad de la posición en la tarjeta) y SIS-UBI-07 (UTM en el banner y la tarjeta).

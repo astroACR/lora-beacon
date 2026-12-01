@@ -1,0 +1,173 @@
+// Contrato B4 tal como lo entrega el servidor (server/lora_beacon/api/entidades.py).
+// La interfaz no calcula estados: el estado, las insignias, las alertas y los avisos vienen del
+// motor (SW-CON-03). Las horas son ISO 8601 con desfase (hora local del servidor).
+
+export type Perfil = 'ci' | 'ayudante_general' | 'operador_rf';
+
+export type EstadoBombero =
+  | 'mayday'
+  | 'cancelado_bombero'
+  | 'inmovil'
+  | 'termica'
+  | 'sin_reporte'
+  | 'bateria_baja'
+  | 'ok';
+
+export type EstadoAlarma = 'activa' | 'reconocida' | 'cancelada';
+
+export type AvisoEnlace = 'sin_reporte' | 'bateria_baja' | 'sin_clave_gateway' | 'clave_gateway_sin_informar';
+
+export interface Utm {
+  zona: number;
+  letra: string;
+  este: number;
+  norte: number;
+}
+
+export interface Posicion {
+  lat: number;
+  lon: number;
+  alt_m: number | null;
+  ts: string | null; // null: antigüedad desconocida (última posición del mayday, D67)
+  utm: Utm;
+}
+
+interface EstadoNodo {
+  estado: EstadoBombero; // D43
+  insignias: EstadoBombero[];
+  alimentacion_externa: boolean;
+  primer_contacto: string | null;
+  ultimo_contacto: string | null; // SIS-CON-01
+  posicion: Posicion | null; // SIS-UBI-02 (A8)
+  inmovil_desde: string | null;
+  bat_pct: number | null;
+  temp_c: number | null;
+  modo: string | null; // SIS-CON-08
+  estado_local: string | null;
+  tiene_clave_gw: boolean | null;
+  rssi: number | null;
+  snr: number | null;
+  hops: number | null;
+  channel_utilization: number | null;
+  air_util_tx: number | null;
+}
+
+export interface Bombero extends EstadoNodo {
+  tipo: 'bombero';
+  orden: number; // cuadrillas en el orden del CI (D57), líder primero
+  bombero_id: number;
+  nombre: string;
+  dispositivo_id: string;
+  node_id: number | null;
+  node_id_texto: string | null;
+  asignado_desde: string;
+  cuadrilla_id: number | null;
+  lider: boolean;
+  desplegado_desde: string | null; // SIS-CON-05 (D56, D58)
+  alerta_t_zona: boolean;
+  avisos_enlace: AvisoEnlace[];
+}
+
+export interface Cuadrilla {
+  tipo: 'cuadrilla';
+  id: number;
+  nombre: string;
+  orden: number;
+  unidad_sci: string | null;
+  tarea: string | null;
+  lider_bombero_id: number | null;
+  miembros: number[];
+  desplegada_desde: string | null;
+  alerta_t_zona: boolean; // "Rotar"
+}
+
+export interface Alarma {
+  tipo: 'alarma';
+  id: number;
+  estado: EstadoAlarma;
+  incidente_id: number | null; // null: llegó sin incidente abierto (D48)
+  node_id: number;
+  node_id_texto: string;
+  mayday_id: number;
+  dispositivo_id: string | null; // null: nodo no identificado (D47)
+  bombero_id: number | null;
+  nombre: string | null;
+  cuadrilla: string | null;
+  ultimo_usuario: string | null; // D63
+  desenlazado: string | null;
+  posicion: Posicion | null;
+  ts_inicio: string;
+  ts_ack: string | null;
+  ack_por: Perfil | null;
+  ts_cancelacion: string | null;
+  cancelado_por: string | null;
+}
+
+export interface Nodo extends EstadoNodo {
+  tipo: 'sin_enlazar' | 'no_identificado' | 'infra';
+  dispositivo_id: string | null;
+  tipo_dispositivo: 'wearable' | 'rit' | 'repetidor' | 'gateway' | null;
+  node_id: number | null;
+  node_id_texto: string | null;
+}
+
+export interface Incidente {
+  tipo: 'incidente';
+  id: number;
+  nombre: string;
+  tipo_incidente: string;
+  inicio: string;
+  modo_sombra: boolean; // SIS-SEG-01
+  t_zona_min: number;
+  t_rastro: string;
+}
+
+export interface Salud {
+  tipo: 'salud';
+  fuente: string | null;
+  conectado: boolean; // enlace gateway–servidor (SIS-INT-03)
+  desde: string | null;
+}
+
+export type Entidad = Bombero | Cuadrilla | Alarma | Nodo | Incidente | Salud;
+
+export interface Parametros {
+  t_latido_s: number;
+  umbral_sin_reporte_s: number;
+  b_baja_pct: number;
+  u_term_c: number;
+  u_canal_pct: number;
+  n_bomberos: number;
+  t_rastro_defecto: string;
+  t_rastro_opciones: string[];
+  t_zona_opciones_min: number[];
+  zona_utm: number;
+  hemisferio: string;
+  pulso_sse_s: number;
+}
+
+export interface Foto {
+  seq: number;
+  instancia: string;
+  ahora: string | null;
+  entidades: Record<string, Entidad>;
+}
+
+export interface RespuestaEstado extends Foto {
+  demo: boolean;
+  parametros: Parametros;
+}
+
+export interface Cambios {
+  seq: number;
+  instancia: string;
+  ahora: string;
+  upsert: Record<string, Entidad>;
+  quitar: string[];
+}
+
+export interface Pulso {
+  seq: number;
+  instancia: string;
+  salud: { ahora: string };
+}

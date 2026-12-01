@@ -30,6 +30,14 @@ uv run pytest              # pruebas
 uv run lora-beacon         # sirve web/dist y la API en el puerto de config/parametros.toml
 uv run lora-beacon --recargar   # desarrollo: reinicia al cambiar el código
 uv run lora-beacon --demo  # DATOS SIMULADOS: escenario de la maqueta en data/demo.db (se recrea al arrancar)
+uv run lora-beacon --demo --bd ../data/demo-pw1.db   # otra BD demo (solo data/demo-*.db; la usan las pruebas de la interfaz)
+```
+
+Sin `--demo` el servidor no da de alta equipos (la ingesta real llega en P8). Para probar el enlace previo, `scripts/sembrar_equipos.py` registra wearables ficticios en una BD de prueba de `data/`:
+
+```powershell
+uv run python ../scripts/sembrar_equipos.py --bd ../data/ui-prueba.db --recrear
+uv run lora-beacon --bd ../data/ui-prueba.db
 ```
 
 Desde la raíz, `scripts\start.ps1` (compila la interfaz si falta y arranca el servidor) y `scripts\dev.ps1` (servidor con recarga + Vite).
@@ -49,7 +57,7 @@ Plan y fases: `docs/plan-prototipo-ci.md`.
 
 Rutas en `docs/plan-prototipo-ci.md`, sección 7. Resumen:
 
-- `GET /api/estado`: la foto como mapa `clave → entidad` (`incidente`, `salud`, `bombero:…`, `cuadrilla:…`, `alarma:…`, `sin_enlazar:…`, `no_identificado:…`, `infra:…`), con `seq`, `instancia`, `ahora` y los parámetros que muestra la interfaz. Las entidades llevan horas, no edades: la interfaz calcula la antigüedad contra `ahora`.
+- `GET /api/estado`: la foto como mapa `clave → entidad` (`incidente`, `salud`, `bombero:…`, `cuadrilla:…`, `alarma:…`, `sin_enlazar:…`, `no_identificado:…`, `infra:…`), con `seq`, `instancia`, `ahora` y los parámetros que muestra la interfaz. Las entidades llevan horas, no edades: la interfaz calcula la antigüedad contra `ahora`. Cada bombero trae además sus `avisos_enlace` (sin reporte, batería baja, clave del gateway), los mismos que responde `POST /api/enlaces`.
 - `GET /api/eventos` (SSE): `cambios` con `id: <instancia>:<seq>` (`upsert` y `quitar`), `foto` al conectar sin id o cuando el historial no cubre lo pendiente, y `pulso` cada `[servidor].pulso_sse_s`. Al reconectar, el navegador manda `Last-Event-ID` solo (también vale `?desde=`).
 - `GET /api/salud`: enlace gateway–servidor (SIS-INT-03).
 - Acciones (`POST`, `PATCH`, `PUT`): exigen la cabecera `X-Perfil` (`ci`, `ayudante_general` u `operador_rf`) y quedan en la bitácora (`GET /api/bitacora`). Errores: `{"detail": {"codigo", "mensaje"}}`.

@@ -1,0 +1,251 @@
+// Vista operativa (P4) contra el servidor real en modo demo: el escenario de la maqueta con
+// 20 bomberos (DATOS SIMULADOS). Cada prueba tiene su propio servidor (tests/servidor.ts).
+
+import { entrar, expect, test } from './servidor';
+
+// D34: lienzo de 1280 × 800, revisado en 1180 × 820.
+for (const [ancho, alto] of [
+  [1280, 800],
+  [1180, 820],
+] as const) {
+  test(`test_sis_ui_01_20_bomberos_sin_desplazamiento_${ancho}x${alto}`, async ({ page, demo }) => {
+    const externas: string[] = [];
+    page.on('request', (r) => {
+      if (!r.url().startsWith(demo.url)) externas.push(r.url());
+    });
+    await page.setViewportSize({ width: ancho, height: alto });
+    await entrar(page, demo.url);
+    await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+
+    const filas = page.getByTestId('fila-bombero');
+    await expect(filas).toHaveCount(20);
+
+    // Ni la lista ni la página se desplazan.
+    const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
+    expect(lista.alto).toBeLessThanOrEqual(lista.visible);
+    const doc = await page.evaluate(() => ({
+      alto: document.documentElement.scrollHeight,
+      ancho: document.documentElement.scrollWidth,
+    }));
+    expect(doc.alto).toBeLessThanOrEqual(alto);
+    expect(doc.ancho).toBeLessThanOrEqual(ancho);
+
+    // Cada una de las 20 filas, entera dentro de la ventana.
+    const cajas = await filas.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().toJSON()));
+    for (const c of cajas) {
+      expect(c.top).toBeGreaterThanOrEqual(0);
+      expect(c.bottom).toBeLessThanOrEqual(alto);
+      expect(c.right).toBeLessThanOrEqual(ancho);
+    }
+
+    // Capturas para comparar con la maqueta (claro y oscuro).
+    await page.screenshot({ path: `test-results/capturas/operativa-${ancho}x${alto}-claro.png` });
+    await page.getByTestId('cambiar-tema').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.screenshot({ path: `test-results/capturas/operativa-${ancho}x${alto}-oscuro.png` });
+
+    // SIS-INT-01: también el SSE y la API salen del origen local.
+    expect(externas).toEqual([]);
+  });
+}
+
+test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+  for (const ancho of [360, 640, 768, 1024, 1180, 1280, 1920]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const aviso = page.getByTestId('modo-sombra');
+    await expect(aviso, `ancho ${ancho}`).toBeVisible();
+    await expect(aviso).toHaveText('MODO SOMBRA · no decidir con este sistema');
+    const c = (await aviso.boundingBox())!;
+    expect(c.x, `ancho ${ancho}`).toBeGreaterThanOrEqual(0);
+    expect(c.x + c.width, `ancho ${ancho}`).toBeLessThanOrEqual(ancho);
+    expect(c.y + c.height).toBeLessThanOrEqual(56);
+  }
+});
+
+test('test_sw_ui_09_parpadeo_maximo_3_destellos_por_segundo', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  const banner = page.getByTestId('banner-mayday');
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toHaveAttribute('data-estado', 'activa');
+  await expect(banner).toHaveClass(/mayday-blink/);
+
+  // Cada animación de la página es un destello por ciclo: ≤ 3 destellos/s exige ciclos ≥ 333 ms.
+  const animaciones = await page.evaluate(() =>
+    document.getAnimations().map((a) => ({
+      nombre: (a as CSSAnimation).animationName,
+      ms: Number(a.effect?.getTiming().duration),
+    })),
+  );
+  expect(animaciones.map((a) => a.nombre)).toContain('mayday-pulse');
+  for (const a of animaciones) expect(1000 / a.ms, a.nombre).toBeLessThanOrEqual(3);
+  expect(animaciones.find((a) => a.nombre === 'mayday-pulse')!.ms).toBe(650); // valor de la maqueta
+});
+
+test('test_d66_a29_contadores_de_la_barra', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  // Escenario de la maqueta: J. Soto en mayday; V. Morales inmóvil, N. Silva sin reporte y C. Vera
+  // con batería baja; C3 pasó T_zona, que no cuenta como "en alerta".
+  await expect(page.getByTestId('contador-ok')).toHaveText('16 OK');
+  await expect(page.getByTestId('contador-alerta')).toHaveText('3 en alerta');
+  await expect(page.getByTestId('contador-mayday')).toHaveText('1 mayday');
+  await expect(page.locator('[data-alerta-t-zona="true"]')).toHaveCount(5);
+
+  // El mayday de un nodo no identificado no tiene bombero, pero cuenta como alarma sin cerrar.
+  await demo.demo('no-identificado/mayday');
+  await expect(page.getByTestId('contador-mayday')).toHaveText('2 mayday');
+  await expect(page.getByTestId('contador-ok')).toHaveText('16 OK');
+  await expect(page.getByTestId('contador-alerta')).toHaveText('3 en alerta');
+
+  // Un mayday reconocido sigue sin cerrar: sigue contando.
+  const soto = await demo.alarmaDe('J. Soto');
+  expect((await demo.accion(`alarmas/${soto}/reconocer`)).ok).toBe(true);
+  await expect(page.locator(`[data-alarma="${soto}"]`)).toHaveAttribute('data-estado', 'reconocida');
+  await expect(page.getByTestId('contador-mayday')).toHaveText('2 mayday');
+});
+
+test('test_d44_d65_banners_apilados_por_grupo_y_antiguedad', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  const banners = page.getByTestId('banner-mayday');
+  const orden = async () =>
+    banners.evaluateAll((es) => es.map((e) => `${e.querySelector('[data-testid="banner-titulo"]')!.textContent!.split(' · ')[0]}:${e.getAttribute('data-estado')}`));
+
+  // Dos maydays activos: el más antiguo arriba.
+  await demo.demo('mayday/LB-02');
+  await expect(banners).toHaveCount(2);
+  expect(await orden()).toEqual(['J. Soto:activa', 'M. Díaz:activa']);
+
+  // Reconocer no cierra: J. Soto pasa al grupo de los reconocidos, bajo los activos.
+  const soto = await demo.alarmaDe('J. Soto');
+  expect((await demo.accion(`alarmas/${soto}/reconocer`)).ok).toBe(true);
+  await expect.poll(orden).toEqual(['M. Díaz:activa', 'J. Soto:reconocida']);
+
+  // Un mayday cancelado por el bombero va al final, con borde punteado y sin parpadeo.
+  await demo.demo('mayday/LB-07');
+  await expect(banners).toHaveCount(3);
+  await demo.demo('cancelar/LB-07');
+  await expect.poll(orden).toEqual(['M. Díaz:activa', 'J. Soto:reconocida', 'D. Castro:cancelada']);
+  const cancelado = banners.nth(2);
+  await expect(cancelado).toHaveClass(/border-dashed/);
+  await expect(cancelado).not.toHaveClass(/mayday-blink/);
+  await expect(cancelado).toContainText('Cancelado por el bombero');
+
+  // Otro activo: dentro de su grupo, debajo del activo más antiguo.
+  await demo.demo('mayday/LB-03');
+  await expect.poll(orden).toEqual(['M. Díaz:activa', 'F. Muñoz:activa', 'J. Soto:reconocida', 'D. Castro:cancelada']);
+  await expect(banners.nth(0)).toHaveClass(/mayday-blink/);
+  await expect(banners.nth(2)).not.toHaveClass(/mayday-blink/);
+  await page.screenshot({ path: 'test-results/capturas/banners-apilados.png' });
+});
+
+test('test_sis_con_02_banner_con_nombre_cuadrilla_y_posicion_utm', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  const banner = page.getByTestId('banner-mayday');
+  await expect(banner.getByTestId('banner-titulo')).toHaveText('J. Soto · C2 · Liquidación quebrada este');
+  // Distancia y rumbo desde el PM solo si el PM tiene posición: en el demo el gateway no la emite
+  // (D46: GNSS en modo infraestructura por confirmar; la marca manual llega en P7).
+  await expect(banner).toContainText(/19H \d{6} E \d{7} N · posición hace \d+ (s|min)/);
+  await expect(banner).not.toContainText('del PM');
+  await expect(banner).toContainText(/Más cercanos: D\. Castro \d+ m · /);
+  // A7: Reconocer como principal y Cerrar mayday como secundaria (se habilitan en P5).
+  await expect(banner.getByRole('button', { name: 'Reconocer' })).toBeVisible();
+  await expect(banner.getByRole('button', { name: 'Cerrar mayday' })).toBeVisible();
+});
+
+test('test_a25_no_identificado_en_la_lista_el_mapa_y_el_banner', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  await demo.demo('no-identificado');
+  const seccion = page.getByTestId('no-identificados');
+  await expect(seccion).toBeVisible();
+  await expect(seccion.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
+  await expect(seccion.locator('[data-icono="no_identificado"]')).toBeVisible(); // forma "?"
+  // Sin posición todavía (sus primeros paquetes son latido y telemetría): no hay marcador.
+  await expect(page.locator('[data-marcador^="no_identificado:"]')).toHaveCount(0);
+
+  // Su mayday trae la última posición: banner "Equipo no identificado" y marcador en el mapa.
+  await demo.demo('no-identificado/mayday');
+  const banner = page.locator('[data-testid="banner-mayday"]', { hasText: 'Equipo no identificado' });
+  await expect(banner.getByTestId('banner-titulo')).toHaveText('Equipo no identificado · !0badcafe');
+  await expect(banner).toContainText(/19H \d{6} E \d{7} N/);
+  const marcador = page.locator('[data-marcador^="no_identificado:"]');
+  await expect(marcador).toHaveCount(1);
+  // En mayday manda la forma del mayday; el "?" va en el rótulo.
+  await expect(marcador).toHaveAttribute('data-forma', 'mayday');
+  await expect(marcador).toContainText('? !0badcafe');
+  // La sección queda arriba de la lista y entera a la vista. Hallazgo de P4 (plan, sección 10): con
+  // ella, 20 bomberos + 5 encabezados ya no caben en 744 px y la lista se desplaza ~46 px; la
+  // distribución se decide en P5, junto con la barra "Armar cuadrilla".
+  const lista = (await page.getByTestId('lista-personal').boundingBox())!;
+  const caja = (await seccion.boundingBox())!;
+  expect(caja.y).toBeGreaterThanOrEqual(lista.y);
+  expect(caja.y + caja.height).toBeLessThanOrEqual(lista.y + lista.height);
+});
+
+test('test_a8_a9_tarjeta_con_contacto_y_posicion_separados_y_t_zona', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  // A9: solo C3 pasó T_zona ("Rotar" en el encabezado y el reloj ámbar en sus 5 filas).
+  await expect(page.locator('[data-testid="encabezado-cuadrilla"][data-rotar="true"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="encabezado-cuadrilla"][data-rotar="true"]')).toContainText('Rotar');
+
+  // A8: el último contacto y la antigüedad de la posición son datos separados.
+  await page.getByTestId('fila-bombero').filter({ hasText: 'V. Morales' }).click();
+  const tarjeta = page.getByTestId('tarjeta-inspeccion');
+  await expect(tarjeta).toContainText('V. Morales (LB-11)');
+  await expect(tarjeta.getByTestId('tarjeta-tiempos')).toContainText(/Último contacto: hace \d+ (s|min) · Posición: hace \d+ (s|min)/);
+  await expect(tarjeta).toContainText('Inmóvil');
+  await expect(page.locator('[data-marcador][data-forma="inmovil"]')).toHaveCount(1);
+});
+
+test('test_sis_int_04_a24_sin_conexion_con_el_servidor_y_recuperacion', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
+  await expect(page.getByTestId('aviso-sin-servidor')).toHaveCount(0);
+
+  // Se apaga el servidor: aviso aparte del de SIS-INT-03 en ≤ 5 s y datos marcados como antiguos.
+  const corte = Date.now();
+  await demo.detener();
+  await expect(page.getByTestId('aviso-sin-servidor')).toBeVisible({ timeout: 5_000 });
+  expect(Date.now() - corte).toBeLessThanOrEqual(5_000);
+  await expect(page.getByTestId('aviso-sin-servidor')).toContainText(/Sin conexión con el servidor · hace \d+ s/);
+  await expect(page.getByTestId('datos-antiguos')).toBeVisible();
+  await expect(page.getByTestId('enlace-gateway')).toHaveCount(0);
+  await expect(page.getByTestId('fila-bombero')).toHaveCount(20); // lo último que se supo sigue a la vista
+  await page.screenshot({ path: 'test-results/capturas/sin-conexion-servidor.png' });
+
+  // Vuelve el servidor (otra instancia): la interfaz se reconecta sola y trae el estado nuevo.
+  await demo.arrancar();
+  await expect(page.getByTestId('aviso-sin-servidor')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId('datos-antiguos')).toHaveCount(0);
+  await expect(page.getByTestId('enlace-gateway')).toBeVisible();
+  await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
+  // Lo pendiente llega: un mayday nuevo tras la reconexión aparece sin recargar.
+  await demo.demo('mayday/LB-02');
+  await expect(page.getByTestId('banner-mayday')).toHaveCount(2);
+});
+
+test('test_d48_a26_mayday_sin_incidente_en_perfil_y_enlace_previo', async ({ page, demo }) => {
+  // Se cierra el mayday de J. Soto y el incidente (con sus cuadrillas desplegadas, D59).
+  const soto = await demo.alarmaDe('J. Soto');
+  expect((await demo.accion(`alarmas/${soto}/cerrar`, { confirmado_por: 'visual' })).ok).toBe(true);
+  const inc = (await demo.entidades())['incidente'].id;
+  const r = await demo.accion(`incidentes/${inc}/cerrar`);
+  expect(r.status).toBe(409);
+  const desplegadas = (await r.json()).detail.cuadrillas.map((c: { id: number }) => c.id);
+  expect((await demo.accion(`incidentes/${inc}/cerrar`, { replegar: desplegadas })).ok).toBe(true);
+
+  // Sin incidente abierto llega un mayday: se ve igual en la pantalla de perfil...
+  await demo.demo('mayday/LB-02');
+  await page.goto(demo.url);
+  const banner = page.getByTestId('banner-mayday');
+  await expect(banner).toHaveCount(1);
+  await expect(banner.getByTestId('banner-titulo')).toHaveText('LB-02 · sin bombero enlazado');
+  await expect(banner).toContainText('sin incidente abierto');
+  await expect(page.getByTestId('estado-servidor')).toContainText('Sin incidente abierto');
+
+  // ...y en el enlace previo, que es adonde lleva el perfil sin incidente (A4).
+  await page.getByTestId('perfil-ci').click();
+  await expect(page.getByTestId('pantalla-enlace')).toBeVisible();
+  await expect(page.getByTestId('banner-mayday')).toHaveCount(1);
+  await expect(page.getByTestId('banner-mayday')).toHaveAttribute('data-estado', 'activa');
+});

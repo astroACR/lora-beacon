@@ -30,6 +30,7 @@ from ..db.modelos import ConfirmadoPor, MotivoDesenlace, Perfil, TipoDispositivo
 from ..engine.motor import Estado
 from ..geo.utm import a_utm, centroide
 from ..ingest.procesador import Procesador
+from . import entidades
 from .difusion import Difusor, MonitorEnlace
 from .entidades import Entidad, Serializador, hora, parametros_interfaz
 
@@ -346,22 +347,10 @@ class CambioEquipo(BaseModel):
 
 
 def avisos_enlace(ctx: Contexto, dispositivo_id: str) -> list[str]:
-    """Antes del despliegue (SIS-CON-07, SW-INT-03): batería baja, sin reporte y la clave del gateway
-    (campo provisorio del latido, A22, PV)."""
+    """Antes del despliegue (SIS-CON-07, SW-INT-03): sin reporte, batería baja y la clave del
+    gateway. Los mismos que trae cada bombero en la foto (entidades.avisos_enlace)."""
     fila = next((b for b in ctx.procesador.foto.bomberos if b.dispositivo_id == dispositivo_id), None)
-    if fila is None:
-        return []
-    avisos = []
-    if Estado.SIN_REPORTE in fila.calculado.condiciones:
-        avisos.append("sin_reporte")
-    if Estado.BATERIA_BAJA in fila.calculado.condiciones:
-        avisos.append("bateria_baja")
-    clave = None if fila.nodo is None else fila.nodo.tiene_clave_gw
-    if clave is False:
-        avisos.append("sin_clave_gateway")
-    elif clave is None:
-        avisos.append("clave_gateway_sin_informar")
-    return avisos
+    return [] if fila is None else entidades.avisos_enlace(fila)
 
 
 def aviso_desenlace(ctx: Contexto, dispositivo_id: str) -> dict[str, Any] | None:

@@ -178,6 +178,26 @@ def test_sis_con_07_sw_int_03_enlace_avisa_sin_impedirlo(cliente):
     assert nombres == ["F. Muñoz", "M. Díaz", "P. Rojas"]
 
 
+def test_sw_ui_07_cada_bombero_trae_sus_avisos_de_enlace(cliente):
+    # P4: la pantalla de enlace previo muestra los avisos sin derivarlos; son los mismos que
+    # responde el enlace y cambian por SSE cuando el equipo reporta.
+    abrir(cliente)
+    radio(cliente, ev(NODOS["LB-02"], "telemetria", bat_pct=14), ev(NODOS["LB-02"], "latido", tiene_clave_gw=False))
+    respuesta = enlazar(cliente, "LB-02", "M. Díaz")["avisos"]
+    enlazar(cliente, "LB-01", "P. Rojas")
+    avisos = {b["dispositivo_id"]: b["avisos_enlace"] for b in de_tipo(cliente, "bombero")}
+    assert avisos == {"LB-02": respuesta, "LB-01": ["sin_reporte", "clave_gateway_sin_informar"]}
+    radio(cliente, ev(NODOS["LB-01"], "latido", tiene_clave_gw=True))
+    avisos = {b["dispositivo_id"]: b["avisos_enlace"] for b in de_tipo(cliente, "bombero")}
+    assert avisos["LB-01"] == []
+
+
+def test_p4_parametros_de_la_interfaz_con_las_opciones_de_t_zona(cliente):
+    p = cliente.get("/api/estado").json()["parametros"]
+    assert p["t_zona_opciones_min"] == [120, 180, 240]
+    assert (p["pulso_sse_s"], p["zona_utm"], p["hemisferio"]) == (2, 19, "S")
+
+
 def test_sw_asg_05_enlaces_rechazados_y_reasignacion_confirmada(cliente):
     abrir(cliente)
     falla(cliente.post("/api/enlaces", json={"dispositivo_id": "LB-99", "nombre": "X"}, headers=CI), 404, "equipo_desconocido")

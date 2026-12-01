@@ -1,90 +1,87 @@
 <script lang="ts">
-  // P0 (andamiaje): página de comprobación de tokens, fuente y tema. Las pantallas del CI
-  // (perfil, enlace previo, operativa, RF, cierre) se construyen desde P4.
-
-  type Tema = 'light' | 'dark';
-
-  let tema = $state<Tema>('light');
+  // Raíz de la interfaz del CI: conecta con el servidor (GET /api/estado + SSE), elige la pantalla y
+  // maneja el sonido del mayday.
+  //
+  // Pantallas (A4, SW-UI-07, SW-UI-08): sin perfil, la de perfil. Con perfil, el servidor decide:
+  // con un incidente abierto, la operativa; sin él, el enlace previo, hasta que el operador pasa a
+  // la operativa. Al recargar con un incidente abierto, directo a la operativa.
+  import { onMount } from 'svelte';
+  import type { EstadoAlarma } from './lib/api/tipos';
+  import { beepCancelacion, desbloquear, detenerBucle, enBucle, iniciarBucle, sonido } from './lib/audio.svelte';
+  import Toasts from './lib/components/Toasts.svelte';
+  import { plataforma } from './lib/plataforma';
+  import Operational from './lib/screens/Operational.svelte';
+  import Prelink from './lib/screens/Prelink.svelte';
+  import Profile from './lib/screens/Profile.svelte';
+  import { conectar, servidor } from './lib/stores/servidor.svelte';
+  import { sesion } from './lib/stores/sesion.svelte';
+  import { alarmasOrdenadas, incidente } from './lib/vista';
 
   $effect(() => {
-    document.documentElement.dataset.theme = tema;
+    document.documentElement.dataset.theme = sesion.tema;
   });
 
-  const grupos: { titulo: string; tokens: string[] }[] = [
-    {
-      titulo: 'Superficies y texto',
-      tokens: [
-        '--color-fondo-lienzo',
-        '--color-fondo-superficie',
-        '--color-fondo-superficie-alt',
-        '--color-texto-primario',
-        '--color-texto-secundario',
-        '--color-borde-suave',
-        '--color-borde-fuerte',
-      ],
-    },
-    {
-      titulo: 'Acción e identidad',
-      tokens: ['--color-accion-primaria', '--color-accion-sobre-primaria', '--color-identidad-institucional'],
-    },
-    {
-      titulo: 'Estados',
-      tokens: [
-        '--color-estado-ok-relleno',
-        '--color-estado-ok-fondo',
-        '--color-estado-alerta-relleno',
-        '--color-estado-alerta-fondo',
-        '--color-estado-sin-reporte-trazo',
-        '--color-estado-mayday-relleno',
-        '--color-estado-mayday-fondo',
-      ],
-    },
-    {
-      titulo: 'Mapa',
-      tokens: ['--mapa-fondo', '--mapa-curva', '--mapa-grilla', '--mapa-quebrada'],
-    },
-  ];
+  onMount(() => {
+    void conectar();
+  });
+
+  const inc = $derived(incidente(servidor.entidades));
+  const pantalla = $derived.by(() => {
+    if (!sesion.perfil || sesion.pantalla === 'perfil') return 'perfil';
+    if (!servidor.cargado) return 'cargando';
+    if (sesion.pantalla === 'operativa' && inc) return 'operativa';
+    return 'enlace';
+  });
+
+  // Sin incidente abierto se queda en el enlace previo: abrir el incidente no salta a la operativa
+  // sin pasar por el enlace (D32).
+  $effect(() => {
+    if (pantalla === 'enlace' && sesion.pantalla === 'operativa') sesion.pantalla = 'enlace';
+  });
+
+  // --- Sonido del mayday (SW-UI-09, D45) ---------------------------------------------------
+  // Beep inmediato con cada mayday nuevo y cada INTERVALO mientras haya alguno activo sin reconocer;
+  // un patrón distinto cuando el bombero cancela. Sin audio desbloqueado, no suena nada: en la
+  // laptop se desbloquea al elegir el perfil o, tras recargar, con el chip o el primer toque.
+  let previos = new Map<number, EstadoAlarma>();
+  const alarmas = $derived(alarmasOrdenadas(servidor.entidades));
+  $effect(() => {
+    const activas = alarmas.filter((a) => a.estado === 'activa');
+    const nueva = activas.some((a) => previos.get(a.id) !== 'activa');
+    const cancelada = alarmas.some((a) => a.estado === 'cancelada' && previos.has(a.id) && previos.get(a.id) !== 'cancelada');
+    if (sonido.desbloqueado) {
+      if (cancelada) beepCancelacion();
+      if (activas.length === 0) detenerBucle();
+      else if (nueva || !enBucle()) iniciarBucle();
+    }
+    previos = new Map(alarmas.map((a) => [a.id, a.estado]));
+  });
+
+  // D45: "hasta el primer toque". Cualquier toque o tecla con un perfil elegido habilita el audio.
+  function primerToque(): void {
+    if (sesion.perfil && !sonido.desbloqueado && !plataforma.audioSinGesto) desbloquear();
+  }
+
+  function cambiarPerfil(): void {
+    sesion.pantalla = 'perfil';
+  }
 </script>
 
-<div class="min-h-screen flex flex-col">
-  <header class="h-14 flex items-center gap-3 px-4 border-b border-suave bg-superficie">
-    <span class="w-1.5 h-8 rounded-sm bg-institucional" aria-hidden="true"></span>
-    <div class="flex flex-col leading-tight">
-      <span class="text-[15px] font-bold text-primario">LoRa Beacon</span>
-      <span class="text-[12px] font-medium text-secundario">Interfaz del CI · andamiaje (P0)</span>
-    </div>
-    <button
-      type="button"
-      class="ml-auto min-h-11 px-4 rounded-lg font-semibold text-[15px] bg-superficie text-primario border-[1.5px] border-fuerte"
-      onclick={() => (tema = tema === 'light' ? 'dark' : 'light')}
-      data-testid="cambiar-tema"
-    >
-      {tema === 'light' ? 'Modo oscuro' : 'Modo claro'}
-    </button>
-  </header>
+<svelte:window onpointerdown={primerToque} onkeydown={primerToque} />
 
-  <main class="flex-1 p-6 flex flex-col gap-6 max-w-5xl">
-    <p class="text-[14px] text-secundario">
-      Página de comprobación: tokens de diseño U2, fuente Inter empaquetada y modos claro y oscuro. Las
-      pantallas operativas se construyen desde la fase P4.
-    </p>
+{#if pantalla === 'perfil'}
+  <Profile />
+{:else if pantalla === 'cargando'}
+  <div class="min-h-screen flex flex-col bg-lienzo">
+    <div class="h-2 w-full bg-institucional"></div>
+    <main class="flex-1 flex items-center justify-center p-4 text-sm font-semibold text-secundario" data-testid="cargando">
+      {servidor.conexion === 'sin_conexion' ? 'Sin conexión con el servidor local. Reintentando…' : 'Verificando la conexión con el servidor y los nodos…'}
+    </main>
+  </div>
+{:else if pantalla === 'enlace'}
+  <Prelink oncambiarperfil={cambiarPerfil} oniniciar={() => (sesion.pantalla = 'operativa')} />
+{:else}
+  <Operational oncambiarperfil={cambiarPerfil} />
+{/if}
 
-    {#each grupos as grupo (grupo.titulo)}
-      <section class="flex flex-col gap-2">
-        <h2 class="text-[13px] font-semibold uppercase tracking-wide text-secundario">{grupo.titulo}</h2>
-        <ul class="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {#each grupo.tokens as token (token)}
-            <li class="flex items-center gap-2 p-2 rounded-lg bg-superficie border border-suave">
-              <span
-                class="w-8 h-8 shrink-0 rounded-md border border-suave"
-                style="background-color: var({token})"
-                aria-hidden="true"
-              ></span>
-              <code class="text-[11px] text-primario break-all">{token}</code>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/each}
-  </main>
-</div>
+<Toasts />

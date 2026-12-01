@@ -5,6 +5,7 @@ Uso:
     uv run lora-beacon                # lee config/parametros.toml y abre data/lora_beacon.db
     uv run lora-beacon --config ruta.toml --bd ruta.db
     uv run lora-beacon --demo         # escenario simulado de la maqueta en data/demo.db (A18)
+    uv run lora-beacon --demo --bd data/demo-pw1.db   # otra BD demo (pruebas de la interfaz en paralelo)
 
 Sin --demo todavía no hay fuente de eventos: el adaptador serie llega en P8.
 """
@@ -63,6 +64,16 @@ def borrar_bd(ruta: Path) -> None:
     """Borra la BD y sus archivos de WAL (solo para la BD del modo demo)."""
     for sufijo in ("", "-wal", "-shm"):
         Path(f"{ruta}{sufijo}").unlink(missing_ok=True)
+
+
+def es_bd_demo(ruta: Path) -> bool:
+    """El modo demo borra su BD al arrancar: solo se acepta data/demo.db o data/demo-<algo>.db.
+
+    Las pruebas de la interfaz (Playwright) levantan varios servidores demo a la vez, cada uno con
+    su BD; así ninguno borra la de otro ni una BD con datos reales."""
+    ruta = ruta.resolve()
+    carpeta = config.RUTA_BD_DEMO.parent.resolve()
+    return ruta.parent == carpeta and ruta.suffix == ".db" and (ruta.stem == "demo" or ruta.stem.startswith("demo-"))
 
 
 def crear_app(
@@ -188,7 +199,8 @@ def cli() -> None:
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="DATOS SIMULADOS: escenario de la maqueta con el simulador como fuente, en data/demo.db (se recrea al arrancar)",
+        help="DATOS SIMULADOS: escenario de la maqueta con el simulador como fuente, en data/demo.db "
+        "(o en --bd data/demo-<nombre>.db); se recrea al arrancar",
     )
     parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
     parser.add_argument(
@@ -197,8 +209,8 @@ def cli() -> None:
         help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
     )
     args = parser.parse_args()
-    if args.demo and args.bd is not None:
-        parser.error("--demo usa su propia BD (data/demo.db); no se combina con --bd")
+    if args.demo and args.bd is not None and (args.recargar or not es_bd_demo(args.bd)):
+        parser.error("--demo borra su BD al arrancar: con --bd solo acepta data/demo-<nombre>.db, y no con --recargar")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
     parametros = config.cargar(args.config)
@@ -216,8 +228,9 @@ def cli() -> None:
         )
     else:
         if args.demo:
-            borrar_bd(config.RUTA_BD_DEMO)
-            app = crear_app(parametros, args.web_dist, config.RUTA_BD_DEMO, demo=True)
+            ruta_demo = args.bd or config.RUTA_BD_DEMO
+            borrar_bd(ruta_demo)
+            app = crear_app(parametros, args.web_dist, ruta_demo, demo=True)
         else:
             app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD)
         uvicorn.run(app, host=host, port=puerto)

@@ -38,6 +38,9 @@ t_rastro_defecto = "30m"                        # T_rastro por defecto (autor, 2
 t_rastro_opciones = ["30m", "1h", "3h", "todo"] # Opciones que elige el CI.
 # T_zona (alerta de tiempo en zona) no tiene valor por defecto: lo fija el CI al abrir cada
 # incidente (tabla 4.1). El valor sugerido queda pendiente de la reunión con el GTO.
+# No es de la tabla 4.1: las opciones que ofrece la interfaz al abrir el incidente, en minutos. Son
+# las de la maqueta (2, 3 y 4 h), sin ninguna marcada por defecto. PV con el GTO.
+t_zona_opciones_min = [120, 180, 240]
 
 [v3]
 r_uwb_m = 15                # R_uwb, alcance UWB a través de 1 muro (≥). Plan. PV.

@@ -1,0 +1,107 @@
+<script lang="ts">
+  // Alarma de mayday (U2, D31): activa (parpadea, borde grueso), reconocida y cancelada por el
+  // bombero (borde punteado). Muestra nombre, cuadrilla y última posición en UTM (SIS-CON-02,
+  // SIS-UBI-07), con distancia y rumbo desde el PM y los compañeros más cercanos.
+  // A7: "Reconocer" es la acción principal y "Cerrar mayday" la secundaria; un reconocido o cancelado
+  // solo ofrece "Cerrar mayday" (SIS-CON-11). Las acciones se habilitan en P5.
+  import type { Alarma, Bombero, Cuadrilla, Utm } from '../api/tipos';
+  import { distancia, distanciaRumbo, edad, etiquetaPerfil, horaServidor, textoUtm } from '../formato';
+  import { segundosDesde, servidor } from '../stores/servidor.svelte';
+  import { bomberos, cuadrillas, gateway } from '../vista';
+
+  interface Props {
+    alarma: Alarma;
+  }
+  let { alarma: a }: Props = $props();
+
+  // Compañeros más cercanos que se muestran (maqueta).
+  const CERCANOS = 2;
+
+  const lista = $derived(bomberos(servidor.entidades));
+  const bombero = $derived<Bombero | null>(a.bombero_id === null ? null : (lista.find((b) => b.bombero_id === a.bombero_id) ?? null));
+  const cuadrilla = $derived<Cuadrilla | null>(
+    bombero?.cuadrilla_id == null ? null : (cuadrillas(servidor.entidades).find((c) => c.id === bombero!.cuadrilla_id) ?? null),
+  );
+  const pm = $derived<Utm | null>(gateway(servidor.entidades)?.posicion?.utm ?? null);
+
+  const titulo = $derived.by(() => {
+    if (a.nombre) {
+      const c = cuadrilla ? (cuadrilla.tarea ? `${cuadrilla.nombre} · ${cuadrilla.tarea}` : cuadrilla.nombre) : (a.cuadrilla ?? 'Sin cuadrilla');
+      return `${a.nombre} · ${c}`;
+    }
+    if (a.dispositivo_id === null) return `Equipo no identificado · ${a.node_id_texto}`; // A25, D47
+    if (a.ultimo_usuario) return `${a.dispositivo_id} · último usuario: ${a.ultimo_usuario} (desenlazado ${horaServidor(a.desenlazado)})`; // D63
+    return `${a.dispositivo_id} · sin bombero enlazado`;
+  });
+
+  const lineaPosicion = $derived.by(() => {
+    const p = a.posicion;
+    if (p === null) return 'Sin posición conocida';
+    const partes = [textoUtm(p.utm)];
+    if (pm) {
+      const { metros, rumbo } = distanciaRumbo(pm, p.utm);
+      partes.push(`${metros} m al ${rumbo} del PM`);
+    }
+    // D67: la antigüedad de la posición del mayday puede ser desconocida.
+    const s = segundosDesde(p.ts);
+    partes.push(s === null ? 'antigüedad de la posición desconocida' : `posición hace ${edad(s)}`);
+    return partes.join(' · ');
+  });
+
+  const cercanos = $derived.by(() => {
+    const p = a.posicion;
+    if (p === null) return null;
+    return lista
+      .filter((b) => b.bombero_id !== a.bombero_id && b.cuadrilla_id !== null && b.posicion !== null)
+      .map((b) => ({ nombre: b.nombre, metros: Math.round(distancia(p.utm, b.posicion!.utm)) }))
+      .sort((x, y) => x.metros - y.metros)
+      .slice(0, CERCANOS);
+  });
+
+  const cancelada = $derived(a.estado === 'cancelada');
+</script>
+
+<section
+  class="m-2.5 mb-0 rounded-xl p-3.5 flex items-center justify-between gap-4 shrink-0 bg-mayday-fondo border-[2.5px] border-mayday {cancelada
+    ? 'border-dashed'
+    : 'border-solid'} {a.estado === 'activa' ? 'mayday-blink' : ''}"
+  data-testid="banner-mayday"
+  data-estado={a.estado}
+  data-alarma={a.id}
+  aria-live="assertive"
+>
+  <div class="flex items-center gap-3.5 min-w-0">
+    {#if cancelada}
+      <div class="px-3.5 py-2 rounded-lg text-xl font-bold tracking-wide shrink-0 bg-superficie text-mayday-texto border-2 border-mayday">CANCELADO</div>
+    {:else}
+      <div class="px-4 py-2 rounded-lg text-xl font-bold tracking-wide shrink-0 bg-mayday text-sobre-mayday">MAYDAY</div>
+    {/if}
+
+    <div class="min-w-0 text-mayday-texto">
+      <div class="text-[20px] lg:text-[22px] leading-7 font-bold truncate" data-testid="banner-titulo">{titulo}</div>
+      <div class="text-[14px] lg:text-[15px] font-medium mt-0.5">{lineaPosicion}</div>
+      <div class="text-xs font-medium mt-0.5">
+        Activado {horaServidor(a.ts_inicio)}{#if a.incidente_id === null}&nbsp;· sin incidente abierto{/if}
+        {#if cercanos !== null}
+          · Más cercanos: {cercanos.length ? cercanos.map((c) => `${c.nombre} ${c.metros} m`).join(' · ') : 'Sin compañeros en rango'}
+        {/if}
+      </div>
+      {#if a.estado === 'reconocida'}
+        <div class="text-xs font-bold mt-1">Reconocido {horaServidor(a.ts_ack)} · perfil {etiquetaPerfil(a.ack_por)} · falta confirmar</div>
+      {/if}
+      {#if cancelada}
+        <div class="text-xs font-bold mt-1">
+          {#if a.ts_ack}Reconocido {horaServidor(a.ts_ack)} · perfil {etiquetaPerfil(a.ack_por)} ·
+          {/if}Cancelado por el bombero {horaServidor(a.ts_cancelacion)} · falta confirmar y cerrar
+        </div>
+      {/if}
+    </div>
+  </div>
+
+  <div class="shrink-0 flex flex-col gap-2">
+    {#if a.estado === 'activa'}
+      <button type="button" class="btn-base btn-alarma px-5 text-base shadow-sm" disabled title="Se habilita en P5">Reconocer</button>
+    {/if}
+    <button type="button" class="btn-base btn-secundario px-5 text-base shadow-sm" disabled title="Se habilita en P5">Cerrar mayday</button>
+  </div>
+</section>

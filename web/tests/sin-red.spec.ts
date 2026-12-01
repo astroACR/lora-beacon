@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 // SIS-INT-01 / SW-UI-01 / A1: la página carga entera desde el servidor local, sin pedir nada fuera.
+// Desde P4 la interfaz mantiene abierto el SSE (/api/eventos), así que no se espera "networkidle":
+// se espera a que la pantalla muestre el estado que vino del servidor.
 test('test_sis_int_01_sin_peticiones_fuera_del_origen_local', async ({ page, baseURL }) => {
   const peticiones: string[] = [];
   const fallidas: string[] = [];
@@ -21,8 +23,9 @@ test('test_sis_int_01_sin_peticiones_fuera_del_origen_local', async ({ page, bas
   );
 
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('perfil-ci')).toBeEnabled(); // GET /api/estado respondió
   await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => peticiones.some((u) => u.includes('/api/eventos'))).toBe(true); // SSE abierto
 
   const externas = peticiones.filter((u) => !u.startsWith(baseURL!));
   expect(externas, 'peticiones fuera del origen local').toEqual([]);
@@ -34,8 +37,8 @@ test('test_sis_int_01_sin_peticiones_fuera_del_origen_local', async ({ page, bas
   expect(await page.evaluate(() => document.fonts.check('600 16px Inter'))).toBe(true);
 });
 
-// Tokens U2 copiados de la maqueta: el lienzo cambia entre modo claro y oscuro.
-test('tokens_modo_claro_y_oscuro', async ({ page }) => {
+// Tokens U2 copiados de la maqueta: el lienzo cambia entre modo claro y oscuro (SW-UI-10, D34).
+test('test_sw_ui_10_tokens_modo_claro_y_oscuro', async ({ page }) => {
   await page.goto('/');
   const fondo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -47,6 +50,5 @@ test('tokens_modo_claro_y_oscuro', async ({ page }) => {
   await expect.poll(fondo).toBe('rgb(10, 12, 16)'); // --gris-950
 
   // La franja de identidad usa el rojo institucional, que cambia de tono en oscuro.
-  const franja = page.locator('header [aria-hidden="true"]').first();
-  await expect(franja).toHaveCSS('background-color', 'rgb(227, 88, 108)'); // --rojo-institucional-300
+  await expect(page.getByTestId('franja-institucional')).toHaveCSS('background-color', 'rgb(227, 88, 108)'); // --rojo-institucional-300
 });

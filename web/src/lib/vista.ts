@@ -1,0 +1,75 @@
+// Selecciones de las entidades para cada pantalla. Solo ordenan, agrupan y cuentan lo que calculó
+// el servidor; ningún estado se deriva aquí (SW-CON-03).
+
+import type { Alarma, Bombero, Cuadrilla, Entidad, EstadoAlarma, EstadoBombero, Incidente, Nodo, Salud } from './api/tipos';
+
+type Entidades = Record<string, Entidad>;
+
+function deTipo<T extends Entidad>(e: Entidades, tipo: T['tipo']): T[] {
+  return Object.values(e).filter((x): x is T => x.tipo === tipo);
+}
+
+export function incidente(e: Entidades): Incidente | null {
+  return (e['incidente'] as Incidente | undefined) ?? null;
+}
+
+export function salud(e: Entidades): Salud | null {
+  return (e['salud'] as Salud | undefined) ?? null;
+}
+
+export function bomberos(e: Entidades): Bombero[] {
+  return deTipo<Bombero>(e, 'bombero').sort((a, b) => a.orden - b.orden);
+}
+
+export function cuadrillas(e: Entidades): Cuadrilla[] {
+  return deTipo<Cuadrilla>(e, 'cuadrilla').sort((a, b) => a.orden - b.orden);
+}
+
+export function nodos(e: Entidades, tipo: Nodo['tipo']): Nodo[] {
+  return deTipo<Nodo>(e, tipo);
+}
+
+export function gateway(e: Entidades): Nodo | null {
+  return nodos(e, 'infra').find((n) => n.tipo_dispositivo === 'gateway') ?? null;
+}
+
+export interface Grupo {
+  cuadrilla: Cuadrilla | null; // null: "Sin asignar · en PM"
+  filas: Bombero[];
+}
+
+/** Lista de personal (SW-UI-06): cuadrillas en el orden del CI (D57), líder primero, y al final
+ *  los bomberos sin cuadrilla. El orden de las filas lo da el servidor (`orden`). */
+export function grupos(e: Entidades): Grupo[] {
+  const lista = bomberos(e);
+  const r: Grupo[] = cuadrillas(e).map((c) => ({ cuadrilla: c, filas: lista.filter((b) => b.cuadrilla_id === c.id) }));
+  const sueltos = lista.filter((b) => b.cuadrilla_id === null);
+  if (sueltos.length) r.push({ cuadrilla: null, filas: sueltos });
+  return r;
+}
+
+const GRUPO_ALARMA: Record<EstadoAlarma, number> = { activa: 0, reconocida: 1, cancelada: 2 };
+
+/** D44 y D65: primero las activas sin reconocer, luego las reconocidas y al final las canceladas
+ *  por el bombero; dentro de cada grupo, la más antigua arriba. */
+export function alarmasOrdenadas(e: Entidades): Alarma[] {
+  return deTipo<Alarma>(e, 'alarma').sort(
+    (a, b) =>
+      GRUPO_ALARMA[a.estado] - GRUPO_ALARMA[b.estado] || Date.parse(a.ts_inicio) - Date.parse(b.ts_inicio) || a.id - b.id,
+  );
+}
+
+const EN_ALERTA: EstadoBombero[] = ['sin_reporte', 'inmovil', 'termica', 'bateria_baja'];
+
+/** Contadores de la barra (D66, A29). El de mayday cuenta las alarmas sin cerrar, tengan o no un
+ *  bombero (D47, D48). OK y "en alerta" cuentan bomberos por el estado que calculó el motor (D43):
+ *  "en alerta" = sin reporte, inmóvil, térmica o batería baja; no cuenta T_zona ni equipos sin enlazar.
+ *  Un bombero en mayday no suma a OK ni a "en alerta": lo cuenta el contador de mayday. */
+export function contadores(e: Entidades): { ok: number; alerta: number; mayday: number } {
+  const lista = bomberos(e);
+  return {
+    ok: lista.filter((b) => b.estado === 'ok').length,
+    alerta: lista.filter((b) => EN_ALERTA.includes(b.estado)).length,
+    mayday: deTipo<Alarma>(e, 'alarma').length,
+  };
+}

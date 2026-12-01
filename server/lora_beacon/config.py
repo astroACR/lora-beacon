@@ -64,6 +64,7 @@ class Incidente:
     n_bomberos: int
     t_rastro_defecto: str
     t_rastro_opciones: list[str]
+    t_zona_opciones_min: list[int]
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,9 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
 
     if p.incidente.t_rastro_defecto not in p.incidente.t_rastro_opciones:
         raise ErrorConfig("t_rastro_defecto debe estar entre t_rastro_opciones")
+    zonas = p.incidente.t_zona_opciones_min
+    if not zonas or any(isinstance(m, bool) or not isinstance(m, int) or m <= 0 for m in zonas) or len(set(zonas)) != len(zonas):
+        raise ErrorConfig("t_zona_opciones_min debe ser una lista de minutos enteros, mayores que 0 y sin repetir")
     if p.geo.hemisferio not in ("N", "S"):
         raise ErrorConfig('hemisferio debe ser "N" o "S"')
     if not 1 <= p.geo.zona_utm <= 60:

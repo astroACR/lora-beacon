@@ -28,6 +28,21 @@ def test_sin_compilar_avisa(tmp_path):
     assert "npm run build" in r.text
 
 
+def test_a18_bd_del_modo_demo_solo_en_data_y_con_prefijo_demo():
+    # --demo borra su BD al arrancar: con --bd solo acepta data/demo.db o data/demo-<nombre>.db
+    # (pruebas de la interfaz en paralelo), nunca la BD de operación ni una fuera de data/.
+    from lora_beacon.main import es_bd_demo
+
+    data = config.RUTA_BD_DEMO.parent
+    assert es_bd_demo(config.RUTA_BD_DEMO)
+    assert es_bd_demo(data / "demo-pw-8123.db")
+    assert not es_bd_demo(config.RUTA_BD)
+    assert not es_bd_demo(data / "demonio.db")
+    assert not es_bd_demo(data / "demo-x.sqlite")
+    assert not es_bd_demo(data / "sub" / "demo-x.db")
+    assert not es_bd_demo(data.parent / "demo-x.db")
+
+
 def test_sin_rutas_demo_sin_el_modo_demo(tmp_path):
     # Las rutas /api/demo/* existen solo con --demo (A18). app.routes no muestra las rutas de un
     # router incluido (FastAPI 0.165), así que se listan desde OpenAPI (ver también test_api.py).

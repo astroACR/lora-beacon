@@ -32,7 +32,7 @@ from typing import Any
 from ..config import Parametros
 from ..db import tiempo
 from ..engine.foto import FilaBombero, FilaNodo, Foto, VistaAlarma, VistaCuadrilla, etiqueta_node_id
-from ..engine.motor import EstadoCalculado, EstadoNodo, Posicion
+from ..engine.motor import Estado, EstadoCalculado, EstadoNodo, Posicion
 from ..geo.utm import a_utm
 
 Entidad = dict[str, Any]
@@ -40,6 +40,22 @@ Entidad = dict[str, Any]
 
 def hora(ts: datetime | None) -> str | None:
     return None if ts is None else tiempo.a_texto(ts)
+
+
+def avisos_enlace(fila: FilaBombero) -> list[str]:
+    """Avisos antes del despliegue (SIS-CON-07, SW-INT-03, D32): no impiden el enlace. Van en la
+    respuesta de enlazar y en cada bombero, para que la pantalla de enlace previo no los derive."""
+    avisos = []
+    if Estado.SIN_REPORTE in fila.calculado.condiciones:
+        avisos.append("sin_reporte")
+    if Estado.BATERIA_BAJA in fila.calculado.condiciones:
+        avisos.append("bateria_baja")
+    clave = None if fila.nodo is None else fila.nodo.tiene_clave_gw  # campo del latido (D62, A22)
+    if clave is False:
+        avisos.append("sin_clave_gateway")
+    elif clave is None:
+        avisos.append("clave_gateway_sin_informar")
+    return avisos
 
 
 class Serializador:
@@ -94,6 +110,7 @@ class Serializador:
             "lider": b.lider,
             "desplegado_desde": hora(b.desplegado_desde),  # SIS-CON-05 (D56, D58)
             "alerta_t_zona": b.alerta_t_zona,
+            "avisos_enlace": avisos_enlace(b),  # enlace previo (SW-UI-07, SIS-CON-07, SW-INT-03)
             **self._estado(b.calculado, b.nodo),
         }
 
@@ -187,6 +204,7 @@ def parametros_interfaz(p: Parametros) -> Entidad:
         "n_bomberos": p.incidente.n_bomberos,
         "t_rastro_defecto": p.incidente.t_rastro_defecto,
         "t_rastro_opciones": list(p.incidente.t_rastro_opciones),
+        "t_zona_opciones_min": list(p.incidente.t_zona_opciones_min),
         "zona_utm": p.geo.zona_utm,
         "hemisferio": p.geo.hemisferio,
         "pulso_sse_s": p.servidor.pulso_sse_s,
