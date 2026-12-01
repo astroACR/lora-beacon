@@ -1,7 +1,7 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
 Versión 0.3, 30-11-2026. Estado: **aprobado para ejecutar**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). Solo sigue abierto el formato del latido (pregunta 8, E4), que bloquea P8.
-Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; exportación en `docs/especificacion-requerimientos.md`). Ante cualquier diferencia con este plan, manda la ERS.
+Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`, con las decisiones recientes aún por conciliar). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
 ## 1. Objetivo
@@ -255,12 +255,14 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 - **`RUTA_BD`** es una constante de `config.py` (`data/lora_beacon.db`), igual que `RUTA_WEB_DIST`, y no va en `parametros.toml` porque no es de la tabla 4.1. `--bd` permite otra ruta. El servidor abre y migra la BD al arrancar y la cierra al detenerse.
 - **Sin dependencias nuevas.** Las pruebas asíncronas usan el plugin de pytest que trae anyio, que ya viene con FastAPI. No se agregó pytest-asyncio. Ver.
 
-**Hallazgos y preguntas abiertas.** Las preguntas 1 a 4 las respondió el autor el 01-12 (D47–D50, en `docs/cambios-ers-d47-d50.md`). Se implementaron corrigiendo la 0001, que aún no tenía commit, en lugar de agregar una 0002.
+**Hallazgos y preguntas abiertas.** Las preguntas 1 a 4 las respondió el autor el 01-12 (D47–D50, registradas en el Anexo F de la ERS del repositorio). Se implementaron corrigiendo la 0001, que aún no tenía commit, en lugar de agregar una 0002.
 1. ~~Paquete de un nodo que no está en `dispositivo`~~: resuelto con D47. Se guarda con su node_id y sin equipo, sus alertas llegan a la interfaz y el CI lo identifica (`personal.identificar_nodo`). El protocolo está en propuesta en `docs/protocolo-nodo-no-identificado.md` (ajuste A25 para P4 y P5). Cambia B3: `node_id` en `evento` y `alarma`, y `dispositivo_id` opcional en ambas.
 2. ~~Mayday sin incidente abierto~~: resuelto con D48. Se acepta y se gestiona igual (`alarma.incidente_id` opcional; ajuste A26).
 3. ~~Id del mayday~~: resuelto el 01-12 con D50. Es un id aleatorio de 32 bits por activación, que se repite en las copias y en la cancelación. La alarma lleva `mayday_id`, con (`node_id`, `mayday_id`) única. Las cuatro reglas viven en `alarmas.registrar_mayday` y `alarmas.registrar_cancelacion` (pruebas `test_d50_*`). El chat de firmware recibe el formato en `docs/handoff-firmware.md`. El formato binario del payload sigue pendiente con el puerto privado (H.1) y bloquea P8.
-4. ~~¿Se puede cerrar un incidente con un mayday abierto?~~: resuelto con D49. No se puede mientras quede un mayday sin cerrar, sea activo, reconocido, cancelado por el bombero o sin incidente. Lo impiden el repositorio y un trigger (ajuste A27).
+4. ~~¿Se puede cerrar un incidente con un mayday abierto?~~: resuelto con D49. No se puede mientras quede un mayday sin cerrar, sea activo, reconocido, cancelado por el bombero o sin incidente ("activos" = "sin cerrar", confirmado por el autor el 01-12). Lo impiden el repositorio y un trigger (ajuste A27).
 5. **`acceso` no tiene `incidente_id` en B3.** Probablemente lo necesite en V2. No afecta a V1.
 6. **Batería con alimentación externa.** Meshtastic informaría `battery_level = 101` cuando hay alimentación externa. `bat_pct` solo exige ≥ 0 y la interpretación queda para el motor (P2). PV: confirmarlo en la documentación de DeviceMetrics.
+   **Error en la ERS (01-12):** B2 pone la temperatura en DeviceMetrics, pero ese mensaje solo trae `battery_level`, `voltage`, `channel_utilization`, `air_util_tx` y `uptime_seconds`; la temperatura está en `EnvironmentMetrics` (Ver. en los protobuf de `meshtastic` 2.7.11). El transporte lo decide el chat de firmware (`docs/handoff-firmware.md`, sección 9). La tabla `evento` ya tiene `temp_c`, así que el esquema no cambia.
+   **D51 y D52 (01-12):** contrato de los mensajes propios (`.proto` con versión, posición en la cancelación, mayday activo en el latido, hora 0 = sin hora) y mayday que sobrevive a un reinicio. Para el motor de P2, un latido con un mayday activo cuyo id el servidor no conoce crea su alarma con la regla 1 de D50 (confirmado por el autor el 01-12).
 7. **Para P2:** el escenario del simulador debería incluir un nodo no identificado, un mayday sin incidente abierto, copias repetidas de un mayday y una cancelación que llega antes que su mayday, para probar D47, D48 y D50 de punta a punta. Inf.
 8. **Para la BD local:** la 0001 cambió antes del primer commit. Una `data/lora_beacon.db` creada antes del 01-12 tiene el esquema viejo con la misma versión, así que hay que borrarla (estaba vacía). Desde el commit, una migración publicada nunca se edita.

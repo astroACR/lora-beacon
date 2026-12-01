@@ -18,9 +18,8 @@ de edición de archivos.
 2. docs/plan-prototipo-ci.md completo, sobre todo la fase {FASE} y la tabla de ajustes (sección 4).
 3. docs/especificacion-requerimientos.md: tabla 4.1 (parámetros), 4.2 CON, 4.6 UI, 4.7 INT, 4.8 DAT,
    4.9 SEG, 7.2, 7.3 y Anexo B (B2 mensajes, B3 modelo de datos, B4 API). Manda la ERS ante
-   cualquier diferencia, con una excepción: si existe algún docs/cambios-ers-*.md, sus cambios
-   ya están aprobados por el autor y todavía no llegan a la exportación, así que prevalecen sobre
-   ella.
+   cualquier diferencia. Es la copia de trabajo del repositorio: trae las decisiones recientes
+   (Anexo F) aunque el autor aún no las concilie con la ERS viva.
 4. docs/handoff-ui.md (decisiones D31–D38 de la interfaz y brechas). Donde diga "PWA", léelo
    como "interfaz web": D40 lo reemplaza (navegador en la laptop y app Android en la tablet).
 5. artifacts/maqueta-ci-referencia.html: la REFERENCIA VISUAL. Léela entera la primera vez que
@@ -52,8 +51,10 @@ de edición de archivos.
 - No cambies decisiones (Anexo F de la ERS, sección 2 del plan) ni alcance sin preguntar. Si algo
   es ambiguo, está marcado PV o está en la sección 9 del plan sin resolver, DETENTE Y PREGUNTA.
   No inventes formatos oficiales (SCI 211/204, latido, puerto privado).
-- No adelantes fases. No edites artifacts/ (es histórico) ni docs/especificacion-requerimientos.md
-  (es una exportación).
+- No adelantes fases. No edites artifacts/ (es histórico). En docs/especificacion-requerimientos.md
+  solo registras lo que el autor aprueba: fila nueva en el Anexo F (nunca edites una existente),
+  los cambios que arrastra y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con
+  la ERS viva".
 
 ## 3. Cómo portar el diseño de la maqueta
 - Copia los tokens tal cual (primitivos y semánticos, claro y [data-theme="dark"]) a
@@ -108,7 +109,7 @@ de edición de archivos.
 3. Anota en la sección 10: desviaciones, hallazgos, dependencias agregadas, preguntas abiertas y
    la confianza de cada afirmación técnica (Ver., Inf., PV).
 4. Si un requisito quedó implementado, dilo en tu resumen con su ID, para que el autor lo pase a
-   "Implementado" en la ERS viva. No edites la exportación.
+   "Implementado". No cambies el estado de un requisito por tu cuenta.
 5. Propón un mensaje de commit. Haz commit solo si el autor te lo pide.
 6. Resume en español chileno, con "tú": qué quedó, cómo probarlo y qué decisiones esperan al autor.
 ```

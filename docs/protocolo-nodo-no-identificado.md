@@ -1,6 +1,6 @@
 # Protocolo: nodo no identificado (V1 forestal)
 
-Versión 0.1, 01-12-2026. Estado: **propuesta**. El principio está aprobado por el autor (D47, ver `docs/cambios-ers-d47-d50.md`): el paquete se recibe, su alerta llega a la interfaz y el CI identifica el equipo y a quién pertenece. Los pasos de este documento están por aprobar y se validan con el GTO (`docs/informacion-por-validar.md`).
+Versión 0.1, 01-12-2026. Estado: **propuesta**. El principio está aprobado por el autor (D47, Anexo F de `docs/especificacion-requerimientos.md`): el paquete se recibe, su alerta llega a la interfaz y el CI identifica el equipo y a quién pertenece. Los pasos de este documento están por aprobar y se validan con el GTO (`docs/informacion-por-validar.md`).
 Confianza: **Ver.** verificado, **Inf.** inferencia, **PV** por verificar.
 
 ## 1. Qué es un nodo no identificado

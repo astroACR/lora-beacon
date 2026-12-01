@@ -1,6 +1,6 @@
-> **Exportación de solo lectura** de la ERS, revisión 235 del 30-11-2026.
-> El documento maestro es el doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Ante cualquier diferencia, manda el doc vivo.
-> La exportación omite el diagrama interactivo de arquitectura (sección 5). No editar este archivo: se regenera al cerrar cada hito.
+> **Copia de trabajo** de la ERS en el repositorio: parte de la exportación de la revisión 235 del 30-11-2026 (doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD).
+> Los agentes registran aquí las decisiones que aprueba el autor, y el autor las concilia con el doc vivo. Los cambios aún sin conciliar están marcados "pendiente de conciliar con la ERS viva" en las Revisiones y en H.3.
+> La copia omite el diagrama interactivo de arquitectura (sección 5).
 
 # Especificación de Requerimientos del Sistema — LoRa Beacon
 
@@ -20,7 +20,7 @@ Versión 0.2, borrador para revisión del autor. La portada institucional (forma
 | Norma de referencia | ISO/IEC/IEEE 29148:2018 (estructura StRS, SyRS, SRS) |
 | Autor | Por completar en la portada |
 | Profesor guía | Por asignar |
-| Documentos relacionados | Hitos por versión y catálogo de tareas, Presupuesto de prototipado, Contexto del proyecto, Traspaso de UI, Plan del prototipo de la interfaz del CI |
+| Documentos relacionados | Hitos por versión y catálogo de tareas, Presupuesto de prototipado, Contexto del proyecto, Traspaso de UI, Traspaso de firmware, Plan del prototipo de la interfaz del CI, Protocolo de nodo no identificado |
 
 **Revisiones**
 
@@ -35,6 +35,7 @@ Versión 0.2, borrador para revisión del autor. La portada institucional (forma
 | 0.2 | 30-11-2026 | D40: app Android para la tablet y navegador en localhost para la laptop, sin certificados ni dominio; SW-UI-01 reescrito; SIS-INT-04 nuevo (pérdida del enlace interfaz–servidor); H.1 ajustado | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | D41: Anexo B3 completo (claves e incidente en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; tablas nodo\_historial y bitacora). Coherencia: estado de D5, D6 y D10; SIS-UI-05 aclarado; rutas de documentos sin carpeta | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | D42–D46: tolerancia de "sin reporte" (K\_latido, T\_gracia; SIS-CON-01 reescrito), prioridad del estado mostrado, maydays simultáneos apilados, chip "Activar sonido" en la laptop y posición del PM y de los repetidores | Autor, redactado con asistencia de Claude |
+| 0.2 | 01-12-2026 | D47–D52 (respuestas del autor en la fase P1 del prototipo): nodo no identificado, mayday sin incidente, sin cierre del incidente con maydays sin cerrar, id aleatorio del mayday con cuatro reglas, contrato de los mensajes propios y mayday que sobrevive a un reinicio. B2 y B3 ajustados; error de B2 (temperatura en DeviceMetrics) anotado en H.1; pendiente de conciliar con la ERS viva | Autor, redactado con asistencia de Claude |
 
 **Aprobaciones**
 
@@ -612,20 +613,20 @@ Se usan los paquetes estándar de Meshtastic cuando alcanzan, y un puerto privad
 | --- | --- | --- | --- | --- | --- |
 | Posición | POSITION\_APP (estándar) | lat, lon, alt, hora del fix | Según SIS-UBI-01 | Wearable | V1 |
 | Telemetría | TELEMETRY\_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire, temperatura | Cada T\_tel | Todos | V1 |
-| Latido | Puerto privado | modo, estado local, contador | Cada T\_latido | Todos | V1 |
-| Mayday | Puerto privado, mensaje directo al gateway con want\_ack, más difusión de respaldo en el canal privado (D28) | id, hora, última posición conocida | Al activar; Meshtastic reintenta hasta 5 envíos y luego el firmware repite cada T\_latido | Wearable | V1 |
+| Latido | Puerto privado | modo, estado local, contador, mayday activo (id) si lo hay (D51) | Cada T\_latido | Todos | V1 |
+| Mayday | Puerto privado, mensaje directo al gateway con want\_ack, más difusión de respaldo en el canal privado (D28) | id (entero aleatorio de 32 bits por activación, el mismo en todas las copias, D50), hora, última posición conocida | Al activar; Meshtastic reintenta hasta 5 envíos y luego el firmware repite cada T\_latido | Wearable | V1 |
 | Confirmación de mayday | ACK nativo de Meshtastic (automático, de extremo a extremo) | id del mayday | Al recibirlo | Gateway | V1 |
 | Inmovilidad | Puerto privado | hora de inicio | Al cumplirse T\_inmóvil | Wearable | V1 |
 | Alerta térmica | Puerto privado | temperatura | Al superar U\_term | Wearable | V1 |
 | Acceso | Retirado (D38): el registro de entrada y salida es manual en la tablet | wearable, ancla, sentido, hora | Al cruzar | — | V2 |
 | Presión | TELEMETRY\_APP, ambiente (estándar) | presión | Cada T\_tel o al cambiar | Wearable; gateway como referencia | V2 |
-| Cancelación de mayday | Puerto privado, mismo camino que el mayday (D28) | id del mayday, hora | Al aceptar T\_cancel (SIS-UI-06) | Wearable | V1 |
+| Cancelación de mayday | Puerto privado, mismo camino que el mayday (D28) | id del mayday (el de la activación que cancela, D50), hora, última posición conocida (D51) | Al aceptar T\_cancel (SIS-UI-06) | Wearable | V1 |
 
-Puerto propuesto: PRIVATE\_APP (256) u otro del rango privado; se fija en la implementación. Tiempo en aire con MediumFast: mayday de \~40 bytes 0,16 s y confirmación de \~20 bytes 0,11 s; ida y vuelta 0,27 s con 1 salto y 0,81 s con 3 saltos (cálculo propio, sin esperas de contención).
+Puerto propuesto: PRIVATE\_APP (256) u otro del rango privado (256–511); se fija en la implementación. Los mensajes del puerto privado se definen en un .proto propio con versión del formato y hora de envío, donde 0 = sin hora válida (D51). Por corregir: la fila "Telemetría" pone la temperatura en DeviceMetrics, que no la tiene (H.1). Tiempo en aire con MediumFast: mayday de \~40 bytes 0,16 s y confirmación de \~20 bytes 0,11 s; ida y vuelta 0,27 s con 1 salto y 0,81 s con 3 saltos (cálculo propio, sin esperas de contención).
 
 ### B3. Modelo de datos
 
-Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_id (D27) y la bitácora de acciones (D41). Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia. Las horas se guardan en la hora local del servidor; las posiciones, en latitud y longitud (D36: UTM solo al mostrar y exportar).
+Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_id (D27) y la bitácora de acciones (D41). Evento y alarma guardan el node\_id de origen tal como llegó, para no perder los paquetes de un nodo no identificado (D47). Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia. Las horas se guardan en la hora local del servidor; las posiciones, en latitud y longitud (D36: UTM solo al mostrar y exportar).
 
 | Tabla | Campos | Origen |
 | --- | --- | --- |
@@ -634,9 +635,9 @@ Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_
 | nodo\_historial | dispositivo\_id, node\_id, desde, hasta | D27 |
 | incidente | id PK, nombre, tipo (forestal, estructural, entrenamiento), inicio, fin, modo\_sombra, t\_zona\_min, t\_rastro | Plan (+ nombre, T\_zona y T\_rastro, D41) |
 | asignacion | incidente\_id, bombero\_id, dispositivo\_id, desde, hasta; a lo más una asignación abierta (sin hasta) por dispositivo en cada incidente | Plan (restricción ajustada, D41) |
-| evento | id PK, incidente\_id (vacío si no hay incidente abierto), dispositivo\_id, tipo (pos, latido, mayday, cancelacion, inmovil, termica, telemetria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON (en telemetría: channel\_utilization y air\_util\_tx) | Plan (+ claves y tipos según B2, D41) |
+| evento | id PK, incidente\_id (vacío si no hay incidente abierto), node\_id (origen), dispositivo\_id (vacío si el node\_id no estaba registrado; se completa una sola vez al identificarlo, D47), tipo (pos, latido, mayday, cancelacion, inmovil, termica, telemetria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON (en telemetría: channel\_utilization y air\_util\_tx) | Plan (+ claves y tipos según B2, D41; + node\_id, D47) |
 | acceso | bombero\_id, acceso (texto), sentido (entrada, salida), ts, perfil (registro manual en la tablet, D38) | Plan (V2) |
-| alarma | id PK, incidente\_id, dispositivo\_id, tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (dispositivo), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil; + claves, D41) |
+| alarma | id PK, incidente\_id (vacío si llegó sin incidente abierto, D48), node\_id (origen), mayday\_id (D50; único junto con node\_id), dispositivo\_id (vacío hasta identificar el nodo, D47), tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (node\_id del equipo que canceló), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil; + claves, D41; + node\_id y mayday\_id, D47, D48 y D50) |
 | cuadrilla | id PK, incidente\_id, nombre, lider\_bombero\_id, unidad\_sci (texto), creada, disuelta | Nueva |
 | miembro\_cuadrilla | cuadrilla\_id, bombero\_id, desde, hasta | Nueva |
 | tarea | cuadrilla\_id, texto, desde, perfil | Nueva |
@@ -732,7 +733,7 @@ Los 16 requisitos del plan se conservan; ocho tienen ajustes, aprobados por el a
 
 ## Anexo F. Registro de decisiones
 
-Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026 y dieciséis del 30-11-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
+Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026, dieciséis del 30-11-2026 y seis del 01-12-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
 
 | ID | Decisión | Alternativa descartada | Motivo | Estado |
 | --- | --- | --- | --- | --- |
@@ -782,6 +783,12 @@ Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 2
 | D44 | Varios maydays simultáneos se muestran como banners apilados, cada uno con sus acciones: primero los activos sin reconocer y luego por antigüedad. | Un solo banner con un contador "+N maydays" | SIS-CON-02 pide nombre, cuadrilla y última posición de cada alarma; un contador esconde esa información en el momento más crítico | Aprobada por el autor 30-11; precisa SIS-CON-02 |
 | D45 | En el navegador de la laptop, si la interfaz se recarga con un incidente abierto, vuelve directo a la vista operativa (el perfil queda guardado en la sesión del navegador) y muestra un chip permanente "Activar sonido" en la barra superior hasta el primer toque. En la app de la tablet el audio se habilita sin toque (D40). | Volver a pedir el perfil al recargar para desbloquear el audio | Los navegadores bloquean el sonido sin una interacción previa; volver a pedir el perfil chocaría con SW-UI-08. El chip deja visible que el sonido está apagado | Aprobada por el autor 30-11; precisa SW-UI-09 |
 | D46 | La posición del puesto de mando y de cada repetidor sale del GNSS del nodo en modo infraestructura, si el firmware la emite. Si no la emite, o falta el fix, el operador de RF la marca a mano en el mapa. | Marcarla siempre a mano | Menos pasos en el despliegue, con un respaldo manual que no depende del firmware ni del cielo visible | Aprobada por el autor 30-11; precisa SW-UI-05; queda por confirmar con el firmware |
+| D47 | Un paquete de un nodo no registrado se recibe y se guarda con su node\_id de origen, y sus alertas (incluido el mayday) llegan a la interfaz como de un equipo no identificado. El CI identifica qué equipo es (uno registrado cuyo node\_id cambió, o uno nuevo) y a quién pertenece, según un protocolo para estos casos (protocolo-nodo-no-identificado.md, en propuesta) | Descartar el paquete; darlo de alta automáticamente con una etiqueta inventada | Un mayday no se pierde por un problema de registro; la identidad la confirma una persona | Aprobada por el autor 01-12; el protocolo, por aprobar; precisa D27 |
+| D48 | Un mayday recibido sin incidente abierto se acepta y se gestiona igual (reconocer, cerrar con "Confirmado por") | Ignorarlo hasta que se abra un incidente | Una emergencia no espera a la apertura formal del incidente | Aprobada por el autor 01-12 |
+| D49 | No se puede cerrar un incidente con maydays sin cerrar: activos, reconocidos o cancelados por el bombero, incluidos los que llegaron sin incidente | Cerrar igual y dejar la alarma abierta | Precisa D31: el mayday solo se cierra con "Emergencia superada"; cerrar el incidente no puede esconderlo | Aprobada por el autor 01-12 ("activos" = "sin cerrar", confirmado 01-12) |
+| D50 | Cada mayday lleva un id aleatorio de 32 bits que el wearable genera en cada activación y repite en todas sus copias (reintentos, repeticiones cada T\_latido y difusión de respaldo) y en su cancelación. El servidor identifica cada mayday por (node\_id, id) y aplica cuatro reglas: (1) mayday con clave nueva, alarma nueva; (2) mayday con clave conocida, es una copia: no crea otra alarma ni reabre una cerrada; (3) cancelación con clave conocida, cancela esa alarma y ninguna otra, y si ya está cerrada no cambia nada; (4) cancelación de un mayday que nunca llegó, crea la alarma ya "cancelada por bombero", que se cierra con "Confirmado por" (D31) | Contador por equipo (repite ids si se reinicia sin guardarlo); hora GNSS de la activación (falla sin fix); sin id, asociando la cancelación a la alarma abierta del equipo | Una copia atrasada de la cancelación de un mayday anterior no puede cancelar uno nuevo del mismo bombero; las copias no duplican banners ni reabren alarmas; permite medir SIS-CON-02 con la primera copia | Aprobada por el autor 01-12; precisa B2, D28 y D31 |
+| D51 | Contrato de los mensajes propios del puerto privado: se definen en un .proto propio (nanopb), con un campo de versión del formato y la hora de envío (0 = sin hora válida). La cancelación lleva la última posición conocida. El latido lleva el mayday activo (id), si lo hay; si el servidor no conoce ese id, crea la alarma (regla 1 de D50) | Estructura binaria empaquetada; cancelación sin posición; latido sin mayday | Meshtastic ya usa nanopb y el servidor ya depende de protobuf; la versión permite cambiar el formato sin romper la ingesta; si el mayday se pierde, la cancelación o el latido traen la posición y la evidencia | Aprobada por el autor 01-12; precisa B2 |
+| D52 | El mayday activo (id, si fue cancelado y si llegó la confirmación) se guarda en memoria no volátil y sobrevive a un reinicio del wearable: al arrancar se retoma con el mismo id y sigue repitiéndose hasta la confirmación | Perder el mayday al reiniciar | Un reinicio en mitad de un mayday no puede dejar de repetirlo sin que el bombero lo sepa | Aprobada por el autor 01-12; precisa SW-CON-02 y SW-CON-05 |
 
 ## Anexo G. Referencias
 
@@ -868,6 +875,12 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 * [ ] Confirmar si el laboratorio de la universidad tiene analizador de espectro, VNA y medidor de consumo (SIS-REG-01, G1, ficha A.3). El tinySA y el PPK2 se usan en V1 pero están en la Etapa 2; decisión del autor del 29-11: consultar al laboratorio antes de mover el presupuesto.
 * [x] Rev C (PCB propia): trabajo futuro (D23, 29-11-2026).
 
+- [ ] Aprobar el protocolo de nodo no identificado (D47; protocolo-nodo-no-identificado.md): pasos del CI, sección "No identificados", marca de "ajeno" y texto de un requisito nuevo.
+- [ ] Corregir B2: la temperatura no está en DeviceMetrics, que solo trae battery\_level, voltage, channel\_utilization, air\_util\_tx y uptime\_seconds; está en EnvironmentMetrics (verificado en los protobuf de la librería meshtastic 2.7.11). El transporte de la temperatura interna (EnvironmentMetrics, latido propio o solo la alerta térmica) lo propone el chat de firmware (handoff-firmware.md, sección 9); afecta a SW-ENE-01 y SIS-CON-06.
+- [ ] Definir con el chat de firmware el .proto de los mensajes propios (D51) y entregar vectores de prueba al servidor (handoff-firmware.md, sección 11).
+- [ ] Confirmar el detalle de D52: si el wearable se reinicia con una cancelación aún sin confirmar, sigue repitiendo la cancelación (propuesta).
+- [ ] Confirmar si Meshtastic 2.7.26 informa battery\_level = 101 con alimentación externa (SIS-ENE-03).
+
 ### H.2 Pendientes externos
 
 - [ ] Comité de ética de la universidad.
@@ -895,3 +908,4 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 | 30-11-2026 | 0.2 | D40 (app Android con Capacitor para la tablet, localhost para la laptop, descubrimiento por mDNS con QR de respaldo, sin certificados ni dominio; precisa D39). SW-UI-01 reescrito. SIS-INT-04 nuevo: aviso de pérdida del enlace interfaz–servidor (116 vigentes: 58 del sistema; 99 de V1). Anexo D ajustado (NEC-01, NEC-10). H.1: interfaz y HTTPS resuelto; nuevos pendientes de router del PM y plugins sin internet |
 | 30-11-2026 | 0.2 | D41: Anexo B3 completo (claves en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; nodo\_historial y bitacora). Sin cambios en los requisitos. Coherencia: estado de D5 (reemplazada por D38), D6 (precisada por D39) y D10 (precisada por D37); SIS-UI-05 dice "sin app de teléfono"; fila de D37 y D38 en Revisiones; rutas de documentos sin carpeta |
 | 30-11-2026 | 0.2 | D42 (tolerancia de "sin reporte": K\_latido y T\_gracia nuevos en la tabla 4.1; SIS-CON-01 reescrito; R1 ajustado en el Anexo E), D43 (prioridad del estado mostrado), D44 (maydays apilados), D45 (chip "Activar sonido" en la laptop) y D46 (posición del PM y de los repetidores por GNSS o a mano). H.1: tolerancia resuelta, pendiente del beep precisado y pendiente nuevo de GNSS en modo infraestructura. Sin cambios en el conteo de requisitos |
+| 01-12-2026 | 0.2 | D47 (nodo no identificado: se guarda y se alerta; el CI lo identifica), D48 (mayday sin incidente abierto), D49 (sin cierre del incidente con maydays sin cerrar), D50 (id aleatorio de 32 bits por mayday y cuatro reglas), D51 (contrato de los mensajes propios: .proto con versión, posición en la cancelación, mayday activo en el latido, hora 0 = sin hora) y D52 (mayday que sobrevive a un reinicio). B2 y B3 ajustados; H.1 con cinco pendientes nuevos, entre ellos el error de B2 sobre la temperatura. Sin cambios en el conteo de requisitos. Primer cambio hecho en la copia del repositorio; pendiente de conciliar con la ERS viva |

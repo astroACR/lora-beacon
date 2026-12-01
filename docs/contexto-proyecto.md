@@ -34,7 +34,7 @@
 **Contexto operativo.** Una compañía de ~70 voluntarios, con unos 20 por incidente; ERA MSA G1/M7. Distancias: forestal > 200 m; estructural ≤ 50 m (domicilio) y ≤ 100 m (industria). La temporada de incendios forestales es más intensa entre enero y marzo.
 
 **Documentos y jerarquía.**
-- ERS (ISO/IEC/IEEE 29148, v0.2): documento maestro, manda ante cualquier diferencia. Doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Exportación de solo lectura en docs/especificacion-requerimientos.md. Decisiones D1–D46 en el Anexo F; pendientes en el Anexo H.
+- ERS (ISO/IEC/IEEE 29148, v0.2): documento maestro, manda ante cualquier diferencia. Doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Copia de trabajo en docs/especificacion-requerimientos.md: los agentes registran ahí las decisiones que aprueba el autor y él las concilia con el doc vivo. Decisiones D1–D52 en el Anexo F; pendientes en el Anexo H.
 - Hitos por versión y catálogo de tareas (T0.1–T7.1): docs/hitos-v1-v2-v3.md. El mes 1 es diciembre de 2026.
 - Presupuesto (planilla): https://claude.ai/artifact/HM77QhHeYNyTrwANenDZCx (resumen en docs/presupuesto/presupuesto-prototipado.md).
 - Plan del prototipo del servidor local y la interfaz del CI (T1.2–T1.4, fases P0–P8, ajustes a la maqueta y preguntas abiertas en su sección 9): docs/plan-prototipo-ci.md. El prompt de cada sesión de Claude Code está en docs/prompt-prototipo-ci.md.
