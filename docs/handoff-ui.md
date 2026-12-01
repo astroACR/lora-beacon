@@ -91,7 +91,7 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 
 ## Preguntas abiertas
 - T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (docs/informacion-por-validar.md).
-- Preguntas del plan del prototipo que tocan la interfaz (docs/plan-prototipo-ci.md, sección 9): prioridad de estados (E3), varios maydays apilados (A6) y chip "Activar sonido" (A20).
+- Resueltas el 30-11 las preguntas del plan del prototipo que tocaban la interfaz (docs/plan-prototipo-ci.md, sección 9): prioridad del estado mostrado (D43), maydays simultáneos apilados (D44) y chip "Activar sonido" en la laptop tras recargar (D45). "Sin reporte" se marca a los 135 s, con la antigüedad del último contacto siempre visible (D42).
 
 ## Plan de desarrollo UX (adoptado 29-11, D30)
 Alineado con el calendario de docs/hitos-v1-v2-v3.md. Toda prueba con personas espera G0.
@@ -103,7 +103,7 @@ Alineado con el calendario de docs/hitos-v1-v2-v3.md. Toda prueba con personas e
 | U2 Sistema visual | dic–ene | Tokens claro y oscuro, 5 componentes base | design:design-system, figma-generate-library, design:accessibility-review | Base hecha 30-11; faltan componentes de mapa, selectores y formularios |
 | U3 Pantallas | ene | Perfil, enlace previo, operación (primera versión hecha), armar cuadrilla, cierre de mayday, vista técnica de RF, cierre y exportación, reproducción, estados de error | figma-generate-design, design:design-critique, design:ux-copy | En curso |
 | U4 Prototipo clicable | feb (tras G0) | Prueba formativa con 2–3 bomberos; no cuenta como SUS | Prototipo de Figma, design:research-synthesis | Pendiente |
-| U5 Traspaso y PWA | feb–mar (T1.4) | Interfaz web y app de la tablet con datos simulados; lectura a 1 m y al sol. Se construye con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8) | design:design-handoff, figma-design-to-code, frontend-design, ux-ui-audit | Pendiente |
+| U5 Traspaso e implementación | feb–mar (T1.4) | Interfaz web y app de la tablet con datos simulados; lectura a 1 m y al sol. Se construye con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8) | design:design-handoff, figma-design-to-code, frontend-design, ux-ui-audit | Pendiente |
 | U6 Evaluación | may–jun (T6.2) | 5 o más CI; SUS y NASA-TLX | Docs, design:user-research, design:research-synthesis | Pendiente |
 
 ## Restricciones heredadas

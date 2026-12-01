@@ -1,4 +1,4 @@
-> **Exportación de solo lectura** de la ERS, revisión 222 del 30-11-2026.
+> **Exportación de solo lectura** de la ERS, revisión 235 del 30-11-2026.
 > El documento maestro es el doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Ante cualquier diferencia, manda el doc vivo.
 > La exportación omite el diagrama interactivo de arquitectura (sección 5). No editar este archivo: se regenera al cerrar cada hito.
 
@@ -20,7 +20,7 @@ Versión 0.2, borrador para revisión del autor. La portada institucional (forma
 | Norma de referencia | ISO/IEC/IEEE 29148:2018 (estructura StRS, SyRS, SRS) |
 | Autor | Por completar en la portada |
 | Profesor guía | Por asignar |
-| Documentos relacionados | Hitos por versión y catálogo de tareas (claude/hitos-v1-v2-v3.md), Presupuesto de prototipado, Contexto del proyecto, Traspaso de UI, Plan del prototipo de la interfaz del CI (docs/plan-prototipo-ci.md) |
+| Documentos relacionados | Hitos por versión y catálogo de tareas, Presupuesto de prototipado, Contexto del proyecto, Traspaso de UI, Plan del prototipo de la interfaz del CI |
 
 **Revisiones**
 
@@ -30,8 +30,11 @@ Versión 0.2, borrador para revisión del autor. La portada institucional (forma
 | 0.2 | 28-11-2026 | Consolidación con el presupuesto: UWB del wearable solo TWR (PDoA en el receptor), ficha A.2 de la PCB propia, decisiones D17 y D18 | Autor, redactado con asistencia de Claude |
 | 0.2 | 29-11-2026 | Resolución de conflictos con el contexto: D24–D29, ficha A.2 de la Rev B y Anexo A renumerado, identidad de equipos en B3, SW-INT-03 y 04, repetidor protegido en V1 | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | Decisiones D31–D36 de la interfaz traducidas a requisitos y parámetros | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | D37 (selector de 2 posiciones; gateway o repetidor según la conexión USB de datos) y D38 (ancla a brainstorming, H2 fuera de la tesis, registro manual de entrada y salida SIS-UBI-08; SIS-UBI-04, HW-UBI-03 y HW-UBI-04 retirados) | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | D39: stack del servidor local y la interfaz (precisa D6); B4 concretado en REST + SSE; dos pendientes nuevos en H.1 | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | D40: app Android para la tablet y navegador en localhost para la laptop, sin certificados ni dominio; SW-UI-01 reescrito; SIS-INT-04 nuevo (pérdida del enlace interfaz–servidor); H.1 ajustado | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | D41: Anexo B3 completo (claves e incidente en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; tablas nodo\_historial y bitacora). Coherencia: estado de D5, D6 y D10; SIS-UI-05 aclarado; rutas de documentos sin carpeta | Autor, redactado con asistencia de Claude |
+| 0.2 | 30-11-2026 | D42–D46: tolerancia de "sin reporte" (K\_latido, T\_gracia; SIS-CON-01 reescrito), prioridad del estado mostrado, maydays simultáneos apilados, chip "Activar sonido" en la laptop y posición del PM y de los repetidores | Autor, redactado con asistencia de Claude |
 
 **Aprobaciones**
 
@@ -171,6 +174,8 @@ La especificación tiene 116 requisitos vigentes: 58 del sistema (este capítulo
 | Parámetro | Valor inicial | Fuente | Conf. |
 | --- | --- | --- | --- |
 | T\_latido | 60 s | Plan | Inf. |
+| K\_latido (latidos perdidos tolerados antes de SIN REPORTE) | 2 | Autor (D42); se valida con la pérdida medida en T1.5 y T2.1 | Inf. |
+| T\_gracia (margen de llegada sobre K\_latido × T\_latido) | 15 s | Autor (D42); se valida con la pérdida medida en T1.5 y T2.1 | Inf. |
 | T\_reposo | 300 s | Plan | Inf. |
 | T\_mín (intervalo mínimo por bombero) | \~43 s con MediumFast; se recalcula por preset | Plan, Anexo C | Inf. |
 | D\_mov (movimiento que dispara posición) | 12 m | Autor (R5 decía 30 m) | Inf. |
@@ -194,7 +199,7 @@ La especificación tiene 116 requisitos vigentes: 58 del sistema (este capítulo
 
 | ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
 | --- | --- | --- | --- | --- | --- | --- |
-| SIS-CON-01 | CUANDO un wearable asignado pase T\_latido sin enviar estado, EL SISTEMA DEBE marcarlo SIN REPORTE en la interfaz dentro de 5 s. | V1 | E | Inf. | Aprobado (plan) | NEC-01; T1.3 |
+| SIS-CON-01 | CUANDO un wearable asignado pase K\_latido × T\_latido + T\_gracia sin enviar estado, EL SISTEMA DEBE marcarlo SIN REPORTE en la interfaz dentro de 5 s. Desde el primer segundo, la interfaz DEBE mostrar la antigüedad de su último contacto. | V1 | E | Inf. | Aprobado (plan; ajustado 30-11, D42) | NEC-01; T1.3 |
 | SIS-CON-02 | CUANDO un bombero active el mayday, EL SISTEMA DEBE mostrar una alarma prioritaria con nombre, cuadrilla, última posición (y, en V2, la última entrada del registro manual, SIS-UBI-08) en menos de 10 s de extremo a extremo. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3, T2.2 |
 | SIS-CON-03 | CUANDO el wearable no detecte movimiento durante T\_inmóvil, EL WEARABLE DEBE enviar una alerta de inmovilidad. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3 |
 | SIS-CON-04 | CUANDO un nodo reporte por primera vez en un incidente abierto, EL SISTEMA DEBE registrar su llegada con hora y nodo. | V1 | D | Inf. | Propuesto | NEC-05 |
@@ -245,7 +250,7 @@ La especificación tiene 116 requisitos vigentes: 58 del sistema (este capítulo
 | SIS-UI-02 | LA INTERFAZ DEBE obtener una puntuación SUS ≥ 70 con 5 o más CI o capitanes en escenario simulado. | V1 | E | Inf. | Aprobado (plan) | NEC-06; UX; T6.2 |
 | SIS-UI-03 | EL WEARABLE DEBE informar su estado sin pantalla: LED y vibración o tono para enlace OK, batería baja y mayday enviado. | V1 | D | Inf. | Aprobado (plan) | NEC-08; T1.6 |
 | SIS-UI-04 | EL WEARABLE DEBE activar el mayday con una pulsación sostenida de T\_mayday, operable con guantes. | V1 | E | Inf. | Propuesto | NEC-02, NEC-08; T1.6 |
-| SIS-UI-05 | CUANDO se asigne un wearable en el cuartel o en el incidente, EL SISTEMA DEBE permitirlo desde el gateway o la tablet (con un código), sin app ni cables. | V1 | D | Inf. | Aprobado (plan) | NEC-08; T1.6 |
+| SIS-UI-05 | CUANDO se asigne un wearable en el cuartel o en el incidente, EL SISTEMA DEBE permitirlo desde el gateway o la tablet (con un código), sin app de teléfono ni cables. | V1 | D | Inf. | Aprobado (plan) | NEC-08; T1.6 |
 | SIS-UI-06 | CUANDO un mayday esté activo, hayan pasado T\_bloqueo desde su activación y se haya soltado el botón, EL WEARABLE DEBE aceptar una nueva pulsación sostenida de T\_cancel como cancelación y enviarla al gateway, también si el mayday ya fue reconocido. La pulsación que activó el mayday NO DEBE cancelarlo, aunque dure más de T\_cancel. | V1 | E | PV | Aprobado (decisión 30-11) | NEC-02, NEC-08; D31; T1.6 |
 
 ### 4.7 Interfaces y autonomía (INT)
@@ -448,7 +453,7 @@ Fuera de V1: dibujar polígonos de divisiones en el mapa (la división o unidad 
 
 ## 8. Verificación
 
-Cada requisito se verifica con uno de cuatro métodos y un criterio medible; las hipótesis de la tesis se demuestran con ensayos sobre los requisitos que las sostienen. Las tareas (T) conservan el número del plan; su descripción, su criterio de aceptación, su versión y su mes están en el catálogo del documento de hitos (claude/hitos-v1-v2-v3.md).
+Cada requisito se verifica con uno de cuatro métodos y un criterio medible; las hipótesis de la tesis se demuestran con ensayos sobre los requisitos que las sostienen. Las tareas (T) conservan el número del plan; su descripción, su criterio de aceptación, su versión y su mes están en el catálogo del documento de hitos (hitos-v1-v2-v3.md).
 
 ### 8.1 Métodos
 
@@ -620,24 +625,26 @@ Puerto propuesto: PRIVATE\_APP (256) u otro del rango privado; se fija en la imp
 
 ### B3. Modelo de datos
 
-Las siete tablas del plan, más tres para cuadrillas y tareas. Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia.
+Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_id (D27) y la bitácora de acciones (D41). Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia. Las horas se guardan en la hora local del servidor; las posiciones, en latitud y longitud (D36: UTM solo al mostrar y exportar).
 
 | Tabla | Campos | Origen |
 | --- | --- | --- |
 | bombero | id PK, nombre, rol, activo | Plan |
-| dispositivo | id PK (etiqueta impresa en la carcasa), node\_id actual (cambia con la 2.8; historial en nodo\_historial: dispositivo\_id, node\_id, desde, hasta; D27), tipo (wearable, rit, repetidor, gateway), hw\_version | Plan (+ gateway) |
-| incidente | id PK, tipo (forestal, estructural, entrenamiento), inicio, fin, modo\_sombra | Plan |
-| asignacion | incidente\_id, bombero\_id, dispositivo\_id, desde, hasta; UNIQUE(incidente\_id, dispositivo\_id) | Plan |
-| evento | tipo (pos, latido, mayday, inmovil, acceso, termica, bateria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON | Plan |
+| dispositivo | id PK (etiqueta impresa en la carcasa), node\_id actual, tipo (wearable, rit, repetidor, gateway), hw\_version | Plan (+ gateway) |
+| nodo\_historial | dispositivo\_id, node\_id, desde, hasta | D27 |
+| incidente | id PK, nombre, tipo (forestal, estructural, entrenamiento), inicio, fin, modo\_sombra, t\_zona\_min, t\_rastro | Plan (+ nombre, T\_zona y T\_rastro, D41) |
+| asignacion | incidente\_id, bombero\_id, dispositivo\_id, desde, hasta; a lo más una asignación abierta (sin hasta) por dispositivo en cada incidente | Plan (restricción ajustada, D41) |
+| evento | id PK, incidente\_id (vacío si no hay incidente abierto), dispositivo\_id, tipo (pos, latido, mayday, cancelacion, inmovil, termica, telemetria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON (en telemetría: channel\_utilization y air\_util\_tx) | Plan (+ claves y tipos según B2, D41) |
 | acceso | bombero\_id, acceso (texto), sentido (entrada, salida), ts, perfil (registro manual en la tablet, D38) | Plan (V2) |
-| alarma | tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (dispositivo), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil) |
+| alarma | id PK, incidente\_id, dispositivo\_id, tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (dispositivo), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil; + claves, D41) |
 | cuadrilla | id PK, incidente\_id, nombre, lider\_bombero\_id, unidad\_sci (texto), creada, disuelta | Nueva |
 | miembro\_cuadrilla | cuadrilla\_id, bombero\_id, desde, hasta | Nueva |
 | tarea | cuadrilla\_id, texto, desde, perfil | Nueva |
+| bitacora | id PK, incidente\_id, ts, perfil, tipo, detalle | Nueva (D41) |
 
 ### B4. Interfaz entre el servidor local y la interfaz web
 
-Implementación (D39): REST para las acciones y SSE para el flujo de eventos, con un número de secuencia que permite retomar tras una reconexión (SW-UI-08). Rutas en docs/plan-prototipo-ci.md, sección 7.
+Implementación (D39): REST para las acciones y SSE para el flujo de eventos, con un número de secuencia que permite retomar tras una reconexión (SW-UI-08). Rutas en el plan del prototipo (plan-prototipo-ci.md), sección 7.
 
 | Operación | Función |
 | --- | --- |
@@ -702,11 +709,11 @@ Requisitos de mantenimiento sin necesidad directa (SIS-MNT-01 a 03, SW-RAD-01, S
 
 ## Anexo E. Equivalencias R1–R16 del plan
 
-Los 16 requisitos del plan se conservan; siete tienen ajustes, aprobados por el autor el 27-11-2026.
+Los 16 requisitos del plan se conservan; ocho tienen ajustes, aprobados por el autor el 27-11-2026 y, el de R1, el 30-11-2026.
 
 | Plan | Nuevo ID | Cambio |
 | --- | --- | --- |
-| R1 | SIS-CON-01 | Ninguno |
+| R1 | SIS-CON-01 | Tolerancia K\_latido × T\_latido + T\_gracia antes de marcar SIN REPORTE, y antigüedad del último contacto visible (D42) |
 | R2 | SIS-CON-02 | Agrega la cuadrilla a la alarma; "presione el botón" pasa a "active el mayday" (ver SIS-UI-04) |
 | R3 | SIS-CON-03 | T\_inmóvil ajustado por el autor a 150 s (antes 30 s) |
 | R4 | SIS-UBI-04 | Incorpora el criterio ≥ 99 % de H2; retirado el 30-11 (D38) |
@@ -725,7 +732,7 @@ Los 16 requisitos del plan se conservan; siete tienen ajustes, aprobados por el 
 
 ## Anexo F. Registro de decisiones
 
-Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026 y diez del 30-11-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
+Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026 y dieciséis del 30-11-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
 
 | ID | Decisión | Alternativa descartada | Motivo | Estado |
 | --- | --- | --- | --- | --- |
@@ -733,12 +740,12 @@ Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 2
 | D2 | MediumFast al inicio; ShortFast con repetidores; intervalo adaptativo | LongFast y LongSlow | Capacidad del canal con 20 nodos (Anexo C) | Vigente, ampliada 27-11 |
 | D3 | Kit WisBlock desde el inicio, sin T1000-E; PCB propia después | T1000-E comercial en Fases 1–2 | Costo del T1000-E; mismos chips que la PCB final | Cambiada 27-11 |
 | D4 | RIT con UWB: distancia TWR + ángulo PDoA, activado por mayday | Bluetooth Channel Sounding; intensidad RSSI | Mejor puntaje en la matriz del plan | Vigente, V3 |
-| D5 | Contabilidad estructural con ancla de acceso | Registro manual en tablet | Automatiza la contabilidad del SCI | Vigente, V2; concepto por profundizar |
-| D6 | Python + SQLite + interfaz web local; ATAK opcional | Solo ATAK; nube | Dominio del lenguaje, sin internet, UX propia | Vigente |
+| D5 | Contabilidad estructural con ancla de acceso | Registro manual en tablet | Automatiza la contabilidad del SCI | Reemplazada por D38 (30-11) |
+| D6 | Python + SQLite + interfaz web local; ATAK opcional | Solo ATAK; nube | Dominio del lenguaje, sin internet, UX propia | Vigente; precisada por D39 (30-11) |
 | D7 | Montaje en pechera o arnés del ERA sin modificar EPP; ULTEM 9085 + aislación | Casco (MSA lo prohíbe); PEEK | Protección bajo el traje | Vigente; montaje forestal por definir con el GTO (opción: mochila de hidratación) |
 | D8 | Horno como ensayo térmico principal; casa de humo como validación | Solo casa de humo | Repetible antes del fuego real | Vigente |
 | D9 | Alcance por versiones: V1 forestal prioritaria; V2 y V3 dentro de la tesis en etapas finales | Desarrollo paralelo de las tres capas | Foco para una persona; H2–H4 se mantienen | Vigente 27-11 |
-| D10 | Un nodo base con modos y selector físico tapado y marcado | Hardware distinto por función | Menos diseños y repuestos | Vigente 27-11 |
+| D10 | Un nodo base con modos y selector físico tapado y marcado | Hardware distinto por función | Menos diseños y repuestos | Vigente 27-11; precisada por D37 (30-11) |
 | D11 | Repetidor de campo: operador de RF, carro o trípode, ≥ 4 h, misma potencia, antena de mayor ganancia y altura | Más potencia de transmisión | El enlace de subida limita; norma de EIRP | Vigente 27-11 |
 | D12 | Complementar el SCI con contabilidad y exportación SCI 211 y 204 | Aplicación integral del SCI | Alcance, hipótesis medibles, adopción por la institución | Vigente 27-11 |
 | D13 | Cuadrillas con líder y tarea en texto libre | Catálogo de tareas | No bloquear la operación | Vigente 27-11 |
@@ -769,6 +776,12 @@ Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 2
 | D38 | El ancla de acceso pasa a brainstorming por baja factibilidad física. H2 sale de la tesis; NEC-13 se cubre en V2 con un registro manual de entrada y salida en la tablet, del que sale la "última entrada" del mayday | Mantener el ancla en V2; dejar NEC-13 sin cubrir; reformular H2 con otra técnica | El autor considera el concepto física y técnicamente falible; el registro manual replica la contabilidad estructural del SCI sin hardware nuevo | Aprobada por el autor 30-11; reemplaza D5 |
 | D39 | Stack del servidor local y la interfaz web. Servidor: FastAPI + uvicorn, SQLite con aiosqlite sin ORM, migraciones SQL numeradas con PRAGMA user\_version y conversión UTM con la librería utm. Interfaz: Svelte 5 + Vite + TypeScript + Tailwind v4 empaquetado, Inter local, MapLibre GL JS + PMTiles con grilla UTM propia (proj4). Tiempo real: SSE hacia la interfaz y REST para las acciones. Nada se pide fuera de la red local. | Flask; SQLAlchemy + Alembic; React + Vite; Leaflet con teselas raster; WebSocket | Lee el puerto serie y sirve eventos a la vez (SW-INT-02); dependencias mínimas para 10 tablas (SW-DAT-02); la maqueta preferida pasa casi 1:1 a componentes que escapan el texto libre (SW-ASG-02); las teselas vectoriales se recolorean en modo claro y oscuro (D34); EventSource se reconecta solo y retoma con Last-Event-ID (SW-UI-08) | Aprobada por el autor 30-11; precisa D6 |
 | D40 | Clientes de la interfaz sin certificados ni dominio. La laptop abre la interfaz en su navegador por localhost, que el navegador trata como contexto seguro. La tablet usa una app Android (Capacitor) con la misma interfaz de D39 incluida, instalada a mano. La app encuentra el servidor por mDNS en la red local, con un código QR que muestra la laptop como respaldo y la dirección escrita como último recurso. Pantalla encendida y audio sin toque previo por funciones nativas de la app. La API publica su versión y la app avisa si no es compatible. | Navegador de la tablet por HTTP sin service worker; HTTPS con CA local instalada en cada tablet; dominio propio con certificado público y DNS local | Funciona sin internet ni en operación ni en mantenimiento (un certificado público exige renovarlo con internet cada \~60 días). No requiere controlar las IP ni los certificados de las tablets. La app trae la interfaz, así que muestra el estado sin conexión si cae el servidor | Aprobada por el autor 30-11; precisa D39 y SW-UI-01 |
+| D41 | Anexo B3 completo para el prototipo. Evento y alarma llevan id, incidente y dispositivo. Incidente lleva nombre, T\_zona y T\_rastro. Los tipos de evento siguen B2: entra la cancelación de mayday (D31), la telemetría reemplaza a batería y guarda el uso del canal, y sale el acceso (D38). La asignación permite cambiar el wearable de bombero dentro del incidente, con una sola asignación abierta por dispositivo. Se agregan nodo\_historial (D27) y la bitácora de acciones con hora y perfil. El clima manual y las posiciones del PM y de la infraestructura llegan con una migración posterior. | Mantener B3 como estaba y resolver los vacíos en el código; UNIQUE(incidente\_id, dispositivo\_id) | Sin incidente ni dispositivo en evento y alarma no se sabe quién envió qué; la restricción anterior impedía reasignar un wearable con historial (SW-ASG-03); la API (B4) abre incidentes con nombre y T\_zona; la bitácora cumple SIS-CON-09 y SW-ASG-04 | Aprobada por el autor 30-11; precisa B3 |
+| D42 | Un wearable pasa a SIN REPORTE tras K\_latido × T\_latido + T\_gracia sin enviar estado: 2 × 60 s + 15 s = 135 s con los valores iniciales. La antigüedad del último contacto se ve en cada fila desde el primer segundo. | Marcarlo apenas pasa T\_latido (60 s); tolerar 3 latidos (195 s) | Con el umbral en T\_latido, cualquier retraso de aire o de reintento hace oscilar el estado entre OK y SIN REPORTE. Dos latidos más un margen absorben una pérdida aislada sin esconder un corte real. Los valores se validan con la pérdida medida en T1.5 y T2.1 | Aprobada por el autor 30-11; precisa SIS-CON-01 |
+| D43 | Cuando un bombero cumple varias condiciones, se muestra la de mayor prioridad: mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las demás se ven como insignias secundarias. | Poner "sin reporte" antes de "inmóvil" | La inmovilidad y la temperatura son alertas concretas que envía el propio wearable; la falta de reporte puede deberse a la radio. La insignia secundaria evita perder la otra condición | Aprobada por el autor 30-11; precisa SW-CON-03 |
+| D44 | Varios maydays simultáneos se muestran como banners apilados, cada uno con sus acciones: primero los activos sin reconocer y luego por antigüedad. | Un solo banner con un contador "+N maydays" | SIS-CON-02 pide nombre, cuadrilla y última posición de cada alarma; un contador esconde esa información en el momento más crítico | Aprobada por el autor 30-11; precisa SIS-CON-02 |
+| D45 | En el navegador de la laptop, si la interfaz se recarga con un incidente abierto, vuelve directo a la vista operativa (el perfil queda guardado en la sesión del navegador) y muestra un chip permanente "Activar sonido" en la barra superior hasta el primer toque. En la app de la tablet el audio se habilita sin toque (D40). | Volver a pedir el perfil al recargar para desbloquear el audio | Los navegadores bloquean el sonido sin una interacción previa; volver a pedir el perfil chocaría con SW-UI-08. El chip deja visible que el sonido está apagado | Aprobada por el autor 30-11; precisa SW-UI-09 |
+| D46 | La posición del puesto de mando y de cada repetidor sale del GNSS del nodo en modo infraestructura, si el firmware la emite. Si no la emite, o falta el fix, el operador de RF la marca a mano en el mapa. | Marcarla siempre a mano | Menos pasos en el despliegue, con un respaldo manual que no depende del firmware ni del cielo visible | Aprobada por el autor 30-11; precisa SW-UI-05; queda por confirmar con el firmware |
 
 ## Anexo G. Referencias
 
@@ -841,14 +854,15 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 - [ ] Zona UTM y dígitos de las coordenadas (D36, SIS-UBI-07).
 - [ ] Patrones de vibración o tono distintos para "mayday enviado" y "mayday cancelado": propuesta pendiente del autor (SIS-UI-03).
 - [ ] Validar T\_cancel y T\_bloqueo en T1.6 (SIS-UI-06).
-- [ ] Verificar en la app de la tablet y en el navegador de la laptop que el beep suena desde el primer mayday; propuesta: habilitar el audio al elegir el perfil, porque los navegadores bloquean el sonido sin una interacción previa (SW-UI-09; inferencia).
+- [ ] Verificar en la app de la tablet y en el navegador de la laptop que el beep suena desde el primer mayday: en la laptop, el audio se habilita al elegir el perfil y, tras una recarga, con el chip "Activar sonido" (D45); en la tablet, con el ajuste nativo de la app (SW-UI-09; inferencia).
 - [ ] Modelo, conexión e integración automática o manual de la estación meteorológica (D35, SW-UI-11).
 - [x] Elegir entre interfaz sin service worker y HTTPS con una CA local: resuelto el 30-11 con D40 (app Android para la tablet, localhost para la laptop).
-- [ ] Fijar la tolerancia de "sin reporte": latidos perdidos tolerados y margen de llegada (SIS-CON-01; plan del prototipo, E2).
-- [ ] Verificar el router o hotspot del puesto de mando: equipo, quién lo administra y si tiene conexión 4G. El sistema puede compartirlo, pero no debe depender de su internet (docs/informacion-por-validar.md).
+- [x] Fijar la tolerancia de "sin reporte": resuelto el 30-11 con D42 (K\_latido = 2, T\_gracia = 15 s; se validan en T1.5 y T2.1).
+- [ ] Verificar el router o hotspot del puesto de mando: equipo, quién lo administra y si tiene conexión 4G. El sistema puede compartirlo, pero no debe depender de su internet (informacion-por-validar.md).
 - [ ] Verificar que los plugins de la app (descubrimiento mDNS, lector QR) funcionen sin internet. Algunos lectores descargan su modelo la primera vez.
+- [ ] Confirmar con el firmware si el nodo en modo infraestructura emite su posición GNSS (D46, SW-UI-05).
 - [x] Choque de D32 con SIS-UI-05 y SW-ASG-02, resuelto por el autor el 30-11: SIS-UI-05 se amplía al cuartel o el incidente; SW-ASG-02 se mantiene y se agrega SW-ASG-05.
-- [ ] Las preguntas para la reunión con el GTO están en claude/informacion-por-validar.md.
+- [ ] Las preguntas para la reunión con el GTO están en informacion-por-validar.md.
 
 * [ ] Presupuesto: con la Rev C fuera (D23), el saldo pasa a +217.155 CLP; con los nodos de carga y sus baterías (D26) queda en +20.146 CLP al 29-11-2026, antes de lo por cotizar (planilla, revisión 13), pero la Etapa 2 (2.047.960) aún supera el fondo universidad en \~48.000; el QM33120WDK1 y los instrumentos de RF son lo más caro.
 * [ ] Confirmar si el laboratorio de la universidad tiene analizador de espectro, VNA y medidor de consumo (SIS-REG-01, G1, ficha A.3). El tinySA y el PPK2 se usan en V1 pero están en la Etapa 2; decisión del autor del 29-11: consultar al laboratorio antes de mover el presupuesto.
@@ -879,3 +893,5 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 | 30-11-2026 | 0.2 | D37 (selector de 2 posiciones; gateway o repetidor según la conexión USB de datos): HW-INT-01, SW-INT-01, CAP-MODO y definición de modo. D38 (ancla a brainstorming): H2 retirada; SIS-UBI-04, HW-UBI-03 y 04 retirados; SIS-UBI-08 nuevo (registro manual de entrada y salida); SIS-CON-02, SIS-UI-05, B1, B2, B3, A.4, Anexos D y E, 8.2 y H.1 ajustados. 115 vigentes: 98 de V1, 9 de V2 y 8 de V3 |
 | 30-11-2026 | 0.2 | D39 (stack del prototipo: FastAPI, SQLite con aiosqlite, Svelte 5 + Vite, MapLibre + PMTiles, SSE + REST; precisa D6). B4 con la implementación. H.1: service worker o HTTPS local, y tolerancia de "sin reporte" |
 | 30-11-2026 | 0.2 | D40 (app Android con Capacitor para la tablet, localhost para la laptop, descubrimiento por mDNS con QR de respaldo, sin certificados ni dominio; precisa D39). SW-UI-01 reescrito. SIS-INT-04 nuevo: aviso de pérdida del enlace interfaz–servidor (116 vigentes: 58 del sistema; 99 de V1). Anexo D ajustado (NEC-01, NEC-10). H.1: interfaz y HTTPS resuelto; nuevos pendientes de router del PM y plugins sin internet |
+| 30-11-2026 | 0.2 | D41: Anexo B3 completo (claves en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; nodo\_historial y bitacora). Sin cambios en los requisitos. Coherencia: estado de D5 (reemplazada por D38), D6 (precisada por D39) y D10 (precisada por D37); SIS-UI-05 dice "sin app de teléfono"; fila de D37 y D38 en Revisiones; rutas de documentos sin carpeta |
+| 30-11-2026 | 0.2 | D42 (tolerancia de "sin reporte": K\_latido y T\_gracia nuevos en la tabla 4.1; SIS-CON-01 reescrito; R1 ajustado en el Anexo E), D43 (prioridad del estado mostrado), D44 (maydays apilados), D45 (chip "Activar sonido" en la laptop) y D46 (posición del PM y de los repetidores por GNSS o a mano). H.1: tolerancia resuelta, pendiente del beep precisado y pendiente nuevo de GNSS en modo infraestructura. Sin cambios en el conteo de requisitos |

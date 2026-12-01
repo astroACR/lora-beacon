@@ -13,7 +13,7 @@ Nodo base (ficha A.1): kit WisBlock de AliExpress (tienda oficial RAK), variante
 |---|---|---|---|
 | 1. Ahora (Rev A) | 4 kits (3 wearables + 1 gateway), antena 5,8 dBi con conector N, RAKDAP1, LiPo, filamento; componentes de interfaz por cotizar | ~461.000 + componentes | Personal 500.000 |
 | 2. Universidad (Rev A extendida y Rev B) | 5 kits (3 wearables + 2 repetidores), 2 antenas 5,8 dBi, 2 barómetros, PPK2, 2 DWM3001CDK, QM33120WDK1, tinySA Ultra+ y LiteVNA 64 (por verificar), LiFePO4 + cargador; por cotizar: base propia Rev B, interfaz, energía y montaje de repetidores, atenuador | ~2.048.000 + por cotizar | Universidad 2.000.000 |
-| 3. Otros | Tablet del CI (opcional), 4 nodos de carga con sus LiPo (D26); por cotizar: 6 cajas IP67 forestales (D25), ULTEM 9085 solo estructural, termocuplas | ~471.000 + por cotizar | Otros 500.000 |
+| 3. Otros | Tablet del CI (opcional; Android que permita instalar una app a mano, D40), 4 nodos de carga con sus LiPo (D26); por cotizar: 6 cajas IP67 forestales (D25), ULTEM 9085 solo estructural, termocuplas | ~471.000 + por cotizar | Otros 500.000 |
 | Fuera de la tesis | PCB propia Rev C (D23) | ~547.000 (no suma) | — |
 | **Total** | | **~2.980.000; saldo ~+20.000 antes de lo por cotizar** | 3.000.000 |
 

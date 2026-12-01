@@ -7,7 +7,7 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 ## Lee primero
 
 1. `docs/contexto-proyecto.md`: estado actual, arquitectura, pendientes y lista de documentos.
-2. `docs/especificacion-requerimientos.md`: exportación de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D40 (Anexo F) y pendientes (Anexo H).
+2. `docs/especificacion-requerimientos.md`: exportación de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D46 (Anexo F) y pendientes (Anexo H).
 3. `docs/hitos-v1-v2-v3.md`: calendario por fases y catálogo de tareas (T0.1–T7.1) con criterio de aceptación.
 4. Software del servidor local y la interfaz del CI (T1.2–T1.4): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
 

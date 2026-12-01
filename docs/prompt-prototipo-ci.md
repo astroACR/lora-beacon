@@ -7,7 +7,10 @@
 ```text
 Vas a desarrollar la fase {FASE} del prototipo de LoRa Beacon: servidor local + interfaz web del
 comandante del incidente (CI) para V1 forestal. Trabajas en el repositorio actual (Windows; tienes
-PowerShell y Git Bash).
+PowerShell y Git Bash). Entorno (desde P0): uv, Python 3.12, Node 22 y npm 10. Si la terminal no
+encuentra uv, relee el PATH del registro (ver scripts/start.ps1). PowerShell es la versión 5.1: no
+reescribas archivos con Set-Content ni Out-File, porque rompen los acentos; usa las herramientas
+de edición de archivos.
 
 ## 1. Lee antes de escribir código, en este orden
 1. CLAUDE.md. Para este trabajo, "el plan" es docs/plan-prototipo-ci.md: las fases están en la
@@ -114,7 +117,7 @@ PowerShell y Git Bash).
 
 ## Notas para el autor
 
-- P0 y P1 pueden partir ya: las preguntas que condicionaban el andamiaje (stack y clientes) están resueltas con D39 y D40.
-- Responde antes de cada fase las preguntas de la sección 9 del plan que la bloquean: 3 y 4 (umbral de "sin reporte" y prioridad de estados) antes de P2; 5 y 6 (maydays apilados y chip de sonido en la laptop) antes de P4; 7 (posición del PM y de los repetidores) antes de P7. Si no, el agente se detiene y te pregunta.
+- P0 terminada el 30-11. Las preguntas 1 a 7 de la sección 9 del plan están resueltas (D39–D46), así que de P1 a P7 no queda nada que te bloquee. Sigue el orden: P1, P2, P3, P4, P5, P5b, P6 y P7.
+- Pide al chat de firmware que confirme si el nodo en modo infraestructura emite su posición GNSS (D46). No bloquea P7, porque existe el respaldo manual.
 - La 8 (formato del latido) no bloquea P2: el simulador usa un formato provisorio aislado en un módulo. Sí bloquea P8, que además espera a T1.1 (nodos configurados) y al puerto privado fijado en el chat de firmware.
 - Cuando apruebes P5, puedes borrar `artifacts/`. Desde P6 el prompt ya no necesita la maqueta, pero conviene llevar los tokens a la ERS o a Figma antes de borrarla.

@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.2, 30-11-2026. Estado: **aprobado para ejecutar**. Stack (D39) y clientes (D40) aprobados por el autor; las propuestas E2–E4, A6, A17 y A20 siguen abiertas en la sección 9 y bloquean solo las fases que las usan.
+Versión 0.3, 30-11-2026. Estado: **aprobado para ejecutar**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). Solo sigue abierto el formato del latido (pregunta 8, E4), que bloquea P8.
 Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; exportación en `docs/especificacion-requerimientos.md`). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -19,7 +19,7 @@ Toma las recomendaciones de la imagen (FastAPI, SQLite, Svelte o React + Vite, M
 | Capa | Elección | Alternativa | Motivo | Conf. |
 |---|---|---|---|---|
 | Ingesta y API | **FastAPI + uvicorn** | Flask; `http.server` | Es asíncrono: lee el serie y sirve SSE a la vez (SW-INT-02). La librería `meshtastic` entrega paquetes por `pypubsub` en un hilo propio, y se puentean a asyncio con `loop.call_soon_threadsafe` | Inf. |
-| Base de datos | **SQLite con aiosqlite, sin ORM**; migraciones SQL numeradas con `PRAGMA user_version`; modo WAL | SQLAlchemy + Alembic | Son 10 tablas (B3). CLAUDE.md pide "lo mínimo para la web", y `user_version` cumple SW-DAT-02 sin sumar dependencias | Inf. |
+| Base de datos | **SQLite con aiosqlite, sin ORM**; migraciones SQL numeradas con `PRAGMA user_version`; modo WAL | SQLAlchemy + Alembic | Son 12 tablas (B3, D41). CLAUDE.md pide "lo mínimo para la web", y `user_version` cumple SW-DAT-02 sin sumar dependencias | Inf. |
 | Interfaz | **Svelte 5 + Vite + TypeScript + Tailwind v4** (empaquetado) | React + Vite | La maqueta es HTML con plantillas y un estado global, y pasa casi 1:1 a componentes Svelte. Svelte escapa el texto por defecto: la maqueta usa `innerHTML` con nombres en texto libre (SW-ASG-02), un riesgo de inyección. Además, el paquete para la tablet es más liviano. React sirve igual si prefieres su ecosistema | Inf. |
 | Mapa | **MapLibre GL JS + PMTiles** (un archivo por zona, servido por FastAPI con peticiones `Range`), más una capa propia de grilla UTM | Leaflet con teselas raster | Con teselas vectoriales las curvas de nivel se recolorean para los modos claro y oscuro (D34); un raster queda fijo. PMTiles es un solo archivo, cómodo de llevar a la laptop | Inf. |
 | Tiempo real | **SSE** (servidor → interfaz) + **REST** (acciones) | WebSocket | El flujo es de un solo sentido (B4). EventSource se reconecta solo y reenvía `Last-Event-ID`, lo que sirve para "traer las últimas actualizaciones" (SW-UI-08) | Ver. (estándar HTML) |
@@ -68,7 +68,7 @@ Estos elementos se copian con sus valores exactos:
 | A3 | Casilla "Operar en modo sombra" en la pantalla de perfil | Pasa a ser un atributo del incidente al abrirlo (`incidente.modo_sombra`) y no se cambia durante el incidente | B3, SIS-SEG-01 | Inf. |
 | A4 | El usuario elige entre "incidente abierto" y "nuevo" | Lo decide el servidor: si hay un incidente abierto, tras el perfil va directo a la operativa; si no, al enlace previo | SW-UI-07, SW-UI-08 | Inf. |
 | A5 | Estados calculados en el navegador con `setInterval`; al cerrar un mayday, `status = 'ok'` a mano | El motor de estados del servidor calcula todo; la interfaz solo muestra y envía acciones | SW-CON-03 | Inf. |
-| A6 | Un solo mayday a la vez | Varios simultáneos: banners apilados, primero los activos sin reconocer y por antigüedad | SIS-CON-02 | Inf. (propuesta) |
+| A6 | Un solo mayday a la vez | Varios simultáneos: banners apilados, primero los activos sin reconocer y por antigüedad | SIS-CON-02 | Inf.; aprobado 30-11 (D44) |
 | A7 | Con el mayday activo solo se ofrece "Reconocer" | "Reconocer" como acción principal y "Cerrar mayday" como secundaria, porque SIS-CON-11 permite cerrar desde activo, reconocido o cancelado | SIS-CON-09, 10, 11 | Ver. (ERS) |
 | A8 | "Posición hace X" usa la edad del latido | Se separan: el estado depende del último contacto y la antigüedad de la posición es un dato aparte | SIS-CON-01, SIS-UBI-02 | Ver. (brecha del traspaso) |
 | A9 | Tiempo desplegado y alerta "Rotar" solo por cuadrilla | Tiempo por bombero desde su asignación, con alerta T_zona por bombero; el encabezado muestra el de la cuadrilla | SIS-CON-05 | Ver. (brecha del traspaso) |
@@ -79,20 +79,22 @@ Estos elementos se copian con sus valores exactos:
 | A14 | Mapa SVG dibujado a mano y zona "19H" fija | MapLibre + PMTiles con grilla UTM; sin teselas, solo grilla. Zona y dígitos como parámetro | SW-UI-04, SIS-UBI-07, D36 | PV (zona) |
 | A15 | Clima fijo | Ingreso manual con hora de lectura y perfil, detrás de un adaptador que después lee la estación | SW-UI-11, D35 | PV |
 | A16 | Uso del canal fijo (14,2 %) | `channel_utilization` y `air_util_tx` de DeviceMetrics, comparados con U_canal | SIS-RAD-03, B2 | Ver. (B2) |
-| A17 | Repetidores en posiciones fijas del código | Telemetría real. La posición sale del GNSS del nodo si el firmware la emite en modo infraestructura; si no, la marca el operador de RF en el mapa. Lo mismo vale para el PM | SW-UI-05 | PV |
+| A17 | Repetidores en posiciones fijas del código | Telemetría real. La posición sale del GNSS del nodo si el firmware la emite en modo infraestructura; si no, la marca el operador de RF en el mapa. Lo mismo vale para el PM | SW-UI-05 | Criterio aprobado 30-11 (D46); PV si el firmware emite el GNSS |
 | A18 | La barra del simulador siempre visible | Solo con `--demo`, con la etiqueta "DATOS SIMULADOS". El simulador inyecta en la misma cola que la ingesta real, así que prueba el motor de verdad | SIS-SEG-01 | Inf. |
 | A19 | `innerHTML` con texto libre | Componentes con escape automático | Seguridad | Ver. |
-| A20 | Audio desbloqueado solo al elegir perfil | En la app de la tablet, el audio queda habilitado sin gesto (ajuste nativo, D40). En el navegador de la laptop, al recargar (SW-UI-08) no hay gesto previo: un chip permanente "Activar sonido" en la barra hasta el primer toque. El perfil se guarda en `sessionStorage` | SW-UI-09 | Inf. (propuesta); el audio nativo, PV |
+| A20 | Audio desbloqueado solo al elegir perfil | En la app de la tablet, el audio queda habilitado sin gesto (ajuste nativo, D40). En el navegador de la laptop, al recargar (SW-UI-08) no hay gesto previo: un chip permanente "Activar sonido" en la barra hasta el primer toque. El perfil se guarda en `sessionStorage` | SW-UI-09 | Inf.; aprobado 30-11 (D45); el audio nativo, PV |
 | A21 | Reproducción por porcentaje | Línea de tiempo real desde `evento.ts_rx`, con la hora en el control | SW-DAT-04 | Inf. |
 | A22 | Enlace previo con batería y clave simuladas | Batería desde la telemetría; clave del gateway según lo que informe el wearable (campo por definir con el firmware) | SIS-CON-07, SW-INT-03 | PV |
 | A23 | Vista RF con "Posición infraestructura" en texto fijo | Modo según lo informe cada nodo en su latido | SIS-CON-08, D37 | Ver. (ERS) |
 | A24 | Solo existe el aviso del enlace con el gateway | Aviso aparte "Sin conexión con el servidor · hace X s", cuando cae el SSE de la propia interfaz. Los datos que quedan en pantalla se marcan como antiguos | SIS-INT-04 (aprobado por el autor el 30-11; en la ERS viva, revisión 222) | Inf. |
 
-## 5. Propuestas del motor de estados (requieren aprobación del autor)
+## 5. Reglas del motor de estados
+
+E2 y E3 fueron aprobadas por el autor el 30-11 (D42 y D43). E4 espera el formato del latido.
 
 - **E1. Último contacto.** Cualquier paquete del dispositivo (latido, posición o telemetría) renueva el último contacto. Inf.
-- **E2. Umbral de "sin reporte".** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Recomendación: umbral = K × T_latido + T_gracia, con K = 2 latidos y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se sigue viendo en cada fila desde el primer segundo. Esto cambia la lectura de SIS-CON-01 y necesita tu decisión. Inf.
-- **E3. Prioridad del estado mostrado:** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
+- **E2. Umbral de "sin reporte" (D42).** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Por eso, umbral = K_latido × T_latido + T_gracia, con K_latido = 2 y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se ve en cada fila desde el primer segundo. SIS-CON-01 quedó reescrito así en la ERS viva (revisión 235). Inf.
+- **E3. Prioridad del estado mostrado (D43):** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
 - **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov. Depende del formato del latido (H.1: puerto privado sin fijar). PV.
 - **E5. El mayday no se cierra solo.** Solo cambia por reconocer, por la cancelación del bombero o por el cierre con "Confirmado por". Ver. (D31)
 
@@ -155,14 +157,14 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 - [x] **P0. Andamiaje.** (30-11-2026; ver la sección 10) `server/pyproject.toml` (uv) con FastAPI, uvicorn, aiosqlite, meshtastic y utm. `web/` con Svelte 5, Vite, TS, Tailwind v4 y `@fontsource/inter`. Tokens U2 copiados a `web/src/lib/styles/tokens.css`. FastAPI sirve `web/dist`. `config/parametros.toml` con la tabla 4.1. Scripts de arranque (`dev` y `start`). Prerrequisito: la laptop de desarrollo tiene Python 3.12.4, Node 22 y npm 10, pero no `uv` (al 30-11). Hay que instalarlo (`winget install astral-sh.uv` o `pip install uv`) y anotarlo en la sección 10.
   *Acepta:* con el WiFi apagado, la laptop abre la página, que carga sin errores de red (DevTools: 0 peticiones fuera de la red local); `pytest` y `npm run build` pasan.
-- [ ] **P1. Datos (B3).** `migrations/0001_inicial.sql` con las 10 tablas de B3, más `nodo_historial` y `bitacora`. Repositorios. `evento` con `ts_tx`, `ts_rx`, RSSI, SNR y saltos (SIS-DAT-03).
+- [ ] **P1. Datos (B3).** `migrations/0001_inicial.sql` con las 12 tablas de B3 según D41 (registrada en la ERS viva, revisión 231), incluidas `nodo_historial` y `bitacora`. El clima manual y las posiciones del PM y de la infraestructura quedan para una migración de P7. Repositorios. `evento` con `ts_tx`, `ts_rx`, RSSI, SNR y saltos (SIS-DAT-03).
   *Acepta:* una prueba crea la BD desde cero y desde la versión anterior (`user_version`) sin perder filas; la BD queda en `data/`.
-- [ ] **P2. Motor de estados + simulador (T1.3).** `EventoRadio` normalizado; simulador de 20 bomberos, 2 repetidores y el gateway con el escenario de la maqueta; motor puro con E1–E5.
+- [ ] **P2. Motor de estados + simulador (T1.3).** `EventoRadio` normalizado; simulador de 20 bomberos, 2 repetidores y el gateway con el escenario de la maqueta; motor puro con E1–E5. Agrega `k_latido = 2` y `t_gracia_s = 15` a `config/parametros.toml` (D42), con su validación en `config.py` y su prueba.
   *Acepta:* pruebas automáticas de todas las transiciones de SIS-CON-01, 02, 03, 06, 07, 10 y 11 con reloj inyectado (sin `sleep`).
 - [ ] **P3. API y tiempo real (B4).** REST, SSE con `seq`, `/api/salud` y bitácora con perfil.
   *Acepta:* al detener la fuente, `/api/salud` y el SSE informan "sin enlace" en ≤ 5 s; al reanudar no falta ningún evento (SIS-INT-03). Un cliente que se reconecta con `Last-Event-ID` recibe lo pendiente.
 - [ ] **P4. Interfaz: lectura (T1.4).** Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador) y A24.
-  *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil; el aviso de modo sombra se ve en todas las pantallas operativas.
+  *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil y, después de recargar, aparece el chip "Activar sonido" y el beep suena tras tocarlo (D45); dos maydays simultáneos se ven como banners apilados en el orden de D44; el aviso de modo sombra se ve en todas las pantallas operativas.
 - [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Ajustes A10, A11 y A18.
   *Acepta:* el flujo completo de la maqueta funciona contra el servidor en modo `--demo`; cada acción queda en la bitácora con hora y perfil. **El autor revisa la paridad visual con la maqueta → decide si se borra `artifacts/`.**
 - [ ] **P5b. App de la tablet (D40).** Capacitor en `web/` (`androidScheme: 'http'`, `cleartext: true`), CORS para `http://localhost` en FastAPI, anuncio mDNS con `zeroconf`, `GET /api/version`, búsqueda del servidor por NSD con respaldo por QR (el código se muestra en la vista RF de la laptop) y dirección manual, keep-awake, audio sin gesto (A20) y pantalla "Actualiza la app" si la versión no es compatible. Llave de firma fuera del repositorio. Guía de instalación manual en `web/README.md`. Prerrequisito: Android Studio con el SDK (`ANDROID_HOME` está vacío al 30-11) y un JDK compatible con la versión de Gradle que use Capacitor. La laptop tiene Java 26, que probablemente Gradle no admita todavía; lo usual es JDK 21 (PV: revisar la documentación de Capacitor y Gradle al instalar).
@@ -178,11 +180,14 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 1. ~~Aprobar el stack de la sección 2~~: aprobado el 30-11 como D39 y registrado en la ERS viva (revisión 217).
 2. ~~¿Service worker o HTTPS local?~~: resuelto el 30-11 con D40 (app Android para la tablet, `localhost` para la laptop; sección 2.1). Registrado en la ERS viva (revisión 222). El aviso tablet–servidor (A24) pasó a requisito el 30-11 como SIS-INT-04.
-3. ¿Se acepta el umbral de E2 (K = 2, T_gracia = 15 s)? Implica dos parámetros nuevos en la tabla 4.1. **Bloquea P2.**
-4. ¿Prioridad de estados E3? **Bloquea P2.**
-5. ¿Banners apilados para varios maydays (A6)? **Bloquea P4.**
-6. ¿Chip "Activar sonido" al recargar en el navegador de la laptop (A20)? En la tablet lo resuelve la app (D40). **Bloquea P4.**
-7. ¿Posición del PM y de los repetidores: GNSS del nodo o marcada a mano (A17)? Esto también va al chat de firmware. **Bloquea P7.**
+3. ~~¿Umbral de E2?~~: aprobado el 30-11 como D42 (K_latido = 2, T_gracia = 15 s; SIS-CON-01 reescrito).
+4. ~~¿Prioridad de estados E3?~~: aprobada el 30-11 como D43, sin cambios.
+5. ~~¿Banners apilados para varios maydays (A6)?~~: aprobado el 30-11 como D44.
+6. ~~¿Chip "Activar sonido" en la laptop (A20)?~~: aprobado el 30-11 como D45.
+7. ~~¿Posición del PM y de los repetidores (A17)?~~: aprobado el 30-11 como D46. Se usa el GNSS del nodo si el firmware lo emite en modo infraestructura; si no, el operador de RF la marca a mano. **Hay que confirmar con el chat de firmware si lo emite** (pendiente nuevo en H.1). P7 funciona igual con el respaldo manual.
+
+Las decisiones D42–D46 están registradas en la ERS viva (revisión 235).
+
 8. Formato del latido y del campo "tiene la clave del gateway" (A22, E4): se coordina con el chat de firmware. P2 usa un formato provisorio; **bloquea P8.**
 
 Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por defecto, mínimo de integrantes por cuadrilla, formato SCI 211/204, la estación meteorológica y el router o hotspot del PM.

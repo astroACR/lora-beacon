@@ -24,6 +24,8 @@ Ante cualquier diferencia manda la ERS: https://claude.ai/artifact/7TfjRgabELhv2
 
 **Repetidor en V1 (D29).** Va protegido, dentro del carro o bajo techo con la antena afuera; en trípode solo con buen tiempo.
 
+**Software del CI (D39, D40, D41).** T1.2–T1.4 se construyen con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8): servidor FastAPI + SQLite con el modelo B3 (D41), interfaz Svelte en el navegador de la laptop (localhost) y app Android en la tablet (fase P5b). El criterio de T1.4 y G1, 20 nodos simulados sin desplazamiento en la tablet, se mide en esa app.
+
 ## Catálogo de tareas
 
 Descripción y criterio de aceptación tomados del plan original (26-11-2026), con los ajustes posteriores entre corchetes.
