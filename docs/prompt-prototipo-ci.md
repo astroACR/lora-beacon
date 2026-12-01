@@ -20,6 +20,7 @@ de edición de archivos.
    4.9 SEG, 7.2, 7.3 y Anexo B (B2 mensajes, B3 modelo de datos, B4 API). Manda la ERS ante
    cualquier diferencia. Es la copia de trabajo del repositorio: trae las decisiones recientes
    (Anexo F) aunque el autor aún no las concilie con la ERS viva.
+   Para P8, además: proto/lorabeacon.proto (formato 1, D60–D62) y docs/handoff-firmware.md.
 4. docs/handoff-ui.md (decisiones D31–D38 de la interfaz y brechas). Donde diga "PWA", léelo
    como "interfaz web": D40 lo reemplaza (navegador en la laptop y app Android en la tablet).
 5. artifacts/maqueta-ci-referencia.html: la REFERENCIA VISUAL. Léela entera la primera vez que
@@ -50,7 +51,8 @@ de edición de archivos.
 - Nunca la llave de firma de la APK (*.jks, *.keystore) ni sus contraseñas en el repositorio.
 - No cambies decisiones (Anexo F de la ERS, sección 2 del plan) ni alcance sin preguntar. Si algo
   es ambiguo, está marcado PV o está en la sección 9 del plan sin resolver, DETENTE Y PREGUNTA.
-  No inventes formatos oficiales (SCI 211/204, latido, puerto privado).
+  No inventes formatos oficiales (SCI 211/204). El latido y los demás mensajes propios están
+  fijados en proto/lorabeacon.proto (D62): no los cambies sin una decisión nueva.
 - No adelantes fases. No edites artifacts/ (es histórico). En docs/especificacion-requerimientos.md
   solo registras lo que el autor aprueba: fila nueva en el Anexo F (nunca edites una existente),
   los cambios que arrastra y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con
@@ -66,7 +68,7 @@ de edición de archivos.
   FirefighterRow, StatusIcon, StatusBadge, ModalCloseMayday, ModalBuildCrew, ModalLateNode,
   ModalCloseIncident, Toasts; y una pantalla por screen: Profile, Prelink, Operational, RF, Closed.
 - Conserva los textos de la maqueta salvo donde la tabla de ajustes indique otra cosa.
-- Aplica los ajustes A1–A24 de la sección 4 del plan que correspondan a la fase en curso.
+- Aplica los ajustes de la sección 4 del plan (A1–A29) que la sección 8 asigna a la fase en curso.
 - Escape siempre: nada de {@html} con datos del usuario o de la radio.
 - Al terminar una pantalla, compárala lado a lado con la maqueta (captura de Playwright a
   1280 × 800, tema claro y oscuro) y anota en la sección 10 cualquier diferencia intencional.
@@ -74,8 +76,9 @@ de edición de archivos.
 ## 4. Arquitectura que debes respetar
 - Fuentes de eventos (ingest/): el adaptador serie Meshtastic y el simulador implementan la misma
   interfaz y entregan EventoRadio normalizados a una única asyncio.Queue. Toda la decodificación
-  de payloads del puerto privado vive en un solo módulo, marcado PROVISORIO hasta que el firmware
-  fije el formato.
+  de payloads del puerto privado vive en un solo módulo (ingest/puerto_privado.py), con el
+  formato 1 de proto/lorabeacon.proto (puerto 300); el decodificador se prueba con los vectores
+  de prueba del chat de firmware.
 - meshtastic corre en su propio hilo (pypubsub): puentea con loop.call_soon_threadsafe y verifica
   los nombres de los tópicos en la versión instalada.
 - Flujo: cola → guardar en evento (ts_rx local, ts_tx, RSSI, SNR, saltos) → motor → difundir
@@ -118,7 +121,8 @@ de edición de archivos.
 
 ## Notas para el autor
 
-- P0 terminada el 30-11. Las preguntas 1 a 7 de la sección 9 del plan están resueltas (D39–D46), así que de P1 a P7 no queda nada que te bloquee. Sigue el orden: P1, P2, P3, P4, P5, P5b, P6 y P7.
-- Pide al chat de firmware que confirme si el nodo en modo infraestructura emite su posición GNSS (D46). No bloquea P7, porque existe el respaldo manual.
-- La 8 (formato del latido) no bloquea P2: el simulador usa un formato provisorio aislado en un módulo. Sí bloquea P8, que además espera a T1.1 (nodos configurados) y al puerto privado fijado en el chat de firmware.
+- Al 01-12 están terminadas P0–P3 (sección 10 del plan). Sigue P4, en una sesión nueva; después P5, P5b, P6 y P7. El software avanza en paralelo con el firmware.
+- P8 ya no espera el formato del latido ni el puerto (D60–D62, `proto/lorabeacon.proto`). Espera los vectores de prueba del chat de firmware (H.1), T1.1 terminada y nodos reales.
+- Las decisiones D47–D68 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva.
+- Pide al chat de firmware: los vectores de prueba (E3), si el nodo en modo infraestructura emite su posición GNSS (D46; no bloquea P7, porque existe el respaldo manual), la verificación del sensor de temperatura del nRF52840 (H.1) y un plan de implementación del firmware.
 - Cuando apruebes P5, puedes borrar `artifacts/`. Desde P6 el prompt ya no necesita la maqueta, pero conviene llevar los tokens a la ERS o a Figma antes de borrarla.

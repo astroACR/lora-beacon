@@ -14,6 +14,7 @@ from dataclasses import dataclass, fields
 from datetime import datetime
 from typing import Any
 
+from ..db import tiempo
 from ..db.modelos import Evento, EventoNuevo, TipoEvento
 from .puerto_privado import EstadoLocal, Modo
 
@@ -30,7 +31,13 @@ _EXTRA = (
     "estado_local",
     "contador",
     "tiene_clave_gw",
+    "ts_fix",
+    "n_envio",
+    "seg_quieto",
+    "ts_ultimo_movimiento",
 )
+# Campos de `extra` que son horas: se guardan como texto ISO (db/tiempo.py).
+_EXTRA_HORAS = ("ts_fix", "ts_ultimo_movimiento")
 
 
 class ErrorEvento(ValueError):
@@ -47,6 +54,7 @@ class EventoRadio:
     lat: float | None = None
     lon: float | None = None
     alt_m: float | None = None
+    ts_fix: datetime | None = None  # hora del fix de esa posición, reloj del nodo; None = sin hora (D62)
     # Telemetría y sensores
     temp_c: float | None = None
     bat_pct: int | None = None  # 101 = alimentación externa en Meshtastic (PV)
@@ -62,8 +70,11 @@ class EventoRadio:
     mayday_id: int | None = None  # D50: en el mayday, la cancelación y el latido con mayday activo (D51)
     modo: Modo | None = None
     estado_local: EstadoLocal | None = None
-    contador: int | None = None
+    contador: int | None = None  # parte en 0 al arrancar; si baja, el equipo se reinició (D62)
     tiene_clave_gw: bool | None = None  # ¿tiene el node_id y la clave pública del gateway? (SW-INT-03)
+    n_envio: int | None = None  # mayday y cancelación: 0 = primer envío, +1 por repetición (D62)
+    seg_quieto: int | None = None  # inmovilidad: segundos sin movimiento al enviar (D62)
+    ts_ultimo_movimiento: datetime | None = None  # inmovilidad: reloj del nodo; None = sin hora (D62)
 
     def __post_init__(self) -> None:
         if not 0 <= self.node_id <= UINT32_MAX:
@@ -76,12 +87,18 @@ class EventoRadio:
                 object.__setattr__(self, "estado_local", EstadoLocal(self.estado_local))
         except ValueError as e:
             raise ErrorEvento(str(e)) from None
-        for nombre in ("ts_rx", "ts_tx"):
+        for nombre in ("ts_rx", "ts_tx", "ts_fix", "ts_ultimo_movimiento"):
             ts = getattr(self, nombre)
             if ts is not None and ts.utcoffset() is None:
                 raise ErrorEvento(f"{nombre} debe traer zona horaria")
         if (self.lat is None) != (self.lon is None):
             raise ErrorEvento("lat y lon van juntas")
+        if self.ts_fix is not None and self.lat is None:
+            raise ErrorEvento("la hora del fix acompaña a una posición")
+        for nombre in ("n_envio", "seg_quieto", "contador"):
+            v = getattr(self, nombre)
+            if v is not None and v < 0:
+                raise ErrorEvento(f"{nombre} negativo: {v}")
         if self.mayday_id is not None and not 0 <= self.mayday_id <= UINT32_MAX:
             raise ErrorEvento(f"mayday_id fuera de rango: {self.mayday_id}")
         if self.tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION) and self.mayday_id is None:
@@ -101,8 +118,13 @@ class EventoRadio:
         extra: dict[str, Any] = {}
         for nombre in _EXTRA:
             v = getattr(self, nombre)
-            if v is not None:
-                extra[nombre] = str(v) if nombre in ("modo", "estado_local") else v
+            if v is None:
+                continue
+            if nombre in ("modo", "estado_local"):
+                v = str(v)
+            elif nombre in _EXTRA_HORAS:
+                v = tiempo.a_texto(v)
+            extra[nombre] = v
         return EventoNuevo(
             node_id=self.node_id,
             tipo=self.tipo,
@@ -130,4 +152,5 @@ class EventoRadio:
             raise ErrorEvento(f"evento {e.id}: campos desconocidos en extra: {sorted(desconocidos)}")
         directos = {f.name for f in fields(cls)} - set(_EXTRA)
         valores = {n: getattr(e, n) for n in directos}
+        extra = {k: tiempo.desde_texto(v) if k in _EXTRA_HORAS else v for k, v in extra.items()}
         return cls(**valores, **extra)

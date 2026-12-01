@@ -331,8 +331,9 @@ def test_a8_edad_de_la_posicion_separada_del_contacto():
     assert e.edad_posicion_s == 110
 
 
-def test_posicion_del_mayday_solo_si_no_hay_otra_y_sin_antiguedad():
-    # B2: la "última posición conocida" del mayday no trae la hora del fix.
+def test_posicion_del_mayday_sin_hora_del_fix_solo_si_no_hay_otra():
+    # Sin la hora del fix (0 en el formato 1, D62), la antigüedad es desconocida (D67; ver
+    # test_formato_d62.py para el caso con hora).
     n = nodo(ev("mayday", 0, mayday_id=7, lat=LAT, lon=LON))
     assert n.posicion is not None and n.posicion.ts is None
     assert calcular(n, [], P, s(1)).edad_posicion_s is None

@@ -23,13 +23,17 @@ Reglas (docs/plan-prototipo-ci.md, sección 5; Anexo F de la ERS):
 Horas: el motor usa la hora de recepción en el servidor (ts_rx) para el contacto, la posición y
 la inmovilidad, no la hora del nodo. Sin internet, el reloj de la laptop puede no coincidir con
 la hora GNSS de los nodos, y mezclar los dos relojes daría edades negativas o falsas. Inf.
+La única hora del nodo que se usa es una diferencia medida en su propio reloj: la antigüedad de
+la "última posición conocida" del mayday y la cancelación al enviarla (hora de envío − hora del
+fix, D62), que se resta de la hora de recepción (D67). Sin una de las dos horas, la antigüedad es
+desconocida.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from .. import config
@@ -175,10 +179,14 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
                     ref = posicion
                 elif distancia_m(ref.lat, ref.lon, posicion.lat, posicion.lon) > p.d_mov_m:
                     inmovil_desde, ref = None, None
-        elif posicion is None:
-            # "Última posición conocida" del mayday o la cancelación (B2, D51): no trae la hora del
-            # fix, así que solo se usa si no hay otra, con antigüedad desconocida.
-            posicion = Posicion(e.lat, e.lon, e.alt_m, None)
+        else:
+            # "Última posición conocida" del mayday o la cancelación (B2, D51). Con la hora del fix
+            # (D62) se ubica en el reloj del servidor (D67) y reemplaza a una posición más antigua;
+            # sin ella, solo se usa si no hay otra, con antigüedad desconocida. No termina una
+            # inmovilidad: no es una posición nueva del bombero.
+            ts = hora_del_fix(e)
+            if posicion is None or (ts is not None and (posicion.ts is None or ts > posicion.ts)):
+                posicion = Posicion(e.lat, e.lon, e.alt_m, ts)
 
     if e.tipo is TipoEvento.LATIDO:
         for campo in ("modo", "estado_local", "contador", "tiene_clave_gw"):
@@ -194,6 +202,19 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
 
     cambios.update(posicion=posicion, inmovil_desde=inmovil_desde, ref_inmovil=ref)
     return replace(n, **cambios)  # type: ignore[arg-type]
+
+
+def hora_del_fix(e: EventoRadio) -> datetime | None:
+    """La hora del fix de la última posición del mayday o la cancelación, en el reloj del servidor
+    (D67): hora de recepción − (hora de envío − hora del fix). La diferencia se mide entera en el reloj
+    del nodo, así que un desfase entre la laptop y el GNSS no la altera. None si falta una de las dos
+    horas del nodo o si la diferencia es negativa (reloj del nodo inconsistente)."""
+    if e.ts_fix is None or e.ts_tx is None:
+        return None
+    antiguedad = e.ts_tx - e.ts_fix
+    if antiguedad < timedelta(0):
+        return None
+    return e.ts_rx - antiguedad
 
 
 def reconstruir(eventos: Iterable[EventoRadio], p: ParamsMotor) -> dict[int, EstadoNodo]:

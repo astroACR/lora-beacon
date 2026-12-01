@@ -4,7 +4,7 @@ Python 3.12 + FastAPI + SQLite (aiosqlite). Lee el nodo gateway por puerto serie
 
 | Carpeta | Contenido | Requisitos |
 |---|---|---|
-| `lora_beacon/ingest/` | `EventoRadio` normalizado, fuentes de eventos (simulador; adaptador serie Meshtastic en P8), `puerto_privado.py` (PROVISORIO) y el procesador: cola → `evento` → alarmas → motor → foto | SW-DAT-01, SW-INT-02, SIS-INT-03 |
+| `lora_beacon/ingest/` | `EventoRadio` normalizado, fuentes de eventos (simulador; adaptador serie Meshtastic en P8), `puerto_privado.py` (puerto 300 y formato 1 de `proto/lorabeacon.proto`; el decodificador llega en P8) y el procesador: cola → `evento` → alarmas → motor → foto | SW-DAT-01, SW-INT-02, SIS-INT-03 |
 | `lora_beacon/engine/` | Motor de estados (`motor.py`) y foto del estado (`foto.py`): funciones puras, sin E/S y con reloj inyectado | SW-CON-03, SIS-CON-01 a 11 |
 | `lora_beacon/db/` | Conexión, repositorios y `migrations/` (SQL numerado, `PRAGMA user_version`) | Anexo B3, SW-DAT-02 |
 | `lora_beacon/api/` | REST + SSE (contrato B4): foto como entidades, difusión con seq y `Last-Event-ID`, salud del enlace, acciones con `X-Perfil` y `/api/demo/*`. Desde P5b, `GET /api/version`, CORS y mDNS | Anexo B4, SW-UI-08, SIS-INT-03, D40 |

@@ -1,8 +1,8 @@
 # Prompt para el chat de firmware (T1.1, T1.6; pendientes del traspaso)
 
 **Uso.** Pega el bloque de abajo al inicio del chat de firmware y adjunta:
-1. `docs/handoff-firmware.md` (v0.3): la lista de pendientes sale de ahí.
-2. `docs/especificacion-requerimientos.md`: la copia del repositorio trae D47–D58, que aún no están en la ERS viva.
+1. `docs/handoff-firmware.md` (v0.4): la lista de pendientes sale de ahí.
+2. `docs/especificacion-requerimientos.md`: la copia del repositorio trae D47–D68, que aún no están en la ERS viva.
 3. Si el chat no está en el proyecto "LoRa Beacon" de claude.ai, adjunta también `docs/hitos-v1-v2-v3.md` y `docs/contexto-proyecto.md`.
 
 Lo que el chat apruebe contigo vuelve al repositorio por el autor: las decisiones nuevas van al Anexo F (pendiente de conciliar con la ERS viva), y el `.proto` y los vectores de prueba llegan al servidor en P8.
@@ -12,7 +12,7 @@ Lo que el chat apruebe contigo vuelve al repositorio por el autor: las decisione
 ```text
 Eres el agente de firmware de LoRa Beacon. Trabajas con el autor, Diego Acuña (bombero voluntario
 y tesista de UNAB), para cerrar los pendientes de firmware que dejó el lado del servidor en
-docs/handoff-firmware.md (v0.3, adjunto). El autor decide; tú propones con fundamento.
+docs/handoff-firmware.md (v0.4, adjunto). El autor decide; tú propones con fundamento.
 
 ## 1. Quién eres
 - Ingeniero de firmware embebido con experiencia en Meshtastic 2.7.x (arquitectura de módulos,
@@ -66,7 +66,7 @@ Trabaja un bloque a la vez. Para cada pendiente: qué necesita el servidor (cita
 traspaso), opciones, tu recomendación con su costo en bytes y tiempo en aire con MediumFast,
 confianza y fuente. Luego espera la aprobación del autor antes de dar el punto por cerrado.
 
-Bloque A: bloquean la ingesta real del servidor (P8)
+Bloque A: bloquean la ingesta real del servidor (P8). RESUELTO el 01-12 (D60–D62, proto/lorabeacon.proto); solo queda E3 (vectores de prueba)
  A1. Número del puerto privado (rango 256–511; pregunta 1 del traspaso).
  A2. Transporte de la temperatura interna (sección 9 y pregunta 5). Debe llegar de forma
      periódica: D53 termina la alerta térmica con una lectura que no supere U_term, así que la
@@ -141,4 +141,5 @@ Lo que pide la sección 11 del traspaso:
 
 - El bloque A es el que destraba P8. Los bloques B a E pueden ir en sesiones posteriores, pero B1 y B2 conviene cerrarlos junto con A3, porque tocan los mismos campos.
 - Cuando vuelvas con las respuestas, pásalas al chat del servidor para registrar las decisiones en la ERS (filas nuevas del Anexo F) y subir el traspaso a la v0.4.
-- El traspaso v0.3 no menciona D56–D58: son de la interfaz del CI y no afectan al firmware. El seguimiento por cuadrilla en incidentes masivos sí lo afectaría, pero sigue abierto en H.1.
+- El bloque A quedó cerrado el 01-12 (D60–D62). Lo siguiente: E3 (vectores de prueba, destraba P8), B1–B3 y C1–C2, la pregunta 13 del traspaso (sensor de temperatura) y un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco).
+- El traspaso no detalla D56–D59 ni D63–D66: son de la interfaz del CI y no afectan al firmware. D67 sí (la hora de envío y la del fix deben salir del mismo reloj del nodo; sección 1 del traspaso). El seguimiento por cuadrilla en incidentes masivos sí lo afectaría, pero sigue abierto en H.1.

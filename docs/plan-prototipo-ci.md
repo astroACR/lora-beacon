@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.3, 30-11-2026. Estado: **aprobado para ejecutar**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). Solo sigue abierto el formato del latido (pregunta 8, E4), que bloquea P8.
+Versión 0.4, 01-12-2026 (0.3 del 30-11). Estado: **en ejecución; P0–P3 terminadas**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D68 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva.
 Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`, con las decisiones recientes aún por conciliar). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -19,7 +19,7 @@ Toma las recomendaciones de la imagen (FastAPI, SQLite, Svelte o React + Vite, M
 | Capa | Elección | Alternativa | Motivo | Conf. |
 |---|---|---|---|---|
 | Ingesta y API | **FastAPI + uvicorn** | Flask; `http.server` | Es asíncrono: lee el serie y sirve SSE a la vez (SW-INT-02). La librería `meshtastic` entrega paquetes por `pypubsub` en un hilo propio, y se puentean a asyncio con `loop.call_soon_threadsafe` | Inf. |
-| Base de datos | **SQLite con aiosqlite, sin ORM**; migraciones SQL numeradas con `PRAGMA user_version`; modo WAL | SQLAlchemy + Alembic | Son 12 tablas (B3, D41). CLAUDE.md pide "lo mínimo para la web", y `user_version` cumple SW-DAT-02 sin sumar dependencias | Inf. |
+| Base de datos | **SQLite con aiosqlite, sin ORM**; migraciones SQL numeradas con `PRAGMA user_version`; modo WAL | SQLAlchemy + Alembic | Son 13 tablas (B3: 12 de D41 y `despliegue` de D56). CLAUDE.md pide "lo mínimo para la web", y `user_version` cumple SW-DAT-02 sin sumar dependencias | Inf. |
 | Interfaz | **Svelte 5 + Vite + TypeScript + Tailwind v4** (empaquetado) | React + Vite | La maqueta es HTML con plantillas y un estado global, y pasa casi 1:1 a componentes Svelte. Svelte escapa el texto por defecto: la maqueta usa `innerHTML` con nombres en texto libre (SW-ASG-02), un riesgo de inyección. Además, el paquete para la tablet es más liviano. React sirve igual si prefieres su ecosistema | Inf. |
 | Mapa | **MapLibre GL JS + PMTiles** (un archivo por zona, servido por FastAPI con peticiones `Range`), más una capa propia de grilla UTM | Leaflet con teselas raster | Con teselas vectoriales las curvas de nivel se recolorean para los modos claro y oscuro (D34); un raster queda fijo. PMTiles es un solo archivo, cómodo de llevar a la laptop | Inf. |
 | Tiempo real | **SSE** (servidor → interfaz) + **REST** (acciones) | WebSocket | El flujo es de un solo sentido (B4). EventSource se reconecta solo y reenvía `Last-Event-ID`, lo que sirve para "traer las últimas actualizaciones" (SW-UI-08) | Ver. (estándar HTML) |
@@ -52,7 +52,7 @@ Detalles que fija D40:
 Estos elementos se copian con sus valores exactos:
 - Tokens U2: primitivos y variables semánticas de los modos claro y oscuro.
 - Barra superior de 56 px con la franja institucional, que es el único uso del rojo institucional.
-- Banner de mayday con 3 estados: activo (parpadeo), reconocido y cancelado por bombero (borde punteado).
+- Banner de mayday con 3 estados: activo (parpadeo), reconocido y cancelado por bombero (borde punteado), sobre la columna del mapa y no a todo el ancho, para que la lista de 480 px quede entera (SIS-UI-01; aprobado por el autor el 01-12).
 - Panel derecho de 480 px: encabezado de cuadrilla de 32 px con "Rotar", filas de 28 px con el líder primero (★) y columnas de latido y tiempo desplegado.
 - Íconos por forma, nunca solo por color: círculo (OK), triángulo (inmóvil), rombo (térmica), círculo punteado (sin reporte) y anillo ámbar (batería baja).
 - Botones de 44 px de alto, toasts en lugar de `alert()` y modales de cierre de mayday, armado de cuadrilla, nodo tardío y cierre de incidente.
@@ -68,14 +68,14 @@ Estos elementos se copian con sus valores exactos:
 | A3 | Casilla "Operar en modo sombra" en la pantalla de perfil | Pasa a ser un atributo del incidente al abrirlo (`incidente.modo_sombra`) y no se cambia durante el incidente | B3, SIS-SEG-01 | Inf. |
 | A4 | El usuario elige entre "incidente abierto" y "nuevo" | Lo decide el servidor: si hay un incidente abierto, tras el perfil va directo a la operativa; si no, al enlace previo | SW-UI-07, SW-UI-08 | Inf. |
 | A5 | Estados calculados en el navegador con `setInterval`; al cerrar un mayday, `status = 'ok'` a mano | El motor de estados del servidor calcula todo; la interfaz solo muestra y envía acciones | SW-CON-03 | Inf. |
-| A6 | Un solo mayday a la vez | Varios simultáneos: banners apilados, primero los activos sin reconocer y por antigüedad | SIS-CON-02 | Inf.; aprobado 30-11 (D44) |
+| A6 | Un solo mayday a la vez | Varios simultáneos: banners apilados por grupo (activos sin reconocer, reconocidos y cancelados por el bombero) y, dentro de cada grupo, el más antiguo arriba | SIS-CON-02 | Inf.; aprobado 30-11 (D44) y precisado 01-12 (D65) |
 | A7 | Con el mayday activo solo se ofrece "Reconocer" | "Reconocer" como acción principal y "Cerrar mayday" como secundaria, porque SIS-CON-11 permite cerrar desde activo, reconocido o cancelado | SIS-CON-09, 10, 11 | Ver. (ERS) |
 | A8 | "Posición hace X" usa la edad del latido | Se separan: el estado depende del último contacto y la antigüedad de la posición es un dato aparte | SIS-CON-01, SIS-UBI-02 | Ver. (brecha del traspaso) |
-| A9 | Tiempo desplegado y alerta "Rotar" solo por cuadrilla | Tiempo por bombero desde que el CI despliega su cuadrilla (o desde que entra a una ya desplegada) hasta que la repliega, con alerta T_zona por bombero; cada despliegue parte de cero (D58). El encabezado muestra el de la cuadrilla y las acciones "Desplegar" y "Replegar" | SIS-CON-05, D56, D58 | Aprobado 01-12 (D56, D58) |
+| A9 | Tiempo desplegado y alerta "Rotar" solo por cuadrilla | Tiempo por bombero desde que el CI despliega su cuadrilla (o desde que entra a una ya desplegada) hasta que la repliega, con alerta T_zona por bombero; cada despliegue parte de cero (D58). El encabezado muestra el de la cuadrilla y las acciones "Desplegar" y "Replegar". En la fila, la alerta se ve como el tiempo desplegado en ámbar con un ícono de reloj (forma + color); "Rotar" sigue en el encabezado (autor, 01-12) | SIS-CON-05, D56, D58 | Aprobado 01-12 (D56, D58) |
 | A28 | Cuadrillas en un orden fijo | El CI las reordena en la lista; una cuadrilla nueva queda al final | SW-UI-06, D57 | Aprobado 01-12 (D57) |
 | A10 | En el mapa solo se inspecciona | Selección múltiple también desde el mapa (casilla en la tarjeta de inspección) | SW-ASG-01 | Ver. (ERS) |
 | A11 | Nodo tardío: el compañero solo sale de los bomberos en el PM | Cualquier bombero puede ser compañero; el mínimo de integrantes queda como parámetro (PV con el GTO) | SW-ASG-05 | PV |
-| A12 | Hora de llegada fija "11:22" en el SCI 211 | La primera recepción del nodo en el incidente | SIS-CON-04 | Ver. (ERS) |
+| A12 | Hora de llegada fija "11:22" en el SCI 211 | La llegada de cada bombero: el primer paquete de cualquiera de sus equipos en el incidente; un cambio de equipo no crea otra llegada. La primera recepción de cada nodo va aparte, en la vista RF | SIS-CON-04 | Aprobado 01-12 (D64) |
 | A13 | Los tres botones exportan la bitácora | SCI 211 desde llegadas, SCI 204 desde cuadrilla, miembros y tarea, registro completo desde `evento` y registro de despliegues desde `despliegue` y `miembro_cuadrilla` (D58). Formato **provisorio** (ejemplos de CONAFOR) con esa marca en el archivo hasta T0.7 | SIS-DAT-02, SW-DAT-03 | PV |
 | A14 | Mapa SVG dibujado a mano y zona "19H" fija | MapLibre + PMTiles con grilla UTM; sin teselas, solo grilla. Zona y dígitos como parámetro | SW-UI-04, SIS-UBI-07, D36 | PV (zona) |
 | A15 | Clima fijo | Ingreso manual con hora de lectura y perfil, detrás de un adaptador que después lee la estación | SW-UI-11, D35 | PV |
@@ -85,23 +85,25 @@ Estos elementos se copian con sus valores exactos:
 | A19 | `innerHTML` con texto libre | Componentes con escape automático | Seguridad | Ver. |
 | A20 | Audio desbloqueado solo al elegir perfil | En la app de la tablet, el audio queda habilitado sin gesto (ajuste nativo, D40). En el navegador de la laptop, al recargar (SW-UI-08) no hay gesto previo: un chip permanente "Activar sonido" en la barra hasta el primer toque. El perfil se guarda en `sessionStorage` | SW-UI-09 | Inf.; aprobado 30-11 (D45); el audio nativo, PV |
 | A21 | Reproducción por porcentaje | Línea de tiempo real desde `evento.ts_rx`, con la hora en el control | SW-DAT-04 | Inf. |
-| A22 | Enlace previo con batería y clave simuladas | Batería desde la telemetría; clave del gateway según lo que informe el wearable (campo por definir con el firmware) | SIS-CON-07, SW-INT-03 | PV |
+| A22 | Enlace previo con batería y clave simuladas | Batería desde la telemetría; clave del gateway desde el campo `clave_gateway` del latido (D62) | SIS-CON-07, SW-INT-03 | Formato fijado 01-12 (D62); PV en banco |
 | A23 | Vista RF con "Posición infraestructura" en texto fijo | Modo según lo informe cada nodo en su latido | SIS-CON-08, D37 | Ver. (ERS) |
 | A25 | No existe el nodo no identificado | Sección "No identificados" arriba de la lista, marcador "?" en el mapa, banner de mayday "Equipo no identificado · !node_id" y acción "Identificar nodo" (equipo registrado o nuevo). Ver `docs/protocolo-nodo-no-identificado.md` | D47 | Principio aprobado 01-12; protocolo en propuesta |
 | A26 | El mayday solo existe dentro de un incidente | Un mayday sin incidente abierto se muestra y se gestiona igual, también en las pantallas de perfil y de enlace previo | D48 | Aprobado 01-12 |
 | A27 | "Cerrar incidente" siempre disponible, aunque haya un mayday | Deshabilitado mientras haya maydays sin cerrar, con el motivo a la vista; el servidor también lo rechaza | D49 | Aprobado 01-12 |
+| A29 | Contadores de la barra por bombero | El contador de mayday cuenta las alarmas sin cerrar (también las de un nodo no identificado o sin incidente); "en alerta" cuenta sin reporte, inmóvil, térmica y batería baja, sin T_zona ni equipos sin enlazar | SIS-CON-02, D66 | Aprobado 01-12 (D66) |
 | A24 | Solo existe el aviso del enlace con el gateway | Aviso aparte "Sin conexión con el servidor · hace X s", cuando cae el SSE de la propia interfaz. Los datos que quedan en pantalla se marcan como antiguos | SIS-INT-04 (aprobado por el autor el 30-11; en la ERS viva, revisión 222) | Inf. |
 
 ## 5. Reglas del motor de estados
 
-E2 y E3 fueron aprobadas por el autor el 30-11 (D42 y D43), y D53–D55 el 01-12 (fase P2). E4 espera el formato del latido. Implementadas en `server/lora_beacon/engine/motor.py` (P2).
+E2 y E3 fueron aprobadas por el autor el 30-11 (D42 y D43), D53–D55 el 01-12 (fase P2) y E7 el 01-12 (D67). El formato del latido quedó fijado con D62. Implementadas en `server/lora_beacon/engine/motor.py`.
 
 - **E1. Último contacto.** Cualquier paquete del dispositivo (latido, posición o telemetría) renueva el último contacto. Inf.
 - **E2. Umbral de "sin reporte" (D42).** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Por eso, umbral = K_latido × T_latido + T_gracia, con K_latido = 2 y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se ve en cada fila desde el primer segundo. SIS-CON-01 quedó reescrito así en la ERS viva (revisión 235). Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento (D54). Inf.
 - **E3. Prioridad del estado mostrado (D43):** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
-- **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov de la que tenía al empezar. Un latido con el estado local "inmóvil" la inicia como respaldo si se perdió el aviso (D55). Depende del formato del latido (H.1: puerto privado sin fijar). PV.
+- **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov de la que tenía al empezar. Un latido con el estado local "inmóvil" la inicia como respaldo si se perdió el aviso (D55). El estado local "sin dato" (D62) no cambia nada. Formato fijado (D62); PV en banco.
 - **E5. El mayday no se cierra solo.** Solo cambia por reconocer, por la cancelación del bombero o por el cierre con "Confirmado por". Ver. (D31)
-- **E6. Térmica y batería baja son condiciones** (D53): la alerta térmica dura mientras la última temperatura supere U_term y termina con una lectura posterior que no lo supere; la batería baja, mientras la última batería esté bajo B_baja. Inf.
+- **E6. Térmica y batería baja son condiciones** (D53): la alerta térmica dura mientras la última temperatura supere U_term y termina con una lectura posterior que no lo supere; la batería baja, mientras la última batería esté bajo B_baja. La temperatura llega en cada latido (D61). Inf.
+- **E7. Antigüedad de la última posición del mayday y la cancelación (D67):** hora de recepción − (hora de envío − hora del fix), con las dos horas del reloj del nodo; desconocida si falta una. Con hora conocida, reemplaza una posición más antigua; nunca termina una inmovilidad. Inf.
 
 ## 6. Estructura de carpetas
 
@@ -116,12 +118,12 @@ lora-beacon/
 │   ├── lora_beacon/
 │   │   ├── main.py       # arranque, sirve web/dist y la API
 │   │   ├── config.py     # carga config/parametros.toml
-│   │   ├── ingest/       # serial_meshtastic.py, simulador.py, modelo EventoRadio
+│   │   ├── ingest/       # serial_meshtastic.py (P8), simulador.py, puerto_privado.py, procesador.py, modelo EventoRadio
 │   │   ├── engine/       # motor de estados puro
-│   │   ├── db/           # conexión, repositorios, migrations/0001_inicial.sql
-│   │   ├── api/          # REST + SSE (B4)
-│   │   ├── export/       # sci211.py, sci204.py, registro_csv.py
-│   │   └── geo/          # utm.py
+│   │   ├── db/           # conexión, repositorios, migrations/0001_inicial.sql y 0002_despliegue_orden.sql
+│   │   ├── api/          # REST + SSE (B4): rutas, difusión con seq, entidades y /api/demo
+│   │   ├── export/       # sci211.py, sci204.py, registro_csv.py, despliegues_csv.py (P7)
+│   │   └── geo/          # utm.py, distancia.py
 │   └── tests/
 ├── web/                  # Svelte 5 + Vite + TS + Tailwind v4
 │   ├── src/lib/{styles,components,screens,stores,api,map}/
@@ -134,7 +136,7 @@ lora-beacon/
 └── data/                 # BD y exportaciones (ignorado: datos personales)
 ```
 
-No hay carpeta de firmware: llega con T1.1 y T1.6, que se trabajan en otro chat.
+No hay carpeta de firmware: llega con T1.1 y T1.6, que se trabajan en otro chat. Sí está `proto/lorabeacon.proto` (D62), el contrato de los mensajes propios que comparten el firmware y el servidor; no se edita sin una decisión nueva.
 
 ## 7. Contrato B4 propuesto (API)
 
@@ -171,9 +173,9 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   *Acepta:* pruebas automáticas de todas las transiciones de SIS-CON-01, 02, 03, 06, 07, 10 y 11 con reloj inyectado (sin `sleep`).
 - [x] **P3. API y tiempo real (B4).** (01-12-2026; ver la sección 10) REST, SSE con `seq`, `/api/salud` y bitácora con perfil. Migración `0002` con la tabla `despliegue` y la columna `cuadrilla.orden` (D56, D57), sus repositorios (incluida la lista de despliegues con sus integrantes, D58) y el tiempo desplegado del despliegue en curso con la alerta de T_zona en la foto; el simulador siembra los despliegues de la maqueta.
   *Acepta:* al detener la fuente, `/api/salud` y el SSE informan "sin enlace" en ≤ 5 s; al reanudar no falta ningún evento (SIS-INT-03). Un cliente que se reconecta con `Last-Event-ID` recibe lo pendiente.
-- [ ] **P4. Interfaz: lectura (T1.4).** Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador) y A24.
-  *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil y, después de recargar, aparece el chip "Activar sonido" y el beep suena tras tocarlo (D45); dos maydays simultáneos se ven como banners apilados en el orden de D44; el aviso de modo sombra se ve en todas las pantallas operativas.
-- [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), desplegar, replegar y reordenar cuadrillas (D56, D57), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Ajustes A10, A11, A18 y A28.
+- [ ] **P4. Interfaz: lectura (T1.4).** Pantalla de perfil (desbloquea el audio), enlace previo y vista operativa con barra, banner, lista y mapa provisional con solo la grilla UTM (sin teselas). Modos claro y oscuro. Ajustes A1–A9, A19, A20 (parte del navegador), A24 y A29, más la parte de lectura de A25 (sección "No identificados" y banner "Equipo no identificado") y A26 (mayday sin incidente también en perfil y enlace previo). El enlace previo incluye sus acciones: abrir el incidente (nombre, tipo, T_zona y modo sombra) y enlazar wearables con sus avisos (SW-UI-07, A4, A22), porque es el camino obligatorio a la vista operativa. Alcance fijado por el autor el 01-12.
+  *Acepta:* Playwright muestra los 20 bomberos del escenario sin desplazamiento a 1280 × 800 y a 1180 × 820 (SIS-UI-01); el parpadeo es ≤ 3 destellos/s (SW-UI-09); el beep suena en el primer mayday tras elegir el perfil y, después de recargar, aparece el chip "Activar sonido" y el beep suena tras tocarlo (D45); dos maydays simultáneos se ven como banners apilados en el orden de D44 y D65; el contador de mayday sigue D66; sin `--demo` se abre un incidente y se enlaza un wearable desde la interfaz; el aviso de modo sombra se ve en todas las pantallas operativas.
+- [ ] **P5. Interfaz: acciones.** Reconocer y cerrar mayday (D31), armar y editar cuadrillas (también desde el mapa), nodo sin enlazar (SW-ASG-05), desplegar, replegar y reordenar cuadrillas (D56, D57), cambio de T_zona y T_rastro, recarga directa a la operativa (SW-UI-08). Ajustes A10, A11, A18, A28 y la acción "Identificar nodo" de A25.
   *Acepta:* el flujo completo de la maqueta funciona contra el servidor en modo `--demo`; cada acción queda en la bitácora con hora y perfil. **El autor revisa la paridad visual con la maqueta → decide si se borra `artifacts/`.**
 - [ ] **P5b. App de la tablet (D40).** Capacitor en `web/` (`androidScheme: 'http'`, `cleartext: true`), CORS para `http://localhost` en FastAPI, anuncio mDNS con `zeroconf`, `GET /api/version`, búsqueda del servidor por NSD con respaldo por QR (el código se muestra en la vista RF de la laptop) y dirección manual, keep-awake, audio sin gesto (A20) y pantalla "Actualiza la app" si la versión no es compatible. Llave de firma fuera del repositorio. Guía de instalación manual en `web/README.md`. Prerrequisito: Android Studio con el SDK (`ANDROID_HOME` está vacío al 30-11) y un JDK compatible con la versión de Gradle que use Capacitor. La laptop tiene Java 26, que probablemente Gradle no admita todavía; lo usual es JDK 21 (PV: revisar la documentación de Capacitor y Gradle al instalar).
   *Acepta:* la APK, instalada a mano en una tablet Android con los datos móviles apagados y en un WiFi sin internet: encuentra la laptop sin escribir la dirección; muestra los 20 bomberos sin desplazamiento; la pantalla sigue encendida 30 min con la app abierta; el beep suena en el primer mayday sin tocar la pantalla (si no se logra, queda anotado y se usa el chip de A20); al apagar el servidor aparece "Sin conexión con el servidor" en ≤ 5 s y se recupera sola al volver; con una versión de API distinta muestra "Actualiza la app".
@@ -181,7 +183,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   *Acepta:* con la red apagada el mapa se ve; sin el archivo `.pmtiles` cae a la grilla UTM sin errores.
 - [ ] **P7. Vista RF, cierre y exportación.** Vista técnica (A16, A17, A23), clima manual (A15), cierre de incidente, SCI 211, SCI 204, registro completo y registro de despliegues (D58) en CSV (A12, A13), y reproducción (A21).
   *Acepta:* los cuatro CSV se abren en una planilla con acentos correctos (UTF-8 con BOM) y las coordenadas en UTM; la reproducción recorre el incidente simulado completo.
-- [ ] **P8. Ingesta real (T1.2).** Adaptador serie con `meshtastic`: reconexión, `ts_rx` local, RSSI, SNR y saltos, e historial de `node_id` (D27). **Requiere T1.1 terminada y el puerto privado fijado (H.1).**
+- [ ] **P8. Ingesta real (T1.2).** Adaptador serie con `meshtastic`: reconexión, `ts_rx` local, RSSI, SNR y saltos, e historial de `node_id` (D27). Decodificador del formato 1 (`proto/lorabeacon.proto`, puerto 300; D60–D62) en `ingest/puerto_privado.py`. **Requiere T1.1 terminada y los vectores de prueba del chat de firmware (H.1).**
   *Acepta:* 100 paquetes reales con RSSI y SNR en `evento` (criterio de T1.2); desconectar y reconectar el USB no pierde eventos ya almacenados.
 
 ## 9. Decisiones y preguntas para el autor
@@ -196,7 +198,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 Las decisiones D42–D46 están registradas en la ERS viva (revisión 235).
 
-8. Formato del latido y del campo "tiene la clave del gateway" (A22, E4): se coordina con el chat de firmware. P2 usa un formato provisorio; **bloquea P8.**
+8. ~~Formato del latido y del campo "tiene la clave del gateway" (A22, E4)~~: fijado el 01-12 por el chat de firmware (D60–D62). P8 espera ahora los vectores de prueba.
 
 Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por defecto, mínimo de integrantes por cuadrilla, formato SCI 211/204, la estación meteorológica y el router o hotspot del PM.
 
@@ -363,3 +365,30 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 - **Pruebas:** `test_desenlace.py` (11). La suite queda en 242. Ver.
 - **Extensiones por coherencia, por confirmar con el autor:** (a) el rechazo con un mayday sin cerrar vale también para cambiar de equipo y para reasignar un equipo a otra persona; (b) reasignar (`reasignar: true`) es un desenlace por error de enlace: saca a la persona anterior de su cuadrilla, y el 409 `equipo_asignado` trae el mismo aviso. Inf.
 - **Para P7:** la llegada del SCI 211 (A12) debe tomarse por bombero (el primer paquete de cualquiera de sus equipos), no por equipo, para que un cambio de equipo no cree una segunda llegada. Inf.
+
+### Revisión de coherencia antes de P4 (01-12-2026)
+
+El autor pidió revisar ambigüedades y conflictos de los documentos de contexto antes de P4 y resolvió cada punto con preguntas.
+
+**Decisiones** (registradas en el Anexo F de la ERS del repositorio, pendientes de conciliar con la ERS viva):
+- **D64:** la llegada (SIS-CON-04, SCI 211) es por bombero: el primer paquete de cualquiera de sus equipos. SIS-CON-04 y A12 ajustados. Se implementa en P7 (exportación), que hoy no tiene código.
+- **D65:** orden de los banners de mayday (precisa D44). **D66:** contadores de la barra (ajuste A29). Ambos son de P4.
+- **D67:** antigüedad de la última posición del mayday por desfase medido en el reloj del nodo (regla E7). Implementada en el motor.
+- **D68:** con un mayday abierto tampoco se cambia ni se reasigna el equipo, y reasignar es un desenlace por error de enlace (precisa D63; ya estaba implementado así).
+- **Sin decisión nueva:** el banner de mayday va sobre la columna del mapa (sección 3) y el enlace previo de P4 incluye abrir el incidente y enlazar (sección 8).
+
+**Servidor alineado con D60–D62:**
+- `puerto_privado.py`: puerto 300, formato 1, y los valores "desconocido" (modo) y "sin dato" (estado local). Deja de ser PROVISORIO; el decodificador de bytes llega en P8, con los vectores.
+- `EventoRadio`: hora del fix, número de envío, segundos sin movimiento y hora del último movimiento, guardados en `extra`.
+- Simulador:
+  - la temperatura va en el latido de todo nodo y no en la telemetría (D61);
+  - el contador parte en 0;
+  - la infraestructura informa "sin dato";
+  - el mayday y la cancelación llevan el número de envío y la hora del fix;
+  - la inmovilidad lleva los segundos sin movimiento.
+- Efecto visible: la alerta térmica del demo ahora termina con el latido siguiente (≤ 60 s) y no con la telemetría (300 s).
+- Pruebas: `test_formato_d62.py` (13). La suite queda en 255. Ver.
+
+**Documentos actualizados:** `CLAUDE.md`, `contexto-proyecto.md`, este plan, `prompt-prototipo-ci.md`, `handoff-ui.md` y `handoff-firmware.md` (v0.4, con autorización del autor). H.1: un pendiente nuevo (sensor de temperatura del nRF52840 frente a CAP-TEMP, PV) y uno resuelto (traspaso v0.4).
+
+**Recomendación al autor:** seguir el software en paralelo con el firmware. Falta un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco), equivalente a este, para llevarlo al chat de firmware.

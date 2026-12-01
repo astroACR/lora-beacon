@@ -6,7 +6,7 @@ Autor del proyecto: Diego Acuña (dueño del proyecto y de la cuenta de Figma).
 
 Fuente de verdad de los requisitos: la especificación viva en https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD (cambia seguido; leerla antes de cada sesión). Los IDs citados abajo (SW-UI, SW-ASG, SW-INT, SW-CON, SIS-CON, SIS-UI, SIS-UBI, SIS-DAT, SIS-INT) son de ese documento.
 
-Estado al 30-11-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
+Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
 
 ## Decisiones (decidido)
 - El CI usa el mapa como contabilidad y trazabilidad del personal desplegado: quién está, tiempo de despliegue, estado, tarea asignada. Asignan el CI, el ayudante general y el operador de RF.
@@ -24,8 +24,9 @@ Estado al 30-11-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - 30-11 (D36): coordenadas en UTM con datum WGS-84, estándar operativo nacional; zona y dígitos por validar con el GTO. ERS: SIS-UBI-07, SW-UI-04 (grilla UTM).
 - 30-11 (D37): selector de 2 posiciones, nodo e infraestructura; en infraestructura el equipo es gateway con USB de datos y repetidor sin él. Para la UI: la vista técnica de RF y el mapa muestran repetidores y gateway como equipos de infraestructura.
 - 30-11 (D38): el ancla de acceso pasa a brainstorming. No hay "última entrada" automática: en V1 la alarma muestra nombre, cuadrilla y última posición. En V2 la entrada y salida de estructuras se registra a mano en la tablet, con hora, acceso y perfil de quien registra, y actualiza el conteo en zona de peligro (SIS-UBI-08).
-- 30-11 (D39): stack del prototipo funcional: Svelte 5 + Vite + TypeScript + Tailwind v4 empaquetado, Inter local, MapLibre GL + PMTiles con grilla UTM; SSE + REST hacia el servidor FastAPI. El prototipo porta la maqueta preferida del repo (artifacts/maqueta-ci-referencia.html) con los ajustes A1–A23 de docs/plan-prototipo-ci.md, que también propone cómo cerrar varias brechas de abajo (A8 latido vs posición, A9 tiempo por bombero, A20 sonido al recargar). Los tokens de U2 se copian tal cual al código.
+- 30-11 (D39): stack del prototipo funcional: Svelte 5 + Vite + TypeScript + Tailwind v4 empaquetado, Inter local, MapLibre GL + PMTiles con grilla UTM; SSE + REST hacia el servidor FastAPI. El prototipo porta la maqueta preferida del repo (artifacts/maqueta-ci-referencia.html) con los ajustes A1–A29 de docs/plan-prototipo-ci.md, que también propone cómo cerrar varias brechas de abajo (A8 latido vs posición, A9 tiempo por bombero, A20 sonido al recargar). Los tokens de U2 se copian tal cual al código.
 - 30-11 (D40): la tablet usa una app Android (Capacitor) con la interfaz incluida, que encuentra el servidor por mDNS con un QR de respaldo; la laptop abre la interfaz en su navegador por localhost. Sin certificados ni dominio. En la app, la pantalla queda encendida y el audio suena sin toque previo; el chip "Activar sonido" queda solo para el navegador de la laptop. Nuevo aviso aparte "Sin conexión con el servidor · hace X s", con los datos en pantalla marcados como antiguos (SIS-INT-04; A24 del plan del prototipo).
+- 01-12 (decisiones de las fases P1–P3 del prototipo y de la revisión antes de P4; copia de la ERS del repositorio, pendientes de conciliar): nodo no identificado con sección propia y banner "Equipo no identificado" (D47, A25); mayday sin incidente visible también en perfil y enlace previo (D48, A26); no se cierra un incidente con maydays sin cerrar (D49, A27); tiempo desplegado por bombero desde "Desplegar" hasta "Replegar", cada despliegue desde cero (D56, D58); el CI ordena las cuadrillas (D57, A28); aviso de cuadrillas desplegadas al cerrar el incidente (D59); desenlazar con motivo y aviso, y "Cambiar equipo" (D63, D68); banners de mayday ordenados por grupo y, dentro de cada uno, el más antiguo arriba (D65); contadores de la barra (D66). La alerta de T_zona se ve en la fila del bombero como el tiempo desplegado en ámbar con un reloj, y "Rotar" sigue en el encabezado de la cuadrilla.
 
 ## Archivos de Figma vigentes (cuenta de estudiante, plan Education, desde el 30-11)
 - Diseño: https://www.figma.com/design/e38bkKlFG118V1hscooSuY con páginas Tokens, Componentes, Pantallas, Prototipo y Archivo; colección Color con modos Claro y Oscuro.
@@ -75,8 +76,8 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 
 ## Pantalla de operación forestal (propuesta, 30-11)
 - Vista partida a 1280 × 800: barra superior; columna izquierda con la alarma de mayday arriba y el mapa debajo; lista de personal de 480 px a la derecha, agrupada por cuadrilla con el líder primero (SW-UI-06).
-- Propuesta pendiente de aprobación: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (SIS-UI-01). Con esta disposición la lista ocupa 720 de 744 px disponibles.
-- Contadores de la barra: OK, en alerta (sin reporte, inmóvil, térmica, batería baja) y mayday.
+- Aprobado por el autor el 01-12: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (SIS-UI-01). Con esta disposición la lista ocupa 720 de 744 px disponibles.
+- Contadores de la barra: OK, en alerta (sin reporte, inmóvil, térmica, batería baja) y mayday. Desde el 01-12 (D66), el de mayday cuenta las alarmas sin cerrar, también las de un nodo no identificado o sin incidente, y "en alerta" no incluye T_zona ni equipos sin enlazar.
 - "Sin reporte" en el mapa: círculo punteado en la última posición conocida, con su antigüedad.
 - Nodo "sin enlazar" visible en la vista operativa, con acción para enlazarlo y armar su cuadrilla (SW-ASG-05).
 - Repetidores con batería y alimentación; puesto de mando marcado.

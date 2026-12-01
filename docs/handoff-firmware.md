@@ -1,8 +1,8 @@
 # Traspaso al chat de firmware: qué espera el servidor del CI de los nodos
 
-Versión 0.3, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
+Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
-**Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D55 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
+**Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D68 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
 
 ## 1. Lo esencial
@@ -15,9 +15,10 @@ Versión 0.3, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 6. **El mayday activo sobrevive a un reinicio** del wearable: se retoma con el mismo id y sigue repitiéndose (**D52, nuevo**).
 7. **Mensajes propios en un `.proto` propio** (nanopb), con un campo de versión del formato; hora 0 = "sin hora" (**D51, nuevo**).
 8. El servidor marca **SIN REPORTE** a un wearable tras 2 × T_latido + 15 s = **135 s** sin ningún paquete (D42), y desde el primer momento si nunca envió nada (**D54, nuevo**). Cualquier paquete renueva el último contacto.
-9. **Pendientes que bloquean la ingesta real (P8):** el número del puerto privado y el contenido del `.proto` (campos de cada mensaje propio y del latido).
-10. **Error en la ERS:** B2 pone la temperatura en DeviceMetrics, pero ese mensaje no la tiene (sección 9). Hay que decidir por dónde viaja la temperatura, y debe llegar **de forma periódica**: la alerta térmica termina con una lectura posterior que no supera U_term (**D53, nuevo**).
-11. Un latido con el estado local **"inmóvil"** marca la inmovilidad aunque se haya perdido el mensaje de inmovilidad (**D55, nuevo**).
+9. **Resuelto el 01-12 (bloque A):** puerto privado **300** (D60) y formato 1 de los mensajes propios en `proto/lorabeacon.proto` (D62). **Lo que aún bloquea P8:** los vectores de prueba (sección 11), T1.1 terminada y nodos reales.
+10. **Temperatura interna, resuelto (D61):** viaja en el latido, en décimas de °C, cada T_latido, desde todo nodo con sensor; así llega de forma periódica, como exige D53. B2 quedó corregido (sección 9). **Pendiente nuevo:** verificar que el sensor interno del nRF52840 cumple CAP-TEMP y representa la temperatura que protege U_term (sección 10, pregunta 13).
+11. Un latido con el estado local **"inmóvil"** marca la inmovilidad aunque se haya perdido el mensaje de inmovilidad (**D55**).
+12. **Hora del fix (D62) y antigüedad (D67):** el servidor calcula la antigüedad de la última posición del mayday y de la cancelación como (hora de envío − hora del fix), las dos del reloj del nodo, más el tiempo desde la recepción. No le importa un desfase entre el reloj del nodo y el de la laptop, pero **las dos horas deben venir del mismo reloj**; si falta una (0), la antigüedad queda desconocida.
 
 ## 2. Decisiones que afectan al firmware
 
@@ -38,20 +39,24 @@ Versión 0.3, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 | D52 (nueva) | El mayday activo (id, si ya fue cancelado y si ya recibió confirmación) se guarda en memoria no volátil y sobrevive a un reinicio del wearable | Al arrancar, si hay un mayday activo sin cancelar, se retoma con el mismo id: sigue repitiéndose hasta la confirmación y acepta la cancelación como siempre |
 | D53 (nueva) | La alerta térmica dura mientras la última temperatura interna supere U_term y termina con una lectura posterior que no lo supere | La temperatura tiene que llegar de forma periódica, no solo con la alerta. Con la opción (c) de la sección 9 la alerta no se apagaría nunca |
 | D54 (nueva) | Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento | Conviene que el wearable envíe un latido apenas arranca, sin esperar T_latido, para que aparezca OK al enlazarlo (Inf.) |
-| D55 (nueva) | Un latido con el estado local "inmóvil" inicia la inmovilidad en el servidor como respaldo; un latido "en movimiento" la termina (regla E4) | El estado local del latido distingue al menos tres valores: en movimiento, quieto (aún sin cumplir T_inmóvil) e inmóvil |
+| D55 | Un latido con el estado local "inmóvil" inicia la inmovilidad en el servidor como respaldo; un latido "en movimiento" la termina (regla E4) | El estado local del latido distingue en movimiento, quieto (aún sin cumplir T_inmóvil) e inmóvil, más "sin dato" (D62) |
+| D60 (nueva) | Puerto privado 300 | Todos los mensajes propios usan el portnum 300 |
+| D61 (nueva) | La temperatura interna viaja en el latido, en décimas de °C, desde todo nodo con sensor; la alerta térmica se sigue enviando al superar U_term | DeviceMetrics no lleva temperatura. Sensor: ver la pregunta 13 |
+| D62 (nueva) | Formato 1 (`proto/lorabeacon.proto`): sobre con versión, hora de envío y un cuerpo; hora del fix en la última posición; número de envío en el mayday y la cancelación; latido con modo, estado local de cuatro valores, contador desde 0, clave del gateway, mayday activo solo si no está cancelado (0 = ninguno) y temperatura; inmovilidad con segundos sin movimiento y hora del último movimiento; mayday\_id nunca 0; want\_ack sin want\_response | Es el contrato con el servidor. Cambiar un campo o su significado exige subir `formato` y una decisión nueva |
+| D67 (nueva, servidor) | Antigüedad de la última posición del mayday y de la cancelación por desfase medido en el reloj del nodo | La hora de envío y la del fix deben salir del mismo reloj del nodo (punto 12 de la sección 1) |
 
 ## 3. Mensajes (Anexo B2) y qué hace el servidor con cada uno
 
 | Mensaje | Transporte | Campos mínimos | Cuándo | Qué hace el servidor |
 |---|---|---|---|---|
 | Posición | POSITION_APP (estándar) | lat, lon, alt, hora del fix | Al moverse más de D_mov = 12 m, respetando T_mín ≈ 43 s; quieto, cada T_reposo = 300 s (SIS-UBI-01) | Guarda lat/lon (WGS-84); la interfaz muestra UTM. Renueva el último contacto. La antigüedad de la posición se muestra aparte del estado |
-| Telemetría | TELEMETRY_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire; la temperatura **no** está en DeviceMetrics (error de la ERS, sección 9) | Cada T_tel: 300 s en el wearable y 600 s en el repetidor (PV) | Batería bajo B_baja = 20 % → "batería baja" (SIS-CON-07). `channel_utilization` y `air_util_tx` se comparan con U_canal = 25 % (SIS-RAD-03). Ver las preguntas 5 y 6 de la sección 9 |
-| Latido | Puerto privado | modo, estado local, contador, clave del gateway, mayday activo (D51) | Cada T_latido = 60 s | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina la inmovilidad (regla E4). **Formato pendiente** (sección 6) |
-| Mayday | Puerto privado; directo al gateway con want_ack + difusión de respaldo (D28) | **mayday_id (uint32 aleatorio, D50)**, hora, última posición conocida | Al activar con T_mayday = 2 s sostenidos. Meshtastic reintenta (la ERS dice "hasta 5 envíos") y luego el firmware repite cada T_latido hasta la confirmación | Alarma prioritaria con nombre, cuadrilla y última posición en < 10 s de extremo a extremo (SIS-CON-02). Reglas de D50 |
+| Telemetría | TELEMETRY_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire; la temperatura va en el latido (D61) | Cada T_tel: 300 s en el wearable y 600 s en el repetidor (PV) | Batería bajo B_baja = 20 % → "batería baja" (SIS-CON-07). `channel_utilization` y `air_util_tx` se comparan con U_canal = 25 % (SIS-RAD-03). Ver las preguntas 5 y 6 de la sección 9 |
+| Latido | Puerto privado 300 (D60) | modo, estado local, contador, clave del gateway, mayday activo (D51) y temperatura interna (D61); formato 1 (D62) | Cada T_latido = 60 s | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina o inicia la inmovilidad (E4, D55); la temperatura mantiene o termina la alerta térmica (D53) |
+| Mayday | Puerto privado 300; directo al gateway con want_ack (sin want_response) + difusión de respaldo (D28, D62) | **mayday_id (uint32 aleatorio, nunca 0, D50)**, hora de envío, última posición conocida con la hora de su fix, número de envío (D62) | Al activar con T_mayday = 2 s sostenidos. Meshtastic hace 3 envíos (el original y 2 reintentos; Ver. en la 2.7.26, NUM\_RELIABLE\_RETX = 3) y luego el firmware repite cada T_latido hasta la confirmación | Alarma prioritaria con nombre, cuadrilla y última posición en < 10 s de extremo a extremo (SIS-CON-02). Reglas de D50 |
 | Confirmación de mayday | ACK nativo de Meshtastic, de extremo a extremo | id del paquete | Al recibirlo el gateway | El firmware avisa al bombero por vibración o tono (SW-CON-02) |
-| Cancelación de mayday | Puerto privado, mismo camino que el mayday (D28) | **mayday_id de la activación que cancela**, hora, **última posición conocida (D51)** | Al aceptar la pulsación de T_cancel (SIS-UI-06) | "Cancelado por bombero", visible hasta que el CI lo cierra (SIS-CON-10, D31) |
-| Inmovilidad | Puerto privado | hora de inicio | Al cumplirse T_inmóvil = 150 s sin movimiento (acelerómetro, SW-CON-01) | Estado "inmóvil" (SIS-CON-03) |
-| Alerta térmica | Puerto privado | temperatura | Al superar U_term = 60 °C (temperatura interna) | Alerta térmica del bombero (SIS-CON-06) |
+| Cancelación de mayday | Puerto privado 300, mismo camino que el mayday (D28) | **mayday_id de la activación que cancela**, hora de envío, **última posición conocida con la hora de su fix (D51, D62)**, número de envío | Al aceptar la pulsación de T_cancel (SIS-UI-06) | "Cancelado por bombero", visible hasta que el CI lo cierra (SIS-CON-10, D31) |
+| Inmovilidad | Puerto privado 300 | segundos sin movimiento y hora del último movimiento (D62) | Al cumplirse T_inmóvil = 150 s sin movimiento (acelerómetro, SW-CON-01) | Estado "inmóvil" (SIS-CON-03) |
+| Alerta térmica | Puerto privado 300 | temperatura en décimas de °C (D62) | Al superar U_term = 60 °C (temperatura interna) | Alerta térmica del bombero (SIS-CON-06) |
 
 **De cada paquete, el servidor guarda** (SIS-DAT-03, tabla `evento`): node_id de origen (`from`), hora de recepción local del servidor (`ts_rx`), hora de envío que informe el nodo (`ts_tx`), RSSI y SNR de la recepción en el gateway, y saltos = `hop_start − hop_limit`. `hop_start`, `hop_limit`, `rx_rssi`, `rx_snr` y `rx_time` están en `MeshPacket` (Ver. en los protobuf de la librería de Python 2.7.11; confírmalo para el firmware 2.7.26). Para medir H1 y la latencia del mayday, **cada mensaje propio lleva la hora de envío** (UTC, segundos o mejor), con 0 si el nodo no tiene una hora válida (D51).
 
@@ -92,9 +97,9 @@ Versión 0.3, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
   - Reproducir la configuración de cada nodo desde un archivo versionado (SIS-MNT-02), con la etiqueta impresa asociada a su node_id, para dar de alta los equipos en el servidor antes de salir.
   - Si se actualiza el firmware, anotar el node_id nuevo de cada etiqueta antes de volver a operar.
 
-## 6. Latido: lo que el servidor necesita (formato pendiente)
+## 6. Latido: para qué usa el servidor cada campo
 
-El formato del latido es la pregunta 8 del plan del prototipo y la regla E4 del motor. Bloquea P8, no el simulador, que usa un formato provisorio. Campos que el servidor necesita:
+El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulador del servidor ya entrega estos campos con los valores y las unidades del formato 1; el decodificador de bytes llega en P8 con los vectores de prueba. Uso de cada campo:
 
 | Campo | Para qué | Requisito |
 |---|---|---|
@@ -102,7 +107,8 @@ El formato del latido es la pregunta 8 del plan del prototipo y la regla E4 del 
 | Estado local: en movimiento, quieto o inmóvil | Terminar la inmovilidad (E4: un latido "en movimiento" o una posición a más de D_mov) e iniciarla como respaldo si el latido dice "inmóvil" y se perdió el aviso (D55) | SIS-CON-03, E4, D55 |
 | Contador | Detectar latidos perdidos y medir la entrega | SIS-DAT-03, H1 |
 | ¿Tiene el node_id y la clave pública del gateway? | Avisar antes del despliegue si falta (pantalla de enlace previo) | SW-INT-03, D28, A22 |
-| Mayday activo (id), si lo hay | Confirma que el wearable sigue en mayday aunque se pierdan sus repeticiones. Para el servidor es una copia más (regla 2 de D50): si el mayday nunca llegó, el latido lo crea | D51 |
+| Mayday activo (id), solo mientras no esté cancelado; 0 = ninguno | Confirma que el wearable sigue en mayday aunque se pierdan sus repeticiones. Para el servidor es una copia más (regla 2 de D50): si el mayday nunca llegó, el latido lo crea | D51, D62 |
+| Temperatura interna, en décimas de °C | Mantener o terminar la alerta térmica con cada lectura (D53) | SIS-CON-06, D61 |
 
 ## 7. Selector, roles y gateway (D37, Anexo A.4)
 
@@ -114,15 +120,18 @@ El formato del latido es la pregunta 8 del plan del prototipo y la regla E4 del 
 
 - El servidor lee el gateway por USB serie con la librería `meshtastic` de Python 2.7.11, que se publica aparte del firmware 2.7.26. La compatibilidad se comprueba en P8 (Inf.).
 - El servidor debe avisar en ≤ 5 s si se pierde la conexión gateway–servidor (SIS-INT-03) y reanudar sin perder eventos ya almacenados.
-- **Pendiente en H.1:** confirmar el rol del gateway y la lectura del selector con detección de USB de datos. Huecos de la ficha A.1 (WisBlock): sensor de temperatura (interno del nRF52840 o dedicado), botón, indicador (vibrador o zumbador) y selector, todos marcados PV.
+- **Pendiente en H.1:** confirmar el rol del gateway y la lectura del selector con detección de USB de datos. Huecos de la ficha A.1 (WisBlock): botón, indicador (vibrador o zumbador) y selector, marcados PV. El sensor de temperatura será el interno del nRF52840 (D61), por verificar contra CAP-TEMP (pregunta 13).
+- **Pendiente en H.1:** el repetidor con rol ROUTER queda en `rebroadcast_mode` CORE\_PORTNUMS\_ONLY en la 2.7.26 y no retransmite el puerto 300: fijar ALL en un segundo paso y probarlo en banco.
 
 ## 8. Radio y regulación
 
 - ANZ trae 1 W por defecto: hay que bajar la potencia. El RAK4631 se satura en 22 dBm aunque permite configurar hasta +30 dBm (Hernández Ortiz et al., 2026). EIRP declarado con la potencia **medida**: wearable 22 dBm + 2 dBi = 24 dBm; repetidor y gateway 22 dBm + 5,8 dBi − ~1 dB = ~26,8 dBm, **sin margen: medir** (SIS-REG-01, ficha A.1).
 - Uso del canal con 20 bomberos: 6–18 % con MediumFast según los saltos (Anexo C), bajo U_canal = 25 %. T1.5 compara lo medido con la fórmula de T_mín.
-- Tamaños supuestos (B2): ~50 bytes la posición, ~40 bytes el mayday (0,16 s en el aire con MediumFast) y ~20 bytes la confirmación (0,11 s).
+- Tamaños (B2, recalculados el 01-12 con la fórmula de Semtech): mayday de 57 bytes en la difusión (0,19 s) y de 69 bytes en el mensaje directo (0,22 s); confirmación de ~27 bytes (0,13 s); latido de 40–49 bytes (0,16–0,18 s). Ida y vuelta del mayday directo: 0,35 s con 1 salto y 1,05 s con 3. Antes: ~40 bytes el mayday (0,16 s) y ~20 bytes la confirmación (0,11 s).
 
-## 9. Error detectado en la ERS: la temperatura no está en DeviceMetrics
+## 9. Error detectado en la ERS: la temperatura no está en DeviceMetrics (resuelto con D61)
+
+**Resuelto el 01-12:** la temperatura interna viaja en el latido (opción b), verificado también en el `telemetry.proto` de la 2.7.26. B2 y SW-ENE-01 quedaron corregidos. Se conserva el análisis como antecedente.
 
 **Qué dice la ERS.** En B2, la fila "Telemetría" dice "TELEMETRY_APP, DeviceMetrics (estándar): batería, voltaje, uso del canal, tiempo en aire, temperatura". SW-ENE-01 pide enviar la temperatura interna cada T_tel, y SIS-CON-06, CAP-TEMP y HW-SEG-01 dependen de ella.
 
@@ -143,28 +152,28 @@ Inf.: (b) parece la más barata en canal. La decisión queda en este chat y la c
 
 ## 10. Preguntas abiertas para el chat de firmware
 
-En orden de prioridad. Las tres primeras bloquean P8.
+Resueltas el 01-12 en el bloque A: 1 (puerto 300, D60), 2 y 3 (formato 1, D62), 5 (temperatura en el latido, D61) y 10 (hora del fix, D62). Siguen abiertas, en orden de prioridad:
 
-1. **Número del puerto privado.** PRIVATE_APP = 256 es el inicio del rango privado, que llega hasta 511 (Ver. en `portnums.proto` de la librería 2.7.11). H.1.
-2. **Contenido del `.proto` de los mensajes propios** (D51): mayday, cancelación (con última posición), inmovilidad, térmica y latido, con un campo de versión del formato y la hora de envío (0 = sin hora). Ya se sabe que va en un `.proto` propio; falta definir sus campos.
-3. **Campos del latido** de la sección 6: modo, estado local, contador, clave del gateway y mayday activo. Más la temperatura, si se elige la opción (b) de la sección 9.
+1. ~~Número del puerto privado~~: 300 (D60).
+2. ~~Contenido del `.proto`~~: formato 1 (D62).
+3. ~~Campos del latido~~: formato 1 (D62).
 4. ¿El nodo en modo infraestructura **emite su posición GNSS** (D46)?
-5. **Transporte de la temperatura interna** (sección 9).
+5. ~~Transporte de la temperatura interna~~: en el latido (D61).
 6. **Batería con alimentación externa:** ¿2.7.26 informa `battery_level = 101` con alimentación externa (PV)? El repetidor debe informar batería y si está con alimentación externa (SIS-ENE-03).
 7. **Dónde se guarda el mayday activo** (D52) y cómo se evita el desgaste de la flash.
 8. **Hora sin fix GNSS:** confirmar que el nodo envía 0 cuando su reloj no tiene una hora válida (D51), y cómo sabe que no la tiene.
 9. **Fuente de aleatoriedad** del mayday_id (sección 4).
-10. **Hora del fix de la "última posición conocida"** que llevan el mayday y la cancelación (B2, D51). Sin ella, el servidor no sabe su antigüedad y solo la usa si no tiene otra posición del equipo. ¿Se puede agregar al `.proto` (0 = sin hora, como D51)? (H.1)
+10. ~~Hora del fix de la "última posición conocida"~~: campo `ts_fix` (D62); el servidor la usa con D67.
 11. **Patrones de vibración o tono** distintos para "mayday enviado", "confirmación recibida" y "mayday cancelado": la propuesta está pendiente del autor (SIS-UI-03, H.1).
 12. **Prueba en banco** de D28: que el mayday directo falla sin la clave del gateway y que la difusión de respaldo llega (H.1).
+13. **Sensor de temperatura (nuevo, H.1):** el sensor interno del nRF52840 mide la temperatura del chip, no la del aire dentro de la carcasa. ¿Cumple CAP-TEMP (resolución ≤ 1 °C hasta al menos 80 °C) y representa la temperatura que protege U_term = 60 °C? Rango, resolución, precisión y desfase chip–carcasa, a medir en T5.3. PV.
+14. **Latido al arrancar** (sugerencia del servidor por D54): enviar el primer latido sin esperar T_latido, para que el equipo aparezca OK al enlazarlo.
+15. **Detalle de D52 (H.1):** si el wearable se reinicia con una cancelación aún sin confirmar, ¿sigue repitiendo la cancelación? (propuesta: sí).
 
 ## 11. Qué devolver al lado del servidor
 
-Para que la ingesta real (P8) pueda decodificar sin adivinar, este chat debería entregar:
-- El número del puerto privado.
-- El `.proto` de los mensajes propios, con tipos, unidades y versión del formato.
-- La decisión sobre la temperatura (sección 9), para que el autor corrija B2.
+Ya entregado el 01-12: el puerto (D60), el `.proto` (D62) y la decisión sobre la temperatura (D61). Falta, para que la ingesta real (P8) pueda decodificar sin adivinar:
 - **Vectores de prueba**: un ejemplo en hexadecimal de cada mensaje con sus valores decodificados (mayday, una copia, su cancelación, latido, inmovilidad y térmica), que se convierten en pruebas automáticas del decodificador del servidor.
-- Las respuestas a las preguntas 4 a 10.
+- Las respuestas a las preguntas 4, 6 a 9 y 13 a 15.
 
-En el servidor, toda la decodificación del puerto privado vive en un solo módulo marcado PROVISORIO hasta que este formato quede fijado (plan del prototipo, sección 4 del prompt).
+En el servidor, toda la decodificación del puerto privado vive en un solo módulo (`server/lora_beacon/ingest/puerto_privado.py`), que ya conoce el puerto 300 y el formato 1. El decodificador de bytes se escribe en P8 contra los vectores de prueba.

@@ -4,7 +4,11 @@ Es una fuente de eventos como el adaptador serie (P8): entrega EventoRadio a la 
 lo que simula pasa por la ingesta y el motor de verdad (A18). Los paquetes respetan los tiempos de
 config/parametros.toml: latido cada T_latido, telemetría cada T_tel, posición según SIS-UBI-01
 (al moverse más de D_mov con al menos T_mín entre posiciones, o cada T_reposo) e inmovilidad tras
-T_inmóvil sin moverse.
+T_inmóvil sin moverse. Los campos siguen el formato 1 de los mensajes propios (D62): la
+temperatura interna va en el latido de todo nodo (D61), el contador parte en 0, la infraestructura
+informa el estado local "sin dato", el mayday y la cancelación llevan el número de envío y la hora
+del fix de su última posición, y la inmovilidad, los segundos sin movimiento. El reloj de cada nodo
+coincide con el del simulador (en la realidad puede estar desfasado; el motor no depende de eso).
 
 Determinista: con la misma semilla y la misma hora t0, genera los mismos paquetes. El simulador no
 lee el reloj para generar: `eventos_hasta(t)` entrega todo lo que toca hasta t, y la historia del
@@ -143,7 +147,7 @@ class Simulador:
         n = self._por_etiqueta(inmovil_etq)
         aviso = self._t0 - self._s(aviso_hace)
         n.detenido_desde = aviso - self._s(self._e.t_inmovil_s)
-        self._programar(aviso, n, "evento", self._evento(n, TipoEvento.INMOVIL, aviso))
+        self._programar(aviso, n, "evento", self._inmovilidad(n, aviso))
 
         n = self._por_etiqueta(esc.SIN_REPORTE)
         b = next(b for b in esc.BOMBEROS if b.etiqueta == esc.SIN_REPORTE)
@@ -239,17 +243,33 @@ class Simulador:
         if rssi is not None and snr is not None:
             rssi = int(round(rssi + self._rng.gauss(0, 1.5)))
             snr = round(snr + self._rng.gauss(0, 0.7), 1)
+        ts_tx = t - self._s(round(self._rng.uniform(0.3, 2.0), 3))
         if posicion:
             campos["lat"], campos["lon"] = self._latlon(*self._utm(n, t))
+            if tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION):
+                # D62: la última posición conocida lleva la hora de su fix (UTC en segundos). El GNSS
+                # da un fix por segundo: el último es de hasta 1 s antes del envío.
+                campos["ts_fix"] = (ts_tx - self._s(1)).replace(microsecond=0)
         return EventoRadio(
             node_id=n.node_id,
             tipo=tipo,
             ts_rx=t,
-            ts_tx=t - self._s(round(self._rng.uniform(0.3, 2.0), 3)),
+            ts_tx=ts_tx,
             rssi=rssi,
             snr=snr,
             hops=n.hops,
             **campos,
+        )
+
+    def _inmovilidad(self, n: _Nodo, t: datetime) -> EventoRadio:
+        """Aviso de inmovilidad (D62): segundos sin movimiento y hora del último movimiento."""
+        assert n.detenido_desde is not None
+        return self._evento(
+            n,
+            TipoEvento.INMOVIL,
+            t,
+            seg_quieto=round((t - n.detenido_desde).total_seconds()),
+            ts_ultimo_movimiento=n.detenido_desde.replace(microsecond=0),
         )
 
     def _periodico(self, n: _Nodo, accion: str, t: datetime) -> EventoRadio | None:
@@ -263,29 +283,32 @@ class Simulador:
             return None
 
         if accion == "latido":
-            n.contador += 1
             wearable = n.modo is Modo.WEARABLE
+            # D62: el mayday activo solo mientras no esté cancelado (cancelar() lo borra).
             mayday = n.mayday_id if n.mayday_desde is not None and t >= n.mayday_desde else None
-            return self._evento(
+            # D61: la temperatura interna viaja en el latido, en décimas de °C, desde todo nodo.
+            temp = n.temp_forzada if n.temp_forzada is not None else n.temp_c + self._rng.gauss(0, 0.5)
+            ev = self._evento(
                 n,
                 TipoEvento.LATIDO,
                 t,
                 modo=n.modo,
-                contador=n.contador,
-                estado_local=self._estado_local(n, t) if wearable else None,
+                contador=n.contador,  # D62: 0 en el primer latido tras arrancar
+                estado_local=self._estado_local(n, t) if wearable else EstadoLocal.SIN_DATO,
                 tiene_clave_gw=n.tiene_clave_gw,
                 mayday_id=mayday,
+                temp_c=round(temp, 1),
             )
+            n.contador += 1
+            return ev
         if accion == "tel":
             bat = self._bat(n, t)
-            temp = n.temp_forzada if n.temp_forzada is not None else round(n.temp_c + self._rng.gauss(0, 0.5), 1)
-            return self._evento(
+            return self._evento(  # DeviceMetrics: sin temperatura (D61)
                 n,
                 TipoEvento.TELEMETRIA,
                 t,
                 bat_pct=bat,
                 voltage=None if bat > 100 else round(3.3 + 0.009 * bat, 2),
-                temp_c=temp if n.modo is Modo.WEARABLE else None,
                 channel_utilization=round(max(0.0, esc.CANAL_PCT + self._rng.gauss(0, 1.0)), 1),
                 air_util_tx=round(max(0.0, esc.AIRE_TX_PCT + self._rng.gauss(0, 0.2)), 2),
             )
@@ -393,7 +416,7 @@ class Simulador:
         n.mayday_desde = t
         for retraso, saltos in ((0.0, n.hops), (RETRASO_COPIA_S, n.hops + 1)):  # directo + respaldo (D28)
             ts = t + self._s(retraso)
-            ev = self._evento(n, TipoEvento.MAYDAY, ts, posicion=True, mayday_id=n.mayday_id)
+            ev = self._evento(n, TipoEvento.MAYDAY, ts, posicion=True, mayday_id=n.mayday_id, n_envio=0)
             self._programar(ts, n, "evento", _con_saltos(ev, saltos))
         return n.mayday_id
 
@@ -409,7 +432,7 @@ class Simulador:
         mayday_id, t = n.mayday_id, self._cursor
         for retraso, saltos in ((0.0, n.hops), (RETRASO_COPIA_S, n.hops + 1)):
             ts = t + self._s(retraso)
-            ev = self._evento(n, TipoEvento.CANCELACION, ts, posicion=True, mayday_id=mayday_id)
+            ev = self._evento(n, TipoEvento.CANCELACION, ts, posicion=True, mayday_id=mayday_id, n_envio=0)
             self._programar(ts, n, "evento", _con_saltos(ev, saltos))
         n.mayday_id = n.mayday_desde = None
         return mayday_id
@@ -418,17 +441,18 @@ class Simulador:
         """Llega la cancelación y después una copia atrasada de su mayday (regla 4 y luego 2 de D50)."""
         n = self._por_etiqueta(etiqueta)
         mayday_id, t = self._rng.randint(0, UINT32_MAX), self._cursor
-        cancelacion = self._evento(n, TipoEvento.CANCELACION, t, posicion=True, mayday_id=mayday_id)
+        cancelacion = self._evento(n, TipoEvento.CANCELACION, t, posicion=True, mayday_id=mayday_id, n_envio=0)
         self._programar(t, n, "evento", cancelacion)
         atrasado = t + self._s(RETRASO_MAYDAY_ATRASADO_S)
-        self._programar(atrasado, n, "evento", self._evento(n, TipoEvento.MAYDAY, atrasado, posicion=True, mayday_id=mayday_id))
+        mayday = self._evento(n, TipoEvento.MAYDAY, atrasado, posicion=True, mayday_id=mayday_id, n_envio=0)
+        self._programar(atrasado, n, "evento", mayday)
         return mayday_id
 
     def inmovil(self, etiqueta: str) -> None:
         """El wearable cumple T_inmóvil sin moverse y envía la alerta (SIS-CON-03)."""
         n, t = self._por_etiqueta(etiqueta), self._cursor
         n.detenido_desde = t - self._s(self._e.t_inmovil_s)
-        self._programar(t, n, "evento", self._evento(n, TipoEvento.INMOVIL, t))
+        self._programar(t, n, "evento", self._inmovilidad(n, t))
 
     def mover(self, etiqueta: str) -> None:
         """El bombero vuelve a moverse: el próximo latido informa "en movimiento" (E4)."""

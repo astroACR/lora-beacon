@@ -7,11 +7,11 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 ## Lee primero
 
 1. `docs/contexto-proyecto.md`: estado actual, arquitectura, pendientes y lista de documentos.
-2. `docs/especificacion-requerimientos.md`: copia de trabajo de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D52 (Anexo F) y pendientes (Anexo H).
+2. `docs/especificacion-requerimientos.md`: copia de trabajo de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D68 (Anexo F) y pendientes (Anexo H).
 3. `docs/hitos-v1-v2-v3.md`: calendario por fases y catálogo de tareas (T0.1–T7.1) con criterio de aceptación.
 4. Software del servidor local y la interfaz del CI (T1.2–T1.4): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
 
-Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/handoff-firmware.md` (lo que el servidor espera del firmware), `docs/presupuesto/` (costos), `docs/informacion-por-validar.md` (preguntas al GTO), `docs/brainstorming.md` (fuera de alcance).
+Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/handoff-firmware.md` (lo que el servidor espera del firmware), `docs/prompt-firmware.md` (prompt del chat de firmware), `proto/lorabeacon.proto` (formato de los mensajes propios, D62), `docs/presupuesto/` (costos), `docs/informacion-por-validar.md` (preguntas al GTO), `docs/brainstorming.md` (fuera de alcance).
 
 **Jerarquía.** La ERS manda sobre los demás documentos. Tiene dos copias: la viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD) y la del repositorio (`docs/especificacion-requerimientos.md`). Cuando el autor aprueba una decisión, el agente la registra en la copia del repositorio: fila nueva en el Anexo F, los cambios que arrastra (requisitos, anexos, H.1) y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con la ERS viva". El autor la concilia con la viva. Si las dos copias difieren en algo que no está marcado así, pregunta. Los demás archivos de `docs/` que vienen del proyecto "LoRa Beacon" de claude.ai son copias; si difieren, manda el proyecto.
 
@@ -32,7 +32,7 @@ Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.
 - Clientes (D40): la laptop abre la interfaz en `http://localhost`; la tablet usa una APK de Capacitor (en `web/android/`) con la misma interfaz incluida, que encuentra el servidor por mDNS (`zeroconf`) con un QR de respaldo. Sin certificados ni dominio. La llave de firma de la APK nunca va al repositorio.
 - El estado de los bomberos lo calcula el motor del servidor; la interfaz no lo deriva.
 - `artifacts/` es histórico y no se edita. Hasta que se borre, `artifacts/maqueta-ci-referencia.html` es la referencia visual de la interfaz.
-- Firmware basado en Meshtastic 2.7.26 (D21), región ANZ, preset MediumFast (D19). Nunca uses el canal por defecto; potencia LoRa ≤ 27 dBm EIRP (ANZ trae 1 W por defecto).
+- Firmware basado en Meshtastic 2.7.26 (D21), región ANZ, preset MediumFast (D19). Nunca uses el canal por defecto; potencia LoRa ≤ 27 dBm EIRP (ANZ trae 1 W por defecto). Los mensajes propios van en el puerto 300 con el formato de `proto/lorabeacon.proto` (D60–D62); ese archivo es el contrato entre el firmware y el servidor y no se cambia sin una decisión nueva.
 - Selector de 2 posiciones (D37): nodo e infraestructura; en infraestructura es gateway solo con conexión USB de datos al servidor local, si no es repetidor.
 - Los datos de pruebas pueden contener datos personales de voluntarios: no los subas al repositorio. La BD y las exportaciones viven en `data/` (ignorada; ver `.gitignore`). La clave del canal va en `*.local.*` o en una variable de entorno, nunca versionada.
 - El modo sombra debe verse en la interfaz: nadie decide con el sistema durante la validación.
