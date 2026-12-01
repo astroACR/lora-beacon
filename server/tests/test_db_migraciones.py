@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -32,11 +33,38 @@ COLUMNAS_B3 = {
         "id", "incidente_id", "node_id", "mayday_id", "dispositivo_id", "tipo", "ts_inicio", "ts_ack", "ack_por",
         "ts_cancelacion", "cancelado_por", "ts_cierre", "cierre_por", "confirmado_por", "confirmado_texto",
     ],
-    "cuadrilla": ["id", "incidente_id", "nombre", "lider_bombero_id", "unidad_sci", "creada", "disuelta"],
+    "cuadrilla": ["id", "incidente_id", "nombre", "lider_bombero_id", "unidad_sci", "creada", "disuelta", "orden"],
     "miembro_cuadrilla": ["id", "cuadrilla_id", "bombero_id", "desde", "hasta"],
     "tarea": ["id", "cuadrilla_id", "texto", "desde", "perfil"],
     "bitacora": ["id", "incidente_id", "ts", "perfil", "tipo", "detalle"],
+    "despliegue": ["id", "cuadrilla_id", "desde", "perfil_desde", "hasta", "perfil_hasta"],  # 0002 (D56, D58)
 }
+
+# Una fila en cada una de las 12 tablas de la versión 1, escrita en SQL: los repositorios actuales ya
+# escriben las columnas de versiones posteriores (por ejemplo, cuadrilla.orden), así que no sirven
+# para poblar una BD en la versión 1. Tres cuadrillas para comprobar que 0002 conserva su orden.
+POBLAR_V1 = """
+INSERT INTO incidente (id, nombre, tipo, inicio, modo_sombra, t_zona_min, t_rastro)
+    VALUES (1, 'Forestal · Sector cerro norte', 'forestal', '2026-11-30T11:20:00.000-03:00', 1, 180, '30m');
+INSERT INTO bombero (id, nombre) VALUES (1, 'P. Rojas'), (2, 'Ñ. Muñoz');
+INSERT INTO dispositivo (id, node_id, tipo, hw_version) VALUES ('LB-01', 453050369, 'wearable', 'rev-a');
+INSERT INTO nodo_historial (dispositivo_id, node_id, desde) VALUES ('LB-01', 453050369, '2026-11-30T11:20:00.000-03:00');
+INSERT INTO asignacion (incidente_id, bombero_id, dispositivo_id, desde) VALUES (1, 1, 'LB-01', '2026-11-30T11:22:00.000-03:00');
+INSERT INTO evento (incidente_id, node_id, dispositivo_id, tipo, ts_rx, lat, lon, rssi, snr, hops)
+    VALUES (1, 453050369, 'LB-01', 'pos', '2026-11-30T11:40:00.000-03:00', -33.32, -70.64, -84, 7.5, 1);
+INSERT INTO acceso (bombero_id, acceso, sentido, ts, perfil) VALUES (2, 'Puerta norte', 'entrada', '2026-11-30T11:40:00.000-03:00', 'ci');
+INSERT INTO alarma (incidente_id, node_id, mayday_id, dispositivo_id, tipo, ts_inicio)
+    VALUES (1, 453050369, 1592590337, 'LB-01', 'mayday', '2026-11-30T14:30:00.000-03:00');
+INSERT INTO cuadrilla (id, incidente_id, nombre, lider_bombero_id, creada)
+    VALUES (1, 1, 'C3', 1, '2026-11-30T11:25:00.000-03:00'),
+           (2, 1, 'C1', NULL, '2026-11-30T11:30:00.000-03:00'),
+           (3, 1, 'C2', NULL, '2026-11-30T11:35:00.000-03:00');
+INSERT INTO miembro_cuadrilla (cuadrilla_id, bombero_id, desde) VALUES (1, 1, '2026-11-30T11:25:00.000-03:00');
+INSERT INTO tarea (cuadrilla_id, texto, desde, perfil) VALUES (1, 'Cortafuego sur', '2026-11-30T11:25:00.000-03:00', 'ci');
+INSERT INTO bitacora (incidente_id, ts, perfil, tipo, detalle)
+    VALUES (1, '2026-11-30T11:20:00.000-03:00', 'ci', 'incidente_abierto', '{"nombre": "Forestal"}');
+"""
+TABLAS_V1 = [t for t in TABLAS_B3 if t != "despliegue"]
 
 
 async def _contar(c: aiosqlite.Connection) -> dict[str, int]:
@@ -49,7 +77,7 @@ async def _contar(c: aiosqlite.Connection) -> dict[str, int]:
     return cuentas
 
 
-async def test_sw_dat_02_bd_desde_cero_crea_las_12_tablas_de_b3(tmp_path):
+async def test_sw_dat_02_bd_desde_cero_crea_las_13_tablas_de_b3(tmp_path):
     bd = await db.abrir(tmp_path / "nueva.db")
     try:
         assert await migraciones.version_actual(bd.lector) == len(migraciones.listar())
@@ -102,19 +130,29 @@ async def test_sw_dat_02_reabrir_en_la_version_actual_no_pierde_filas(tmp_path):
 
 
 async def test_sw_dat_02_migraciones_reales_desde_la_version_1_sin_perder_filas(tmp_path):
-    """Cada migración que se agregue después de 0001 (por ejemplo, la de P7) pasa por esta prueba:
-    una BD poblada en la versión 1 llega a la última sin perder ni alterar filas."""
+    """Cada migración posterior a 0001 (0002 en P3, la de P7 después) pasa por esta prueba: una BD
+    poblada en la versión 1 llega a la última sin perder ni alterar filas."""
     ruta = tmp_path / "lb.db"
+    await (await db.abrir(ruta, migrar_hasta=1)).cerrar()
+    with sqlite3.connect(ruta) as conn:
+        conn.executescript(POBLAR_V1)
+    conn.close()
     bd = await db.abrir(ruta, migrar_hasta=1)
-    await poblar(bd)
-    columnas_v1 = {tabla: await columnas(bd.lector, tabla) for tabla in TABLAS_B3}
+    columnas_v1 = {tabla: await columnas(bd.lector, tabla) for tabla in TABLAS_V1}
     antes = await foto(bd.lector, columnas_v1)
+    assert all(antes[t] for t in TABLAS_V1)
     await bd.cerrar()
 
     bd = await db.abrir(ruta)
     try:
         assert await migraciones.version_actual(bd.lector) == len(migraciones.listar())
         assert await foto(bd.lector, columnas_v1) == antes
+        # 0002: las cuadrillas que ya existían conservan su orden de creación (D57) y ninguna
+        # queda desplegada (D56: el despliegue lo marca el CI).
+        async with bd.lector.execute("SELECT nombre FROM cuadrilla ORDER BY orden") as cur:
+            assert [f[0] for f in await cur.fetchall()] == ["C3", "C1", "C2"]
+        async with bd.lector.execute("SELECT count(*) FROM despliegue") as cur:
+            assert (await cur.fetchone())[0] == 0
     finally:
         await bd.cerrar()
 
@@ -206,10 +244,11 @@ def test_migraciones_numeradas_sin_huecos(tmp_path):
     assert [m.version for m in reales] == list(range(1, len(reales) + 1))
     assert reales[0].ruta.name == "0001_inicial.sql"
 
-    carpeta = _carpeta_con(tmp_path, {"0003_salta.sql": "SELECT 1;"})
+    salta = f"{len(reales) + 2:04d}_salta.sql"
+    carpeta = _carpeta_con(tmp_path, {salta: "SELECT 1;"})
     with pytest.raises(migraciones.ErrorMigracion, match="consecutivas"):
         migraciones.listar(carpeta)
-    (carpeta / "0003_salta.sql").unlink()
+    (carpeta / salta).unlink()
     (carpeta / "2_mal_nombre.sql").write_text("SELECT 1;", encoding="utf-8")
     with pytest.raises(migraciones.ErrorMigracion, match="nombre de migración inválido"):
         migraciones.listar(carpeta)

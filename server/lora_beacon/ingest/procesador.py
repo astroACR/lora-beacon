@@ -8,9 +8,11 @@ Es la capa con E/S alrededor del motor puro:
 3. Aplica los eventos al motor y compone una foto nueva con la hora del reloj inyectado.
 4. Cada `periodo_evaluacion_s` vuelve a componerla aunque no llegue nada: así SIN REPORTE aparece
    dentro de 5 s (SIS-CON-01).
-5. Avisa las transiciones a `al_cambiar` (P3 las difunde por SSE con su seq).
+5. Avisa las transiciones a `al_cambiar` (la consola) y entrega cada foto a los `observadores`
+   (la difusión por SSE, api/difusion.py, que publica solo lo que cambió, con su seq).
 
-Las acciones de los operadores (P3) escriben con los repositorios y luego llaman a `refrescar()`.
+Las acciones de los operadores (api/rutas.py) escriben con los repositorios y luego llaman a
+`refrescar()`.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ LOTE_MAXIMO = 500
 
 Reloj = Callable[[], datetime]
 AlCambiar = Callable[[Foto, list[Transicion]], None]
+Observador = Callable[[Foto], None]
 
 
 class Procesador:
@@ -54,6 +57,8 @@ class Procesador:
         self._reloj = reloj
         self._periodo = periodo_evaluacion_s
         self.al_cambiar = al_cambiar
+        self.observadores: list[Observador] = []
+        self.ultimo_paquete: datetime | None = None  # ts_rx del último paquete guardado (SIS-INT-03)
         self._nodos: dict[int, EstadoNodo] = {}
         self._alarmas: list[Alarma] = []
         self._incidente: Incidente | None = None
@@ -81,18 +86,23 @@ class Procesador:
         return await self.refrescar()
 
     async def refrescar(self) -> Foto:
-        """Vuelve a leer personal, cuadrillas y alarmas (tras una acción de un operador)."""
+        """Vuelve a leer personal, cuadrillas y alarmas (tras una acción de un operador).
+
+        Lee todo primero y lo asigna de una vez, sin esperas entre medio: la evaluación periódica,
+        que corre en el mismo bucle, nunca ve una mezcla de datos nuevos y viejos."""
         c = self._bd.lector
-        self._incidente = await incidentes.abierto(c)
-        self._bomberos = {b.id: b for b in await personal.bomberos(c)}
-        self._dispositivos = await personal.dispositivos(c)
-        self._registrados = await personal.node_ids_registrados(c)
-        if self._incidente is None:
-            self._asignaciones, self._cuadrillas = [], []
-        else:
-            self._asignaciones = await incidentes.asignaciones(c, self._incidente.id, solo_abiertas=True)
-            self._cuadrillas = await cuadrillas.vigentes(c, self._incidente.id)
-        self._alarmas = await alarmas.abiertas(c)
+        incidente = await incidentes.abierto(c)
+        bomberos = {b.id: b for b in await personal.bomberos(c)}
+        dispositivos = await personal.dispositivos(c)
+        registrados = await personal.node_ids_registrados(c)
+        asignaciones: list[Asignacion] = []
+        vigentes: list[CuadrillaVigente] = []
+        if incidente is not None:
+            asignaciones = await incidentes.asignaciones(c, incidente.id, solo_abiertas=True)
+            vigentes = await cuadrillas.vigentes(c, incidente.id)
+        abiertas = await alarmas.abiertas(c)
+        self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
+        self._asignaciones, self._cuadrillas, self._alarmas = asignaciones, vigentes, abiertas
         return self.evaluar()
 
     def evaluar(self) -> Foto:
@@ -113,6 +123,8 @@ class Procesador:
         self._foto = foto
         if cambios and self.al_cambiar is not None:
             self.al_cambiar(foto, cambios)
+        for observador in self.observadores:
+            observador(foto)
         return foto
 
     async def procesar(self, lote: Sequence[EventoRadio]) -> Foto:
@@ -135,6 +147,8 @@ class Procesador:
                 cambio_alarmas |= c
         for e in guardados:
             self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
+            if self.ultimo_paquete is None or e.ts_rx > self.ultimo_paquete:
+                self.ultimo_paquete = e.ts_rx
         if cambio_alarmas:
             self._alarmas = await alarmas.abiertas(self._bd.lector)
         return self.evaluar()

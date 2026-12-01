@@ -82,11 +82,24 @@ async def test_reproduce_la_foto_de_la_maqueta(bd):
         assert b.calculado.edad_contacto_s <= hace[b.dispositivo_id]
     assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-12").calculado.edad_contacto_s == 240
 
-    # Cuadrillas con el líder primero (SW-UI-06) y los dos del PM al final, sin cuadrilla.
+    # Cuadrillas en el orden de la maqueta (D57), con el líder primero (SW-UI-06) y los dos del PM al
+    # final, sin cuadrilla.
     orden = [(b.cuadrilla, b.dispositivo_id, b.lider) for b in foto.bomberos]
-    assert orden[0] == ("C3", "LB-10", True)  # C3 es la primera en desplegarse
-    assert [o[1] for o in orden if o[2]] == ["LB-10", "LB-01", "LB-06", "LB-15"]
+    assert orden[0] == ("C1", "LB-01", True)
+    assert [o[1] for o in orden if o[2]] == ["LB-01", "LB-06", "LB-10", "LB-15"]
     assert [o[:2] for o in orden[-2:]] == [(None, "LB-19"), (None, "LB-20")]
+
+    # Despliegues de la maqueta (D56): C3 lleva 3 h 05 y pasó T_zona (3 h): "Rotar" en la cuadrilla
+    # y alerta en cada integrante (SIS-CON-05). Los del PM no están desplegados.
+    assert [c.cuadrilla.nombre for c in foto.cuadrillas] == ["C1", "C2", "C3", "C4"]
+    for c, cs in zip(foto.cuadrillas, esc.CUADRILLAS, strict=True):
+        assert T_FOTO - c.desplegada_desde == timedelta(seconds=cs.desplegada_s)
+        assert c.alerta_t_zona == (cs.codigo == "C3")
+    for b in foto.bomberos:
+        if b.cuadrilla is None:
+            assert b.desplegado_desde is None and not b.alerta_t_zona
+        else:
+            assert b.alerta_t_zona == (b.cuadrilla == "C3")
 
     infra = {n.dispositivo_id: n for n in foto.infraestructura}
     assert set(infra) == {"GW-01", "REP-01", "REP-02"}

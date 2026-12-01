@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 
 import aiosqlite
 
-from . import bitacora, tiempo
+from . import bitacora, cuadrillas, tiempo
 from ._comun import exigir_tx, insertar, modificar, texto_no_vacio, todos, uno
 from .conexion import ErrorDatos
 from .modelos import Asignacion, Incidente, TipoBitacora, TipoIncidente, desde_fila
@@ -115,12 +116,19 @@ async def cambiar_parametros(
     )
 
 
-async def cerrar(tx: aiosqlite.Connection, incidente_id: int, *, ts: datetime, perfil: str) -> None:
+async def cerrar(
+    tx: aiosqlite.Connection, incidente_id: int, *, ts: datetime, perfil: str, replegar: Iterable[int] = ()
+) -> None:
     """Cierra el incidente y, con él, las asignaciones, pertenencias y cuadrillas abiertas.
 
     No se permite con maydays sin cerrar (D49), incluidos los reconocidos, los cancelados por el
     bombero y los que llegaron sin incidente (D48): cada uno se cierra antes con "Emergencia
-    superada" (D31). La exportación y la retención (SIS-DAT-01) llegan en P7."""
+    superada" (D31).
+
+    Cuadrillas desplegadas (D59): si queda alguna que no esté en `replegar`, lanza
+    cuadrillas.CuadrillasDesplegadas sin cambiar nada; la API avisa al operador y espera su
+    confirmación. Con ella, cada despliegue se cierra a la hora del cierre y queda en la bitácora y
+    en el registro de despliegues (D58). La exportación y la retención (SIS-DAT-01) llegan en P7."""
     exigir_tx(tx)
     await _exigir_abierto(tx, incidente_id)
     pendientes = await todos(
@@ -131,6 +139,9 @@ async def cerrar(tx: aiosqlite.Connection, incidente_id: int, *, ts: datetime, p
     if pendientes:
         ids = ", ".join(str(f["id"]) for f in pendientes)
         raise ErrorDatos(f"no se puede cerrar el incidente con maydays sin cerrar (alarmas {ids}); ciérralos con 'Emergencia superada' (D49)")
+    replegadas = await cuadrillas.replegar_todas(
+        tx, incidente_id, replegar, ts=ts, perfil=perfil, accion="cerrar el incidente", motivo="cierre del incidente"
+    )
     t = tiempo.a_texto(ts)
     asignaciones = await modificar(
         tx, "UPDATE asignacion SET hasta = ? WHERE incidente_id = ? AND hasta IS NULL", (t, incidente_id)
@@ -141,7 +152,7 @@ async def cerrar(tx: aiosqlite.Connection, incidente_id: int, *, ts: datetime, p
         "AND cuadrilla_id IN (SELECT id FROM cuadrilla WHERE incidente_id = ?)",
         (t, incidente_id),
     )
-    cuadrillas = await modificar(
+    disueltas = await modificar(
         tx, "UPDATE cuadrilla SET disuelta = ? WHERE incidente_id = ? AND disuelta IS NULL", (t, incidente_id)
     )
     await modificar(tx, "UPDATE incidente SET fin = ? WHERE id = ?", (t, incidente_id))
@@ -151,7 +162,12 @@ async def cerrar(tx: aiosqlite.Connection, incidente_id: int, *, ts: datetime, p
         ts=ts,
         perfil=perfil,
         tipo=TipoBitacora.INCIDENTE_CERRADO,
-        detalle={"asignaciones_cerradas": asignaciones, "miembros_cerrados": miembros, "cuadrillas_disueltas": cuadrillas},
+        detalle={
+            "asignaciones_cerradas": asignaciones,
+            "miembros_cerrados": miembros,
+            "cuadrillas_disueltas": disueltas,
+            "cuadrillas_replegadas": replegadas,
+        },
     )
 
 
@@ -178,6 +194,7 @@ async def asignar(
         if previa.bombero_id == bombero_id:
             return previa.id
         await cerrar_asignacion(tx, previa.id, ts=ts, perfil=perfil)
+    nombre = await uno(tx, "SELECT nombre FROM bombero WHERE id = ?", (bombero_id,))
     asignacion_id = await insertar(
         tx,
         "INSERT INTO asignacion (incidente_id, bombero_id, dispositivo_id, desde) VALUES (?, ?, ?, ?)",
@@ -189,7 +206,12 @@ async def asignar(
         ts=ts,
         perfil=perfil,
         tipo=TipoBitacora.ASIGNACION_ABIERTA,
-        detalle={"asignacion_id": asignacion_id, "bombero_id": bombero_id, "dispositivo_id": dispositivo_id},
+        detalle={
+            "asignacion_id": asignacion_id,
+            "bombero_id": bombero_id,
+            "nombre": None if nombre is None else nombre["nombre"],
+            "dispositivo_id": dispositivo_id,
+        },
     )
     return asignacion_id
 

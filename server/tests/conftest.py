@@ -30,6 +30,7 @@ TABLAS_B3 = (
     "miembro_cuadrilla",
     "tarea",
     "bitacora",
+    "despliegue",  # 0002 (D56, D58)
 )
 
 
@@ -61,7 +62,7 @@ async def bd(tmp_path: Path) -> AsyncIterator[db.BaseDatos]:
 
 
 async def poblar(bd: db.BaseDatos) -> None:
-    """Deja al menos una fila en cada una de las 12 tablas de B3."""
+    """Deja al menos una fila en cada una de las 13 tablas de B3."""
     async with bd.escribir() as tx:
         inc = await incidentes.abrir(
             tx,
@@ -84,7 +85,7 @@ async def poblar(bd: db.BaseDatos) -> None:
             await incidentes.asignar(
                 tx, incidente_id=inc, bombero_id=bombero, dispositivo_id=etiqueta, ts=t(2), perfil="ci"
             )
-        await cuadrillas.crear(
+        c1 = await cuadrillas.crear(
             tx,
             incidente_id=inc,
             nombre="C1",
@@ -95,6 +96,7 @@ async def poblar(bd: db.BaseDatos) -> None:
             ts=t(14),
             perfil="ayudante_general",
         )
+        await cuadrillas.desplegar(tx, c1, ts=t(15), perfil="ci")
         await eventos.guardar(
             tx,
             EventoNuevo(

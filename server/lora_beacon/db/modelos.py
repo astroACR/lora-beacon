@@ -76,6 +76,9 @@ class TipoBitacora(StrEnum):
     ALARMA_RECONOCIDA = "alarma_reconocida"
     ALARMA_CERRADA = "alarma_cerrada"
     NODO_IDENTIFICADO = "nodo_identificado"
+    CUADRILLA_DESPLEGADA = "cuadrilla_desplegada"
+    CUADRILLA_REPLEGADA = "cuadrilla_replegada"
+    CUADRILLAS_ORDENADAS = "cuadrillas_ordenadas"
 
 
 TIPO_ALARMA_MAYDAY = "mayday"
@@ -205,6 +208,19 @@ class Cuadrilla:
     unidad_sci: str | None
     creada: datetime
     disuelta: datetime | None
+    orden: int  # posición en la lista que fija el CI (D57)
+
+
+@dataclass(frozen=True)
+class Despliegue:
+    """Un despliegue de una cuadrilla, de "Desplegar" a "Replegar" (D56, D58). hasta vacío: en curso."""
+
+    id: int
+    cuadrilla_id: int
+    desde: datetime
+    perfil_desde: str
+    hasta: datetime | None
+    perfil_hasta: str | None
 
 
 @dataclass(frozen=True)

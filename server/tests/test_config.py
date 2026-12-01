@@ -34,6 +34,11 @@ def test_sis_con_01_el_motor_evalua_dentro_de_5_s():
     assert 1 <= config.cargar().servidor.periodo_evaluacion_s <= config.PLAZO_SIS_CON_01_S == 5
 
 
+def test_sis_int_04_pulso_sse_permite_avisar_dentro_de_5_s():
+    # Con un pulso cada 2 s como máximo, la interfaz tolera uno perdido y avisa antes de 5 s.
+    assert 1 <= config.cargar().servidor.pulso_sse_s <= config.PULSO_SSE_MAXIMO_S == 2
+
+
 def test_eirp_no_supera_27_dbm():
     # CLAUDE.md: potencia LoRa ≤ 27 dBm EIRP (SUBTEL, Res. 1985).
     assert config.cargar().radio.eirp_max_dbm <= 27
@@ -65,6 +70,8 @@ def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
         (("t_latido_s = 60", "t_latido_s = 0"), "t_latido_s"),
         (("periodo_evaluacion_s = 1", "periodo_evaluacion_s = 6"), "SIS-CON-01"),
         (("periodo_evaluacion_s = 1", "periodo_evaluacion_s = 0"), "SIS-CON-01"),
+        (("pulso_sse_s = 2", "pulso_sse_s = 3"), "SIS-INT-04"),
+        (("pulso_sse_s = 2", "pulso_sse_s = 0"), "SIS-INT-04"),
     ],
 )
 def test_carga_estricta(tmp_path, reemplazo, mensaje):

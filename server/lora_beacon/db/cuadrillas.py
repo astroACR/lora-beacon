@@ -5,12 +5,18 @@
 * El líder debe ser integrante. Si sale de la cuadrilla, la cuadrilla queda sin líder.
 * Cada cambio de cuadrilla, líder o tarea queda en la bitácora con hora y perfil (SW-ASG-04).
 * El mínimo de integrantes (SW-ASG-05, "nadie sale solo") es PV con el GTO: no se impone aquí.
+* Orden (D57): una cuadrilla nueva queda al final de la lista de su incidente; el CI la reordena.
+* Despliegue (D56, D58): "Desplegar" y "Replegar" abren y cierran un despliegue con hora y perfil.
+  Cada despliegue parte de cero. El tiempo de cada bombero cuenta desde el despliegue o desde que
+  entró a la cuadrilla ya desplegada, lo que ocurra después.
+* Una cuadrilla desplegada no se disuelve sin confirmar: quien la disuelve recibe primero el aviso
+  (CuadrillasDesplegadas) y, al confirmar, el despliegue se cierra a esa hora (D59).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 import aiosqlite
@@ -18,7 +24,7 @@ import aiosqlite
 from . import bitacora, tiempo
 from ._comun import exigir_perfil, exigir_tx, insertar, modificar, texto_no_vacio, todos, uno
 from .conexion import ErrorDatos
-from .modelos import Cuadrilla, MiembroCuadrilla, Tarea, TipoBitacora, desde_fila
+from .modelos import Cuadrilla, Despliegue, MiembroCuadrilla, Tarea, TipoBitacora, desde_fila
 
 
 @dataclass(frozen=True)
@@ -26,6 +32,18 @@ class CuadrillaVigente:
     cuadrilla: Cuadrilla
     miembros: list[int]  # ids de bombero, el líder primero (SW-UI-06) y luego por orden de ingreso
     tarea: str | None
+    ingreso: dict[int, datetime] = field(default_factory=dict)  # bombero → desde cuándo es integrante
+    despliegue: Despliegue | None = None  # el despliegue en curso, si está desplegada (D56)
+
+
+class CuadrillasDesplegadas(ErrorDatos):
+    """Hay cuadrillas desplegadas que el operador no confirmó replegar (D59). La API responde con el
+    aviso (hora de despliegue, integrantes, tarea y zona aproximada) y espera la confirmación."""
+
+    def __init__(self, cuadrilla_ids: list[int], accion: str) -> None:
+        self.cuadrilla_ids = cuadrilla_ids
+        lista = ", ".join(str(i) for i in cuadrilla_ids)
+        super().__init__(f"hay cuadrillas desplegadas ({lista}): confirma que se repliegan antes de {accion} (D59)")
 
 
 async def crear(
@@ -49,10 +67,13 @@ async def crear(
         raise ErrorDatos(f"el incidente {incidente_id} está cerrado")
     nombre = texto_no_vacio(nombre, "nombre de la cuadrilla")
     unidad = (unidad_sci or "").strip() or None
+    # D57: al final de la lista de su incidente.
+    ultimo = await uno(tx, "SELECT coalesce(max(orden), 0) AS m FROM cuadrilla WHERE incidente_id = ?", (incidente_id,))
+    assert ultimo is not None
     cuadrilla_id = await insertar(
         tx,
-        "INSERT INTO cuadrilla (incidente_id, nombre, unidad_sci, creada) VALUES (?, ?, ?, ?)",
-        (incidente_id, nombre, unidad, tiempo.a_texto(ts)),
+        "INSERT INTO cuadrilla (incidente_id, nombre, unidad_sci, creada, orden) VALUES (?, ?, ?, ?, ?)",
+        (incidente_id, nombre, unidad, tiempo.a_texto(ts), ultimo["m"] + 1),
     )
     await bitacora.registrar(
         tx,
@@ -192,9 +213,17 @@ async def cambiar_tarea(tx: aiosqlite.Connection, cuadrilla_id: int, texto: str,
     )
 
 
-async def disolver(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str) -> None:
+async def disolver(
+    tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str, replegar: bool = False
+) -> None:
+    """Disuelve la cuadrilla. Si está desplegada, exige `replegar=True` (D59): sin la confirmación
+    lanza CuadrillasDesplegadas; con ella, cierra el despliegue a esta hora antes de disolverla."""
     exigir_tx(tx)
     cu = await _exigir_vigente(tx, cuadrilla_id)
+    if await despliegue_abierto(tx, cuadrilla_id) is not None:
+        if not replegar:
+            raise CuadrillasDesplegadas([cuadrilla_id], "disolverla")
+        await _cerrar_despliegue(tx, cu, ts=ts, perfil=perfil, motivo="cuadrilla disuelta")
     t = tiempo.a_texto(ts)
     cerrados = await modificar(
         tx, "UPDATE miembro_cuadrilla SET hasta = ? WHERE cuadrilla_id = ? AND hasta IS NULL", (t, cuadrilla_id)
@@ -210,30 +239,216 @@ async def disolver(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime,
     )
 
 
+# --- Despliegue (D56, D58) y orden (D57) ----------------------------------------------------
+
+
+async def despliegue_abierto(c: aiosqlite.Connection, cuadrilla_id: int) -> Despliegue | None:
+    fila = await uno(c, "SELECT * FROM despliegue WHERE cuadrilla_id = ? AND hasta IS NULL", (cuadrilla_id,))
+    return None if fila is None else desde_fila(Despliegue, fila)
+
+
+async def desplegar(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str) -> int:
+    """"Desplegar" (D56): abre un despliegue nuevo, que parte de cero (D58). Devuelve su id."""
+    exigir_tx(tx)
+    p = exigir_perfil(perfil)
+    cu = await _exigir_vigente(tx, cuadrilla_id)
+    if await despliegue_abierto(tx, cuadrilla_id) is not None:
+        raise ErrorDatos(f"la cuadrilla {cuadrilla_id} ya está desplegada")
+    despliegue_id = await insertar(
+        tx,
+        "INSERT INTO despliegue (cuadrilla_id, desde, perfil_desde) VALUES (?, ?, ?)",
+        (cuadrilla_id, tiempo.a_texto(ts), p.value),
+    )
+    await bitacora.registrar(
+        tx,
+        incidente_id=cu.incidente_id,
+        ts=ts,
+        perfil=p,
+        tipo=TipoBitacora.CUADRILLA_DESPLEGADA,
+        detalle={"cuadrilla_id": cuadrilla_id, "despliegue_id": despliegue_id, "nombre": cu.nombre},
+    )
+    return despliegue_id
+
+
+async def _cerrar_despliegue(
+    tx: aiosqlite.Connection, cu: Cuadrilla, *, ts: datetime, perfil: str, motivo: str | None = None
+) -> None:
+    p = exigir_perfil(perfil)
+    d = await despliegue_abierto(tx, cu.id)
+    if d is None:
+        raise ErrorDatos(f"la cuadrilla {cu.id} no está desplegada")
+    if ts < d.desde:
+        raise ErrorDatos("el repliegue no puede ser anterior al despliegue")
+    await modificar(
+        tx, "UPDATE despliegue SET hasta = ?, perfil_hasta = ? WHERE id = ?", (tiempo.a_texto(ts), p.value, d.id)
+    )
+    detalle: dict[str, object] = {
+        "cuadrilla_id": cu.id,
+        "despliegue_id": d.id,
+        "nombre": cu.nombre,
+        "desde": tiempo.a_texto(d.desde),
+        "duracion_s": round((ts - d.desde).total_seconds()),
+    }
+    if motivo:
+        detalle["motivo"] = motivo
+    await bitacora.registrar(
+        tx, incidente_id=cu.incidente_id, ts=ts, perfil=p, tipo=TipoBitacora.CUADRILLA_REPLEGADA, detalle=detalle
+    )
+
+
+async def replegar(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str, motivo: str | None = None) -> None:
+    """"Replegar" (D56): cierra el despliegue en curso. Queda en el registro de despliegues (D58)."""
+    exigir_tx(tx)
+    cu = await _exigir_vigente(tx, cuadrilla_id)
+    await _cerrar_despliegue(tx, cu, ts=ts, perfil=perfil, motivo=motivo)
+
+
+async def replegar_todas(
+    tx: aiosqlite.Connection,
+    incidente_id: int,
+    confirmadas: Iterable[int],
+    *,
+    ts: datetime,
+    perfil: str,
+    accion: str,
+    motivo: str,
+) -> list[int]:
+    """Repliega las cuadrillas desplegadas del incidente si el operador las confirmó todas (D59).
+
+    Si queda alguna desplegada que no está en `confirmadas`, lanza CuadrillasDesplegadas sin cambiar
+    nada. Una confirmada que ya no está desplegada se ignora. Devuelve las que se replegaron."""
+    exigir_tx(tx)
+    confirmadas = set(confirmadas)
+    desplegadas = [f["cuadrilla_id"] for f in await todos(
+        tx,
+        "SELECT d.cuadrilla_id FROM despliegue d JOIN cuadrilla c ON c.id = d.cuadrilla_id "
+        "WHERE c.incidente_id = ? AND d.hasta IS NULL ORDER BY c.orden, c.id",
+        (incidente_id,),
+    )]
+    faltan = [i for i in desplegadas if i not in confirmadas]
+    if faltan:
+        raise CuadrillasDesplegadas(desplegadas, accion)
+    for cuadrilla_id in desplegadas:
+        cu = await obtener(tx, cuadrilla_id)
+        assert cu is not None
+        await _cerrar_despliegue(tx, cu, ts=ts, perfil=perfil, motivo=motivo)
+    return desplegadas
+
+
+async def reordenar(tx: aiosqlite.Connection, incidente_id: int, orden: list[int], *, ts: datetime, perfil: str) -> None:
+    """El CI fija el orden de la lista (D57). `orden` debe traer exactamente las cuadrillas vigentes
+    del incidente, cada una una vez."""
+    exigir_tx(tx)
+    actuales = [f["id"] for f in await todos(
+        tx, "SELECT id FROM cuadrilla WHERE incidente_id = ? AND disuelta IS NULL ORDER BY orden, id", (incidente_id,)
+    )]
+    if len(orden) != len(set(orden)) or set(orden) != set(actuales):
+        raise ErrorDatos("el orden debe incluir cada cuadrilla vigente del incidente una sola vez")
+    if orden == actuales:
+        return
+    for posicion, cuadrilla_id in enumerate(orden, start=1):
+        await modificar(tx, "UPDATE cuadrilla SET orden = ? WHERE id = ?", (posicion, cuadrilla_id))
+    await bitacora.registrar(
+        tx,
+        incidente_id=incidente_id,
+        ts=ts,
+        perfil=perfil,
+        tipo=TipoBitacora.CUADRILLAS_ORDENADAS,
+        detalle={"antes": actuales, "despues": orden},
+    )
+
+
 # --- Lecturas -----------------------------------------------------------------------------
 
 
 async def vigentes(c: aiosqlite.Connection, incidente_id: int) -> list[CuadrillaVigente]:
-    """Cuadrillas sin disolver del incidente, con integrantes (líder primero) y tarea vigente."""
+    """Cuadrillas sin disolver del incidente en el orden que fija el CI (D57), con integrantes (líder
+    primero), su hora de ingreso, la tarea vigente y el despliegue en curso."""
     filas = await todos(
-        c, "SELECT * FROM cuadrilla WHERE incidente_id = ? AND disuelta IS NULL ORDER BY id", (incidente_id,)
+        c, "SELECT * FROM cuadrilla WHERE incidente_id = ? AND disuelta IS NULL ORDER BY orden, id", (incidente_id,)
     )
     resultado = []
     for fila in filas:
         cu = desde_fila(Cuadrilla, fila)
-        ids = [
-            r["bombero_id"]
-            for r in await todos(
-                c,
-                "SELECT bombero_id FROM miembro_cuadrilla WHERE cuadrilla_id = ? AND hasta IS NULL ORDER BY id",
-                (cu.id,),
-            )
-        ]
+        miembros = await todos(
+            c,
+            "SELECT bombero_id, desde FROM miembro_cuadrilla WHERE cuadrilla_id = ? AND hasta IS NULL ORDER BY id",
+            (cu.id,),
+        )
+        ids = [r["bombero_id"] for r in miembros]
         if cu.lider_bombero_id in ids:
             ids.remove(cu.lider_bombero_id)
             ids.insert(0, cu.lider_bombero_id)
         t = await uno(c, "SELECT texto FROM tarea WHERE cuadrilla_id = ? ORDER BY id DESC LIMIT 1", (cu.id,))
-        resultado.append(CuadrillaVigente(cu, ids, None if t is None else t["texto"]))
+        resultado.append(
+            CuadrillaVigente(
+                cu,
+                ids,
+                None if t is None else t["texto"],
+                ingreso={r["bombero_id"]: tiempo.desde_texto(r["desde"]) for r in miembros},
+                despliegue=await despliegue_abierto(c, cu.id),
+            )
+        )
+    return resultado
+
+
+@dataclass(frozen=True)
+class IntegranteDespliegue:
+    bombero_id: int
+    nombre: str
+    desde: datetime  # el más tardío entre el despliegue y su ingreso a la cuadrilla
+    hasta: datetime | None  # el más temprano entre el repliegue y su salida; None: sigue desplegado
+
+
+@dataclass(frozen=True)
+class RegistroDespliegue:
+    """Una fila del registro de despliegues (D58, SW-DAT-03)."""
+
+    despliegue: Despliegue
+    cuadrilla: Cuadrilla
+    tarea: str | None  # la tarea vigente al desplegar (o la primera que tuvo después)
+    integrantes: list[IntegranteDespliegue]
+
+    @property
+    def duracion_s(self) -> float | None:
+        """Tiempo total (hasta − desde); None mientras siga desplegada."""
+        d = self.despliegue
+        return None if d.hasta is None else (d.hasta - d.desde).total_seconds()
+
+
+async def registro_despliegues(c: aiosqlite.Connection, incidente_id: int) -> list[RegistroDespliegue]:
+    """Todos los despliegues del incidente, del más antiguo al más reciente, con sus integrantes (D58).
+
+    Integrantes: quienes fueron miembros de la cuadrilla en algún momento entre la salida y el
+    regreso, cada uno con sus propias horas. Las horas se comparan en Python (ver tiempo.py)."""
+    filas = await todos(
+        c,
+        "SELECT d.* FROM despliegue d JOIN cuadrilla c ON c.id = d.cuadrilla_id WHERE c.incidente_id = ? ORDER BY d.id",
+        (incidente_id,),
+    )
+    resultado = []
+    for fila in filas:
+        d = desde_fila(Despliegue, fila)
+        cu = await obtener(c, d.cuadrilla_id)
+        assert cu is not None
+        integrantes = []
+        for m in await todos(
+            c,
+            "SELECT m.*, b.nombre FROM miembro_cuadrilla m JOIN bombero b ON b.id = m.bombero_id "
+            "WHERE m.cuadrilla_id = ? ORDER BY m.id",
+            (d.cuadrilla_id,),
+        ):
+            m_desde, m_hasta = tiempo.desde_texto(m["desde"]), tiempo.opcional(m["hasta"])
+            if d.hasta is not None and m_desde >= d.hasta:
+                continue  # entró después del regreso
+            if m_hasta is not None and m_hasta <= d.desde:
+                continue  # salió antes de la salida
+            hasta = m_hasta if d.hasta is None else (d.hasta if m_hasta is None else min(m_hasta, d.hasta))
+            integrantes.append(IntegranteDespliegue(m["bombero_id"], m["nombre"], max(m_desde, d.desde), hasta))
+        tareas_cu = await tareas(c, d.cuadrilla_id)
+        previas = [t for t in tareas_cu if t.desde <= d.desde]
+        tarea = previas[-1] if previas else (tareas_cu[0] if tareas_cu else None)
+        resultado.append(RegistroDespliegue(d, cu, None if tarea is None else tarea.texto, integrantes))
     return resultado
 
 

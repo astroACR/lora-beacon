@@ -58,3 +58,7 @@ puerto = 8000
 # SIN REPORTE aparece justamente cuando no llega nada, y SIS-CON-01 pide mostrarlo dentro de 5 s:
 # por eso config.py exige un valor entre 1 y 5.
 periodo_evaluacion_s = 1
+# Cada cuántos segundos el flujo SSE (/api/eventos) envía un pulso, aunque no haya cambios. La
+# interfaz detecta que perdió el servidor cuando deja de recibirlos, y SIS-INT-04 pide avisarlo
+# dentro de 5 s: por eso config.py exige un valor entre 1 y 2.
+pulso_sse_s = 2

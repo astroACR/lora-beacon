@@ -23,6 +23,10 @@ RUTA_BD_DEMO = RAIZ_REPO / "data" / "demo.db"
 # SIS-CON-01: SIN REPORTE debe verse "dentro de 5 s". Es un plazo del requisito, no un parámetro
 # de la tabla 4.1: acota cada cuánto el motor vuelve a evaluar ([servidor].periodo_evaluacion_s).
 PLAZO_SIS_CON_01_S = 5
+# SIS-INT-04: la interfaz debe avisar dentro de 5 s que perdió el servidor. La detecta porque deja de
+# recibir el pulso del SSE ([servidor].pulso_sse_s); con un pulso cada 2 s como máximo, la interfaz
+# puede tolerar un pulso perdido y aun así avisar a tiempo.
+PULSO_SSE_MAXIMO_S = 2
 
 
 class ErrorConfig(ValueError):
@@ -78,6 +82,7 @@ class Servidor:
     host: str
     puerto: int
     periodo_evaluacion_s: int
+    pulso_sse_s: int
 
 
 @dataclass(frozen=True)
@@ -142,4 +147,6 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
         raise ErrorConfig("t_gracia_s no puede ser negativo (D42)")
     if not 1 <= p.servidor.periodo_evaluacion_s <= PLAZO_SIS_CON_01_S:
         raise ErrorConfig(f"periodo_evaluacion_s debe estar entre 1 y {PLAZO_SIS_CON_01_S} s (SIS-CON-01)")
+    if not 1 <= p.servidor.pulso_sse_s <= PULSO_SSE_MAXIMO_S:
+        raise ErrorConfig(f"pulso_sse_s debe estar entre 1 y {PULSO_SSE_MAXIMO_S} s (SIS-INT-04)")
     return p

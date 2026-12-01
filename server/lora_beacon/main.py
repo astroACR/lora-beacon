@@ -1,5 +1,5 @@
 """Arranque del servidor local: abre la BD (data/), corre la ingesta con el motor de estados,
-sirve la interfaz compilada (web/dist) y, desde P3, la API.
+sirve la API (REST + SSE, contrato B4) y la interfaz compilada (web/dist).
 
 Uso:
     uv run lora-beacon                # lee config/parametros.toml y abre data/lora_beacon.db
@@ -26,6 +26,10 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db
+from .api import demo as api_demo
+from .api import rutas
+from .api.difusion import Difusor, MonitorEnlace
+from .api.entidades import Serializador
 from .engine.foto import Foto, Transicion, transiciones
 from .engine.motor import ParamsMotor
 from .ingest.modelo import EventoRadio
@@ -79,9 +83,16 @@ def crear_app(
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         app.state.bd = None if ruta_bd is None else await db.abrir(ruta_bd)
-        app.state.procesador = app.state.fuente = None
+        app.state.procesador = app.state.fuente = app.state.api = None
         app.state.cola = cola = asyncio.Queue[EventoRadio]()
         tareas: list[asyncio.Task[None]] = []
+        tarea_fuente: asyncio.Task[None] | None = None
+
+        def fuente_conectada() -> bool:
+            # SIS-INT-03: sin enlace si la fuente se desconectó del gateway o si su tarea terminó.
+            fuente = app.state.fuente
+            return fuente is not None and fuente.conectada and tarea_fuente is not None and not tarea_fuente.done()
+
         try:
             if app.state.bd is not None:
                 procesador = Procesador(
@@ -99,13 +110,35 @@ def crear_app(
                         await procesador.procesar(historia[i : i + LOTE_MAXIMO])
                     log.info("modo demo: escenario de la maqueta con %d paquetes de historia (DATOS SIMULADOS)", len(historia))
                     app.state.fuente = sim
-                    tareas.append(asyncio.create_task(sim.ejecutar(cola), name="simulador"))
+                    tarea_fuente = asyncio.create_task(sim.ejecutar(cola), name="simulador")
+                    tareas.append(tarea_fuente)
                 else:
                     await procesador.iniciar()
                 # Estado de partida en la consola; desde aquí se registran solo los cambios.
                 registrar_transiciones(procesador.foto, transiciones(None, procesador.foto))
                 procesador.al_cambiar = registrar_transiciones
+
+                # Difusión por SSE (B4): cada foto que compone el procesador se publica como cambios
+                # con su seq, junto con la salud del enlace con el gateway (SIS-INT-03).
+                monitor = MonitorEnlace("simulador" if demo else None, fuente_conectada)
+                difusor = Difusor()
+                serializador = Serializador(parametros)
+
+                def publicar(foto: Foto) -> None:
+                    difusor.publicar(serializador.entidades(foto, monitor.actualizar(foto.ahora)), foto.ahora)
+
+                procesador.observadores.append(publicar)
+                procesador.evaluar()
                 app.state.procesador = procesador
+                app.state.api = rutas.Contexto(
+                    parametros=parametros,
+                    bd=app.state.bd,
+                    procesador=procesador,
+                    difusor=difusor,
+                    monitor=monitor,
+                    reloj=reloj,
+                    demo=demo,
+                )
                 tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
             yield
         finally:
@@ -119,9 +152,13 @@ def crear_app(
 
     app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
+    rutas.instalar_errores(app)
+    app.include_router(rutas.router)
+    if demo:
+        app.include_router(api_demo.router)  # A18: sin --demo, /api/demo/* no existe
 
-    # Las rutas /api/* se registran antes de este montaje (desde P3); el montaje en "/"
-    # captura todo lo demás, así que debe ir al final.
+    # Las rutas /api/* se registran antes de este montaje; el montaje en "/" captura todo lo
+    # demás, así que debe ir al final.
     if (web_dist / "index.html").is_file():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
     else:

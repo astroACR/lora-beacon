@@ -4,8 +4,10 @@ Es lo que P3 serializa en `GET /api/estado` y lo que se compara para difundir ca
 no hay E/S: el procesador (ingest/procesador.py) junta los datos de la BD y llama a `componer`.
 
 Grupos:
-* bomberos: un renglón por asignación abierta, agrupados por cuadrilla con el líder primero
-  (SW-UI-06) y al final los que no tienen cuadrilla ("Sin asignar · en PM").
+* bomberos: un renglón por asignación abierta, agrupados por cuadrilla en el orden que fija el CI
+  (D57) con el líder primero (SW-UI-06) y al final los que no tienen cuadrilla ("Sin asignar · en
+  PM"). Cada uno con su tiempo desplegado y la alerta de T_zona (SIS-CON-05, D56, D58).
+* cuadrillas: las vigentes, en el orden del CI, con tarea, integrantes y despliegue en curso.
 * alarmas: cada mayday sin cerrar con nombre, cuadrilla y última posición (SIS-CON-02). Las de un
   nodo no identificado (D47) o recibidas sin incidente (D48) van igual, sin nombre si no lo hay.
   El orden de los banners (D44) lo da la interfaz.
@@ -21,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..db.cuadrillas import CuadrillaVigente
-from ..db.modelos import Alarma, Asignacion, Bombero, Dispositivo, Incidente, TipoDispositivo
+from ..db.modelos import Alarma, Asignacion, Bombero, Cuadrilla, Dispositivo, Incidente, TipoDispositivo
 from .motor import EstadoAlarma, EstadoCalculado, EstadoNodo, ParamsMotor, Posicion, alarmas_de, calcular, estado_alarma
 
 
@@ -43,6 +45,19 @@ class FilaBombero:
     lider: bool
     calculado: EstadoCalculado
     nodo: EstadoNodo | None
+    # SIS-CON-05 (D56, D58): desde el despliegue en curso de su cuadrilla o desde que entró a ella,
+    # lo que ocurra después. None: no está desplegado.
+    desplegado_desde: datetime | None = None
+    alerta_t_zona: bool = False  # el tiempo desplegado supera T_zona
+
+
+@dataclass(frozen=True)
+class VistaCuadrilla:
+    cuadrilla: Cuadrilla
+    tarea: str | None
+    miembros: tuple[int, ...]  # ids de bombero, líder primero
+    desplegada_desde: datetime | None  # despliegue en curso (D56); None: replegada
+    alerta_t_zona: bool  # su despliegue en curso supera T_zona ("Rotar")
 
 
 @dataclass(frozen=True)
@@ -69,6 +84,7 @@ class Foto:
     ahora: datetime
     incidente: Incidente | None
     bomberos: tuple[FilaBombero, ...]
+    cuadrillas: tuple[VistaCuadrilla, ...]
     alarmas: tuple[VistaAlarma, ...]
     sin_enlazar: tuple[FilaNodo, ...]
     no_identificados: tuple[FilaNodo, ...]
@@ -88,9 +104,16 @@ def componer(
     nodos: Mapping[int, EstadoNodo],
     node_ids_registrados: Iterable[int],
 ) -> Foto:
-    """`asignaciones`: las abiertas del incidente abierto. `node_ids_registrados`: todos los node_id
-    que tuvo algún equipo (nodo_historial), para no confundir un node_id antiguo con uno ajeno."""
+    """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
+    fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
+    (nodo_historial), para no confundir un node_id antiguo con uno ajeno."""
     alarmas = [a for a in alarmas if a.abierta]
+    cuadrillas = list(cuadrillas)
+    t_zona_s = None if incidente is None else incidente.t_zona_min * 60
+
+    def pasa_t_zona(desde: datetime | None) -> bool:
+        # SIS-CON-05: "CUANDO supere T_zona".
+        return desde is not None and t_zona_s is not None and (ahora - desde).total_seconds() > t_zona_s
     equipos = {d.id: d for d in dispositivos}
     asign = list(asignaciones)
 
@@ -112,6 +135,10 @@ def componer(
         d = equipos[a.dispositivo_id]
         nodo, calc = estado_equipo(d)
         cv = cuadrilla_de.get(a.bombero_id)
+        desplegado = None
+        if cv is not None and cv.despliegue is not None:
+            ingreso = cv.ingreso.get(a.bombero_id, cv.despliegue.desde)
+            desplegado = max(cv.despliegue.desde, ingreso)  # D56: quien se suma cuenta desde que entra
         filas.append(
             FilaBombero(
                 bombero_id=a.bombero_id,
@@ -125,8 +152,21 @@ def componer(
                 lider=cv is not None and cv.cuadrilla.lider_bombero_id == a.bombero_id,
                 calculado=calc,
                 nodo=nodo,
+                desplegado_desde=desplegado,
+                alerta_t_zona=pasa_t_zona(desplegado),
             )
         )
+
+    vistas_cuadrilla = tuple(
+        VistaCuadrilla(
+            cuadrilla=cv.cuadrilla,
+            tarea=cv.tarea,
+            miembros=tuple(cv.miembros),
+            desplegada_desde=None if cv.despliegue is None else cv.despliegue.desde,
+            alerta_t_zona=pasa_t_zona(None if cv.despliegue is None else cv.despliegue.desde),
+        )
+        for cv in cuadrillas
+    )
 
     asignados = {a.dispositivo_id for a in asign}
     sin_enlazar, infraestructura = [], []
@@ -168,6 +208,7 @@ def componer(
         ahora=ahora,
         incidente=incidente,
         bomberos=tuple(filas),
+        cuadrillas=vistas_cuadrilla,
         alarmas=tuple(vistas),
         sin_enlazar=tuple(sorted(sin_enlazar, key=lambda f: f.dispositivo_id or "")),
         no_identificados=tuple(no_identificados),
@@ -180,7 +221,7 @@ def componer(
 
 @dataclass(frozen=True)
 class Transicion:
-    clave: str  # "bombero:<id>:<equipo>", "alarma:<id>", "nodo:<node_id>" o "equipo:<etiqueta>"
+    clave: str  # "bombero:<id>:<equipo>", "cuadrilla:<id>", "alarma:<id>", "nodo:<node_id>" o "equipo:<etiqueta>"
     descripcion: str  # quién es, para el registro de la consola
     antes: str | None  # None: no estaba (apareció)
     despues: str | None  # None: ya no está (por ejemplo, alarma cerrada)
@@ -193,7 +234,11 @@ def _resumen(c: EstadoCalculado) -> str:
 def _estados(f: Foto) -> dict[str, tuple[str, str]]:
     r: dict[str, tuple[str, str]] = {}
     for b in f.bomberos:
-        r[f"bombero:{b.bombero_id}:{b.dispositivo_id}"] = (f"{b.nombre} ({b.dispositivo_id})", _resumen(b.calculado))
+        resumen = _resumen(b.calculado) + ("+t_zona" if b.alerta_t_zona else "")
+        r[f"bombero:{b.bombero_id}:{b.dispositivo_id}"] = (f"{b.nombre} ({b.dispositivo_id})", resumen)
+    for c in f.cuadrillas:
+        estado = "replegada" if c.desplegada_desde is None else "desplegada"
+        r[f"cuadrilla:{c.cuadrilla.id}"] = (f"cuadrilla {c.cuadrilla.nombre}", estado + ("+rotar" if c.alerta_t_zona else ""))
     for v in f.alarmas:
         quien = v.nombre or v.alarma.dispositivo_id or etiqueta_node_id(v.alarma.node_id)
         r[f"alarma:{v.alarma.id}"] = (f"mayday de {quien}", v.estado.value)

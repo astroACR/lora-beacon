@@ -56,7 +56,7 @@ class _Nodo:
     modo: Modo
     base: tuple[float, float]  # UTM en el sector de trabajo (en t0)
     pm: tuple[float, float]  # UTM antes de salir del PM
-    salida: datetime | None  # creación de su cuadrilla; None: no sale del PM
+    salida: datetime | None  # despliegue de su cuadrilla (D56); None: no sale del PM
     patrulla_m: float
     bat0: float  # batería en t0
     descarga_pct_h: float
@@ -367,18 +367,23 @@ class Simulador:
                     ts=self._enlace,
                     perfil=perfil,
                 )
-            for c in sorted(esc.CUADRILLAS, key=lambda c: -c.desplegada_s):
+            # Las cuadrillas se arman al enlazar, en el orden de la maqueta (D57), y cada una sale
+            # cuando el CI la despliega (D56), a la hora de la escena.
+            cuadrilla_de: dict[str, int] = {}
+            for c in esc.CUADRILLAS:
                 miembros = [c.lider, *(b.etiqueta for b in esc.BOMBEROS if b.cuadrilla == c.codigo and b.etiqueta != c.lider)]
-                await cuadrillas.crear(
+                cuadrilla_de[c.codigo] = await cuadrillas.crear(
                     tx,
                     incidente_id=inc,
                     nombre=c.codigo,
                     miembros=[bombero_de[m] for m in miembros],
                     lider_bombero_id=bombero_de[c.lider],
                     tarea=c.tarea,
-                    ts=self._t0 - self._s(c.desplegada_s),
+                    ts=self._enlace,
                     perfil=perfil,
                 )
+            for c in sorted(esc.CUADRILLAS, key=lambda c: -c.desplegada_s):
+                await cuadrillas.desplegar(tx, cuadrilla_de[c.codigo], ts=self._t0 - self._s(c.desplegada_s), perfil=perfil)
             return inc
 
     # --- Inyecciones (A18; /api/demo/* desde P3) ------------------------------------------

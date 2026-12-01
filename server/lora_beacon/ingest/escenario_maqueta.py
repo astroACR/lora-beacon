@@ -40,7 +40,7 @@ ALTITUD_M = 420.0
 class CuadrillaSim:
     codigo: str
     tarea: str
-    desplegada_s: int  # tiempo desde su creación hasta t0
+    desplegada_s: int  # tiempo desde su despliegue (D56) hasta t0
     lider: str  # etiqueta del equipo del líder
 
 

@@ -1,0 +1,576 @@
+"""API REST + SSE entre el servidor local y la interfaz (contrato B4; plan, sección 7).
+
+* Toda acción que cambia datos exige la cabecera `X-Perfil` (ci, ayudante_general u operador_rf;
+  sin contraseña, D14, SW-UI-02) y queda en la bitácora con hora y perfil, en la misma transacción
+  que el cambio (los repositorios de db/ lo garantizan).
+* Después de cada acción, el procesador vuelve a leer la BD y compone la foto: el cambio sale por
+  SSE con su seq antes de que la respuesta llegue al cliente, y la respuesta trae ese `seq`.
+* Errores: `{"detail": {"codigo": ..., "mensaje": ...}}`. 400 sin perfil válido, 404 si no existe,
+  409 si viola una regla (D31, D49, D59…), 422 si el cuerpo no es válido.
+* La hora de cada acción es la del reloj del servidor (inyectado: las pruebas usan uno falso).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated, Any
+
+import aiosqlite
+from fastapi import APIRouter, Body, FastAPI, Header, Request
+from fastapi.exceptions import HTTPException
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field, StrictBool
+
+from .. import config
+from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, cuadrillas, incidentes, personal
+from ..db.cuadrillas import CuadrillasDesplegadas
+from ..db.modelos import ConfirmadoPor, Perfil, TipoDispositivo, TipoIncidente
+from ..engine.motor import Estado
+from ..geo.utm import a_utm, centroide
+from ..ingest.procesador import Procesador
+from .difusion import Difusor, MonitorEnlace
+from .entidades import Entidad, hora, parametros_interfaz
+
+router = APIRouter(prefix="/api")
+
+
+# --- Contexto y errores ---------------------------------------------------------------------
+
+
+@dataclass
+class Contexto:
+    parametros: config.Parametros
+    bd: BaseDatos
+    procesador: Procesador
+    difusor: Difusor
+    monitor: MonitorEnlace
+    reloj: Callable[[], datetime]
+    demo: bool
+
+
+def error(status: int, codigo: str, mensaje: str, **extra: Any) -> HTTPException:
+    return HTTPException(status, detail={"codigo": codigo, "mensaje": mensaje, **extra})
+
+
+def contexto(request: Request) -> Contexto:
+    ctx: Contexto | None = getattr(request.app.state, "api", None)
+    if ctx is None:
+        raise error(503, "sin_servidor", "el servidor no tiene base de datos abierta")
+    return ctx
+
+
+def exigir_perfil(x_perfil: str | None) -> Perfil:
+    """Cabecera X-Perfil: obligatoria en toda acción que cambia datos (SIS-CON-09, SW-ASG-04)."""
+    if not x_perfil:
+        raise error(400, "sin_perfil", "falta la cabecera X-Perfil (ci, ayudante_general u operador_rf)")
+    try:
+        return Perfil(x_perfil.strip())
+    except ValueError:
+        raise error(400, "perfil_desconocido", f"perfil desconocido: {x_perfil!r}") from None
+
+
+XPerfil = Annotated[str | None, Header(alias="X-Perfil")]
+
+
+async def accion[T](ctx: Contexto, fn: Callable[[aiosqlite.Connection, datetime], Awaitable[T]]) -> T:
+    """Ejecuta una acción en una transacción con la hora del servidor y publica el cambio."""
+    ts = ctx.reloj()
+    async with ctx.bd.escribir() as tx:
+        r = await fn(tx, ts)
+    await ctx.procesador.refrescar()
+    return r
+
+
+async def _incidente_abierto(c: aiosqlite.Connection) -> int:
+    inc = await incidentes.abierto(c)
+    if inc is None:
+        raise error(409, "sin_incidente", "no hay un incidente abierto")
+    return inc.id
+
+
+async def _cuadrilla_del_incidente(c: aiosqlite.Connection, cuadrilla_id: int) -> int:
+    """La cuadrilla debe ser vigente y del incidente abierto. Devuelve el id del incidente."""
+    inc = await _incidente_abierto(c)
+    cu = await cuadrillas.obtener(c, cuadrilla_id)
+    if cu is None or cu.incidente_id != inc or cu.disuelta is not None:
+        raise error(404, "cuadrilla_desconocida", f"no hay una cuadrilla vigente {cuadrilla_id} en el incidente abierto")
+    return inc
+
+
+async def _exigir_asignados(c: aiosqlite.Connection, incidente_id: int, bomberos: list[int]) -> None:
+    """Solo se arman cuadrillas con bomberos enlazados en el incidente abierto."""
+    if not bomberos:
+        return
+    filas = await c.execute_fetchall(
+        "SELECT DISTINCT bombero_id FROM asignacion WHERE incidente_id = ? AND hasta IS NULL", (incidente_id,)
+    )
+    enlazados = {f[0] for f in filas}
+    faltan = [b for b in bomberos if b not in enlazados]
+    if faltan:
+        raise error(409, "bombero_sin_enlace", f"bomberos sin enlace en el incidente abierto: {faltan}")
+
+
+def instalar_errores(app: FastAPI) -> None:
+    @app.exception_handler(ErrorDatos)
+    async def _error_datos(request: Request, e: ErrorDatos) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": {"codigo": "conflicto", "mensaje": str(e)}})
+
+
+# --- Lectura y tiempo real ------------------------------------------------------------------
+
+
+@router.get("/estado")
+def estado(request: Request) -> dict[str, Any]:
+    """Foto completa (entidades) con su seq (B4)."""
+    ctx = contexto(request)
+    return {**ctx.difusor.foto(), "demo": ctx.demo, "parametros": parametros_interfaz(ctx.parametros)}
+
+
+def _salud(ctx: Contexto) -> dict[str, Any]:
+    ahora = ctx.reloj()
+    m = ctx.monitor
+    m.actualizar(ahora)
+
+    def edad(desde: datetime | None) -> float | None:
+        return None if desde is None else round(max(0.0, (ahora - desde).total_seconds()), 1)
+
+    ultimo = ctx.procesador.ultimo_paquete
+    return {
+        "ahora": hora(ahora),
+        "fuente": m.fuente,
+        "conectado": bool(m.conectado),
+        "desde": hora(m.desde),
+        "segundos_sin_enlace": None if m.conectado else edad(m.desde),
+        "ultimo_paquete": hora(ultimo),
+        "segundos_desde_ultimo_paquete": edad(ultimo),
+    }
+
+
+@router.get("/salud")
+def salud(request: Request) -> dict[str, Any]:
+    """Enlace gateway–servidor (SIS-INT-03): conectado y segundos desde el último paquete."""
+    ctx = contexto(request)
+    return {**_salud(ctx), "seq": ctx.difusor.seq, "clientes_sse": ctx.difusor.clientes}
+
+
+@router.get("/eventos")
+def eventos(
+    request: Request,
+    desde: str | None = None,
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+) -> StreamingResponse:
+    """SSE: cambios con `id: <instancia>:<seq>`; con Last-Event-ID (o `?desde=`) reenvía lo pendiente."""
+    ctx = contexto(request)
+
+    def pulso() -> dict[str, Any]:
+        return {"seq": ctx.difusor.seq, "instancia": ctx.difusor.instancia, "salud": _salud(ctx)}
+
+    return StreamingResponse(
+        ctx.difusor.flujo(last_event_id or desde, pulso_s=ctx.parametros.servidor.pulso_sse_s, pulso=pulso),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/bitacora")
+async def ver_bitacora(request: Request, incidente_id: int | None = None) -> list[dict[str, Any]]:
+    """Acciones con hora y perfil (D41). Por defecto, las del incidente abierto."""
+    ctx = contexto(request)
+    if incidente_id is None:
+        incidente_id = await _incidente_abierto(ctx.bd.lector)
+    elif await incidentes.obtener(ctx.bd.lector, incidente_id) is None:
+        raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
+    return [
+        {"id": e.id, "incidente_id": e.incidente_id, "ts": hora(e.ts), "perfil": e.perfil, "tipo": e.tipo, "detalle": e.detalle}
+        for e in await bitacora.listar(ctx.bd.lector, incidente_id)
+    ]
+
+
+# --- Incidente ------------------------------------------------------------------------------
+
+
+class AbrirIncidente(BaseModel):
+    nombre: str
+    tipo: TipoIncidente = TipoIncidente.FORESTAL
+    modo_sombra: StrictBool  # A3: se fija al abrir y no cambia
+    t_zona_min: int = Field(gt=0)  # tabla 4.1: lo fija el CI por incidente
+    t_rastro: str | None = None  # por defecto, [incidente].t_rastro_defecto
+
+
+class CambioIncidente(BaseModel):
+    t_zona_min: int | None = Field(default=None, gt=0)
+    t_rastro: str | None = None
+
+
+def _validar_t_rastro(ctx: Contexto, t_rastro: str | None) -> None:
+    opciones = ctx.parametros.incidente.t_rastro_opciones
+    if t_rastro is not None and t_rastro not in opciones:
+        raise error(422, "t_rastro_invalido", f"T_rastro debe ser una de {opciones}")
+
+
+@router.post("/incidentes", status_code=201)
+async def abrir_incidente(request: Request, cuerpo: AbrirIncidente, x_perfil: XPerfil = None) -> dict[str, Any]:
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    _validar_t_rastro(ctx, cuerpo.t_rastro)
+    if await incidentes.abierto(ctx.bd.lector) is not None:
+        raise error(409, "incidente_abierto", "ya hay un incidente abierto; ciérralo antes de abrir otro")
+    inc = await accion(
+        ctx,
+        lambda tx, ts: incidentes.abrir(
+            tx,
+            nombre=cuerpo.nombre,
+            tipo=cuerpo.tipo,
+            modo_sombra=cuerpo.modo_sombra,
+            t_zona_min=cuerpo.t_zona_min,
+            t_rastro=cuerpo.t_rastro or ctx.parametros.incidente.t_rastro_defecto,
+            ts=ts,
+            perfil=perfil,
+        ),
+    )
+    return {"id": inc, "seq": ctx.difusor.seq}
+
+
+async def _exigir_incidente_abierto(c: aiosqlite.Connection, incidente_id: int) -> None:
+    inc = await incidentes.obtener(c, incidente_id)
+    if inc is None:
+        raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
+    if inc.fin is not None:
+        raise error(409, "incidente_cerrado", f"el incidente {incidente_id} está cerrado")
+
+
+@router.patch("/incidentes/{incidente_id}")
+async def cambiar_incidente(
+    request: Request, incidente_id: int, cuerpo: CambioIncidente, x_perfil: XPerfil = None
+) -> dict[str, Any]:
+    """Cambia T_zona o T_rastro durante el incidente (P5). El modo sombra no se cambia (A3)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    _validar_t_rastro(ctx, cuerpo.t_rastro)
+    await _exigir_incidente_abierto(ctx.bd.lector, incidente_id)
+    await accion(
+        ctx,
+        lambda tx, ts: incidentes.cambiar_parametros(
+            tx, incidente_id, ts=ts, perfil=perfil, t_zona_min=cuerpo.t_zona_min, t_rastro=cuerpo.t_rastro
+        ),
+    )
+    return {"seq": ctx.difusor.seq}
+
+
+class CerrarIncidente(BaseModel):
+    replegar: list[int] = []  # cuadrillas desplegadas que el operador confirmó replegar (D59)
+
+
+def aviso_cuadrillas(ctx: Contexto, ids: list[int]) -> list[Entidad]:
+    """Lo que el operador ve antes de confirmar (D59): hora de despliegue, integrantes, tarea y
+    zona aproximada (centro de las últimas posiciones de sus integrantes, en UTM)."""
+    foto = ctx.procesador.foto
+    g = ctx.parametros.geo
+    aviso = []
+    for c in foto.cuadrillas:
+        if c.cuadrilla.id not in ids:
+            continue
+        filas = [b for b in foto.bomberos if b.cuadrilla_id == c.cuadrilla.id]
+        posiciones = [(b.nodo.posicion.lat, b.nodo.posicion.lon) for b in filas if b.nodo and b.nodo.posicion]
+        centro = centroide(posiciones)
+        zona = None
+        if centro is not None:
+            u = a_utm(centro[0], centro[1], g.zona_utm, g.hemisferio)
+            zona = {"utm": {"zona": u.zona, "letra": u.letra, "este": u.este, "norte": u.norte}, "posiciones": len(posiciones)}
+        aviso.append(
+            {
+                "id": c.cuadrilla.id,
+                "nombre": c.cuadrilla.nombre,
+                "tarea": c.tarea,
+                "desplegada_desde": hora(c.desplegada_desde),
+                "integrantes": [{"bombero_id": b.bombero_id, "nombre": b.nombre, "dispositivo_id": b.dispositivo_id} for b in filas],
+                "zona_aproximada": zona,
+            }
+        )
+    return aviso
+
+
+@router.post("/incidentes/{incidente_id}/cerrar")
+async def cerrar_incidente(
+    request: Request,
+    incidente_id: int,
+    cuerpo: Annotated[CerrarIncidente | None, Body()] = None,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Cierra el incidente. No con maydays sin cerrar (D49, A27). Si hay cuadrillas desplegadas,
+    responde 409 `cuadrillas_desplegadas` con el aviso; al reenviar con `replegar` (sus ids), cada
+    despliegue se cierra a la hora del cierre (D59). La exportación y la retención llegan en P7."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    await _exigir_incidente_abierto(ctx.bd.lector, incidente_id)
+    pendientes = [a.id for a in await alarmas.abiertas(ctx.bd.lector)]
+    if pendientes:
+        raise error(
+            409,
+            "maydays_sin_cerrar",
+            "no se puede cerrar el incidente con maydays sin cerrar; ciérralos con 'Emergencia superada' (D49)",
+            alarmas=pendientes,
+        )
+    replegar = [] if cuerpo is None else cuerpo.replegar
+    try:
+        await accion(ctx, lambda tx, ts: incidentes.cerrar(tx, incidente_id, ts=ts, perfil=perfil, replegar=replegar))
+    except CuadrillasDesplegadas as e:
+        raise error(409, "cuadrillas_desplegadas", str(e), cuadrillas=aviso_cuadrillas(ctx, e.cuadrilla_ids)) from None
+    return {"seq": ctx.difusor.seq}
+
+
+# --- Enlaces --------------------------------------------------------------------------------
+
+
+class NuevoEnlace(BaseModel):
+    dispositivo_id: str
+    nombre: str  # texto libre, escrito en el momento (SW-ASG-02)
+    rol: str | None = None
+    reasignar: StrictBool = False  # confirmar que el equipo pasa de otro bombero a este
+
+
+def avisos_enlace(ctx: Contexto, dispositivo_id: str) -> list[str]:
+    """Antes del despliegue (SIS-CON-07, SW-INT-03): batería baja, sin reporte y la clave del gateway
+    (campo provisorio del latido, A22, PV)."""
+    fila = next((b for b in ctx.procesador.foto.bomberos if b.dispositivo_id == dispositivo_id), None)
+    if fila is None:
+        return []
+    avisos = []
+    if Estado.SIN_REPORTE in fila.calculado.condiciones:
+        avisos.append("sin_reporte")
+    if Estado.BATERIA_BAJA in fila.calculado.condiciones:
+        avisos.append("bateria_baja")
+    clave = None if fila.nodo is None else fila.nodo.tiene_clave_gw
+    if clave is False:
+        avisos.append("sin_clave_gateway")
+    elif clave is None:
+        avisos.append("clave_gateway_sin_informar")
+    return avisos
+
+
+@router.post("/enlaces", status_code=201)
+async def enlazar(request: Request, cuerpo: NuevoEnlace, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Enlaza un wearable con un bombero (nombre libre) en el incidente abierto y avisa si la batería
+    está baja, si no reporta o si le falta la clave del gateway (no impide el enlace, D32)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+
+    async def enlazar_tx(tx: aiosqlite.Connection, ts: datetime) -> tuple[str, int, int]:
+        # Las verificaciones van dentro de la transacción: dos enlaces simultáneos del mismo equipo
+        # no pueden saltarse la confirmación de `reasignar`.
+        inc = await _incidente_abierto(tx)
+        d = await personal.obtener_dispositivo(tx, cuerpo.dispositivo_id)
+        if d is None:
+            raise error(404, "equipo_desconocido", f"equipo desconocido: {cuerpo.dispositivo_id!r}")
+        if d.tipo != TipoDispositivo.WEARABLE:
+            raise error(409, "no_es_wearable", f"{d.id} es un {d.tipo}: solo se enlazan wearables a un bombero")
+        previa = await incidentes.asignacion_abierta(tx, inc, d.id)
+        if previa is not None and not cuerpo.reasignar:
+            b = await personal.obtener_bombero(tx, previa.bombero_id)
+            raise error(
+                409,
+                "equipo_asignado",
+                f"{d.id} está enlazado con {b.nombre if b else previa.bombero_id}: confirma con reasignar",
+                bombero_id=previa.bombero_id,
+            )
+        bombero = await personal.crear_bombero(tx, cuerpo.nombre, cuerpo.rol)
+        asignacion = await incidentes.asignar(
+            tx, incidente_id=inc, bombero_id=bombero, dispositivo_id=d.id, ts=ts, perfil=perfil
+        )
+        return d.id, bombero, asignacion
+
+    dispositivo_id, bombero_id, asignacion_id = await accion(ctx, enlazar_tx)
+    return {
+        "bombero_id": bombero_id,
+        "asignacion_id": asignacion_id,
+        "avisos": avisos_enlace(ctx, dispositivo_id),
+        "seq": ctx.difusor.seq,
+    }
+
+
+@router.delete("/enlaces/{dispositivo_id}")
+async def desenlazar(request: Request, dispositivo_id: str, x_perfil: XPerfil = None) -> dict[str, Any]:
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    a = await incidentes.asignacion_abierta(ctx.bd.lector, inc, dispositivo_id)
+    if a is None:
+        raise error(404, "sin_enlace", f"{dispositivo_id} no está enlazado en el incidente abierto")
+    await accion(ctx, lambda tx, ts: incidentes.cerrar_asignacion(tx, a.id, ts=ts, perfil=perfil))
+    return {"seq": ctx.difusor.seq}
+
+
+# --- Cuadrillas -----------------------------------------------------------------------------
+
+
+class NuevaCuadrilla(BaseModel):
+    nombre: str
+    miembros: list[int] = []
+    lider_bombero_id: int | None = None
+    tarea: str | None = None
+    unidad_sci: str | None = None
+
+
+class CambioCuadrilla(BaseModel):
+    agregar: list[int] = []
+    retirar: list[int] = []
+    lider_bombero_id: int | None = None  # presente y null: quita el líder
+    tarea: str | None = None
+
+
+class OrdenCuadrillas(BaseModel):
+    cuadrillas: list[int]
+
+
+@router.post("/cuadrillas", status_code=201)
+async def crear_cuadrilla(request: Request, cuerpo: NuevaCuadrilla, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Arma una cuadrilla (SW-ASG-01). Queda al final de la lista (D57) y replegada (D56)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    await _exigir_asignados(ctx.bd.lector, inc, [*cuerpo.miembros, *filter(None, [cuerpo.lider_bombero_id])])
+    cuadrilla_id = await accion(
+        ctx,
+        lambda tx, ts: cuadrillas.crear(
+            tx,
+            incidente_id=inc,
+            nombre=cuerpo.nombre,
+            miembros=cuerpo.miembros,
+            lider_bombero_id=cuerpo.lider_bombero_id,
+            tarea=cuerpo.tarea,
+            unidad_sci=cuerpo.unidad_sci,
+            ts=ts,
+            perfil=perfil,
+        ),
+    )
+    return {"id": cuadrilla_id, "seq": ctx.difusor.seq}
+
+
+# PUT /cuadrillas/orden va antes de las rutas con {cuadrilla_id} para que "orden" no se lea como id.
+@router.put("/cuadrillas/orden")
+async def ordenar_cuadrillas(request: Request, cuerpo: OrdenCuadrillas, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """El CI fija el orden de la lista (D57): todas las cuadrillas vigentes, cada una una vez."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    await accion(ctx, lambda tx, ts: cuadrillas.reordenar(tx, inc, cuerpo.cuadrillas, ts=ts, perfil=perfil))
+    return {"seq": ctx.difusor.seq}
+
+
+@router.patch("/cuadrillas/{cuadrilla_id}")
+async def cambiar_cuadrilla(
+    request: Request, cuadrilla_id: int, cuerpo: CambioCuadrilla, x_perfil: XPerfil = None
+) -> dict[str, Any]:
+    """Integrantes, líder y tarea, en una sola transacción y conservando el historial (SW-ASG-03, 04)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
+    await _exigir_asignados(ctx.bd.lector, inc, cuerpo.agregar)
+    cambia_lider = "lider_bombero_id" in cuerpo.model_fields_set
+
+    async def cambiar(tx: aiosqlite.Connection, ts: datetime) -> None:
+        for b in dict.fromkeys(cuerpo.agregar):
+            await cuadrillas.agregar_miembro(tx, cuadrilla_id, b, ts=ts, perfil=perfil)
+        for b in dict.fromkeys(cuerpo.retirar):
+            await cuadrillas.retirar_miembro(tx, cuadrilla_id, b, ts=ts, perfil=perfil)
+        if cambia_lider:
+            await cuadrillas.cambiar_lider(tx, cuadrilla_id, cuerpo.lider_bombero_id, ts=ts, perfil=perfil)
+        if cuerpo.tarea is not None:
+            await cuadrillas.cambiar_tarea(tx, cuadrilla_id, cuerpo.tarea, ts=ts, perfil=perfil)
+
+    await accion(ctx, cambiar)
+    return {"seq": ctx.difusor.seq}
+
+
+@router.post("/cuadrillas/{cuadrilla_id}/desplegar")
+async def desplegar(request: Request, cuadrilla_id: int, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Inicio del tiempo desplegado de la cuadrilla y de sus integrantes (D56); parte de cero (D58)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
+    despliegue_id = await accion(ctx, lambda tx, ts: cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil))
+    return {"despliegue_id": despliegue_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/cuadrillas/{cuadrilla_id}/replegar")
+async def replegar(request: Request, cuadrilla_id: int, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Fin del despliegue en curso (D56); queda en el registro de despliegues (D58)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
+    await accion(ctx, lambda tx, ts: cuadrillas.replegar(tx, cuadrilla_id, ts=ts, perfil=perfil))
+    return {"seq": ctx.difusor.seq}
+
+
+# --- Alarmas (D31) --------------------------------------------------------------------------
+
+
+class CierreAlarma(BaseModel):
+    confirmado_por: ConfirmadoPor
+    confirmado_texto: str | None = None
+
+
+async def _exigir_alarma(c: aiosqlite.Connection, alarma_id: int) -> None:
+    a = await alarmas.obtener(c, alarma_id)
+    if a is None:
+        raise error(404, "alarma_desconocida", f"alarma desconocida: {alarma_id}")
+    if a.ts_cierre is not None:
+        raise error(409, "alarma_cerrada", f"la alarma {alarma_id} ya está cerrada")
+
+
+@router.post("/alarmas/{alarma_id}/reconocer")
+async def reconocer(request: Request, alarma_id: int, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Registra hora y perfil (SIS-CON-09). No cierra la alarma (SIS-CON-11)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    await _exigir_alarma(ctx.bd.lector, alarma_id)
+    nueva = await accion(ctx, lambda tx, ts: alarmas.reconocer(tx, alarma_id, ts=ts, perfil=perfil))
+    return {"reconocida": nueva, "seq": ctx.difusor.seq}
+
+
+@router.post("/alarmas/{alarma_id}/cerrar")
+async def cerrar_alarma(request: Request, alarma_id: int, cuerpo: CierreAlarma, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """"Emergencia superada" (SIS-CON-11): solo con "Confirmado por"; "otro" exige texto."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    if cuerpo.confirmado_por is ConfirmadoPor.OTRO and not (cuerpo.confirmado_texto or "").strip():
+        raise error(422, "confirmado_texto_requerido", "'Confirmado por: otro' exige un texto")
+    await _exigir_alarma(ctx.bd.lector, alarma_id)
+    await accion(
+        ctx,
+        lambda tx, ts: alarmas.cerrar(
+            tx,
+            alarma_id,
+            confirmado_por=cuerpo.confirmado_por,
+            confirmado_texto=cuerpo.confirmado_texto,
+            ts=ts,
+            perfil=perfil,
+        ),
+    )
+    return {"seq": ctx.difusor.seq}
+
+
+# --- Nodo no identificado (D47) -------------------------------------------------------------
+
+
+class Identificacion(BaseModel):
+    dispositivo_id: str  # etiqueta impresa: un equipo registrado o uno nuevo
+    tipo: TipoDispositivo | None = None  # solo para un equipo nuevo
+    hw_version: str | None = None
+
+
+def leer_node_id(texto: str) -> int:
+    """Acepta el formato de Meshtastic (!0badcafe) o el número decimal."""
+    try:
+        valor = int(texto[1:], 16) if texto.startswith("!") else int(texto)
+    except ValueError:
+        raise error(422, "node_id_invalido", f"node_id inválido: {texto!r}") from None
+    if not 0 <= valor <= 0xFFFF_FFFF:
+        raise error(422, "node_id_invalido", f"node_id fuera de rango: {texto!r}")
+    return valor
+
+
+@router.post("/nodos/{node_id}/identificar")
+async def identificar(request: Request, node_id: str, cuerpo: Identificacion, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """"Identificar nodo" (D47): un equipo registrado cuyo node_id cambió, o un equipo nuevo."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    nid = leer_node_id(node_id)
+    if nid not in ctx.procesador.nodos:
+        raise error(404, "nodo_desconocido", f"no llegó ningún paquete de {node_id}")
+    await accion(
+        ctx,
+        lambda tx, ts: personal.identificar_nodo(
+            tx, nid, cuerpo.dispositivo_id, ts=ts, perfil=perfil, tipo=cuerpo.tipo, hw_version=cuerpo.hw_version
+        ),
+    )
+    return {"seq": ctx.difusor.seq}

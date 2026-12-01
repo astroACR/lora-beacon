@@ -28,9 +28,11 @@ def test_sin_compilar_avisa(tmp_path):
     assert "npm run build" in r.text
 
 
-def test_sin_rutas_demo_en_p0(tmp_path):
-    # Las rutas /api/demo/* existen solo con --demo (A18), que llega en fases posteriores.
-    rutas = [getattr(r, "path", "") for r in crear_app(config.cargar(), tmp_path).routes]
+def test_sin_rutas_demo_sin_el_modo_demo(tmp_path):
+    # Las rutas /api/demo/* existen solo con --demo (A18). app.routes no muestra las rutas de un
+    # router incluido (FastAPI 0.165), así que se listan desde OpenAPI (ver también test_api.py).
+    rutas = crear_app(config.cargar(), tmp_path).openapi()["paths"]
+    assert "/api/estado" in rutas
     assert not any(r.startswith("/api/demo") for r in rutas)
 
 
