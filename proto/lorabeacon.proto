@@ -1,0 +1,81 @@
+// LoRa Beacon: mensajes propios del puerto privado. Formato 1.
+// Aprobado por el autor el 01-12-2026 (D60, D61 y D62 de la ERS; contrato de D51).
+//
+// Transporte: Meshtastic 2.7.26, portnum 300 (rango privado 256–511, D60).
+//   - Mayday y cancelación: mensaje directo al gateway con want_ack y SIN want_response
+//     (el gateway no tiene módulo para este puerto y respondería con un NAK), más difusión
+//     de respaldo en el canal privado (D28).
+//   - Latido, inmovilidad y térmica: difusión en el canal privado.
+// Generación: nanopb en el firmware; protobuf en el servidor (P8).
+// Cambiar un campo o su significado exige subir `formato` y una decisión nueva en el Anexo F.
+syntax = "proto3";
+
+package lorabeacon;
+
+// Sobre común a todos los mensajes del puerto. Un paquete lleva exactamente un cuerpo.
+message Paquete {
+  // Versión del formato. Esta definición es la 1. Si llega un formato mayor, el servidor
+  // intenta decodificarlo igual y lo registra: nunca descarta un mayday por la versión.
+  uint32 formato = 1;
+  // Hora de envío: UTC, segundos desde 1970. 0 = el nodo no tiene una hora válida (D51).
+  fixed32 ts_tx = 2;
+  oneof cuerpo {
+    Mayday mayday = 3;
+    Cancelacion cancelacion = 4;
+    Latido latido = 5;
+    Inmovilidad inmovilidad = 6;
+    Termica termica = 7;
+  }
+}
+
+// Última posición conocida (D51). Ausente = el nodo no tuvo un fix desde que arrancó.
+message Posicion {
+  sfixed32 lat_i = 1;   // grados × 1e7, WGS-84 (igual que meshtastic.Position.latitude_i)
+  sfixed32 lon_i = 2;   // grados × 1e7, WGS-84
+  sint32 alt_m = 3;     // metros sobre el nivel del mar
+  fixed32 ts_fix = 4;   // hora del fix, UTC en segundos; 0 = sin hora
+}
+
+message Mayday {
+  fixed32 mayday_id = 1;      // aleatorio por activación, nunca 0 (D50)
+  Posicion ultima_pos = 2;
+  uint32 n_envio = 3;         // 0 = primer envío; +1 en cada repetición del firmware cada T_latido
+}
+
+message Cancelacion {
+  fixed32 mayday_id = 1;      // el de la activación que cancela (D50)
+  Posicion ultima_pos = 2;    // D51
+  uint32 n_envio = 3;         // 0 = primer envío; +1 en cada repetición
+}
+
+enum Modo {
+  MODO_DESCONOCIDO = 0;
+  WEARABLE = 1;
+  REPETIDOR = 2;
+  GATEWAY = 3;
+}
+
+enum EstadoLocal {
+  ESTADO_SIN_DATO = 0;        // nodo sin acelerómetro (infraestructura) o aún sin lectura
+  EN_MOVIMIENTO = 1;
+  QUIETO = 2;                 // sin movimiento, aún sin cumplir T_inmovil
+  INMOVIL = 3;                // cumplió T_inmovil (D55)
+}
+
+message Latido {
+  Modo modo = 1;
+  EstadoLocal estado = 2;
+  uint32 contador = 3;            // 0 en el primer latido tras arrancar; +1 por latido. Si baja, hubo reinicio
+  bool clave_gateway = 4;         // tiene el node_id y la clave pública del gateway (SW-INT-03)
+  fixed32 mayday_activo = 5;      // id del mayday activo, solo mientras no esté cancelado; 0 = ninguno (D51)
+  optional sint32 temp_dc = 6;    // temperatura interna en décimas de °C; ausente = sin sensor (D61)
+}
+
+message Inmovilidad {
+  uint32 seg_quieto = 1;      // segundos sin movimiento al enviar (>= T_inmovil); sirve sin hora válida
+  fixed32 ts_inicio = 2;      // UTC del último movimiento; 0 = sin hora
+}
+
+message Termica {
+  sint32 temp_dc = 1;         // temperatura interna en décimas de °C, al superar U_term
+}

@@ -6,7 +6,7 @@
 * Después de cada acción, el procesador vuelve a leer la BD y compone la foto: el cambio sale por
   SSE con su seq antes de que la respuesta llegue al cliente, y la respuesta trae ese `seq`.
 * Errores: `{"detail": {"codigo": ..., "mensaje": ...}}`. 400 sin perfil válido, 404 si no existe,
-  409 si viola una regla (D31, D49, D59…), 422 si el cuerpo no es válido.
+  409 si viola una regla (D31, D49, D59, D63…), 422 si el cuerpo no es válido.
 * La hora de cada acción es la del reloj del servidor (inyectado: las pruebas usan uno falso).
 """
 
@@ -26,12 +26,12 @@ from pydantic import BaseModel, Field, StrictBool
 from .. import config
 from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, cuadrillas, incidentes, personal
 from ..db.cuadrillas import CuadrillasDesplegadas
-from ..db.modelos import ConfirmadoPor, Perfil, TipoDispositivo, TipoIncidente
+from ..db.modelos import ConfirmadoPor, MotivoDesenlace, Perfil, TipoDispositivo, TipoIncidente
 from ..engine.motor import Estado
 from ..geo.utm import a_utm, centroide
 from ..ingest.procesador import Procesador
 from .difusion import Difusor, MonitorEnlace
-from .entidades import Entidad, hora, parametros_interfaz
+from .entidades import Entidad, Serializador, hora, parametros_interfaz
 
 router = APIRouter(prefix="/api")
 
@@ -113,6 +113,11 @@ async def _exigir_asignados(c: aiosqlite.Connection, incidente_id: int, bomberos
 
 
 def instalar_errores(app: FastAPI) -> None:
+    @app.exception_handler(incidentes.MaydayAbierto)
+    async def _mayday_abierto(request: Request, e: incidentes.MaydayAbierto) -> JSONResponse:
+        detalle = {"codigo": "mayday_abierto", "mensaje": str(e), "alarmas": e.alarma_ids}
+        return JSONResponse(status_code=409, content={"detail": detalle})
+
     @app.exception_handler(ErrorDatos)
     async def _error_datos(request: Request, e: ErrorDatos) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": {"codigo": "conflicto", "mensaje": str(e)}})
@@ -325,7 +330,19 @@ class NuevoEnlace(BaseModel):
     dispositivo_id: str
     nombre: str  # texto libre, escrito en el momento (SW-ASG-02)
     rol: str | None = None
-    reasignar: StrictBool = False  # confirmar que el equipo pasa de otro bombero a este
+    # Confirmar que el equipo deja a su bombero actual (desenlace por error de enlace, D63).
+    reasignar: StrictBool = False
+
+
+class Desenlace(BaseModel):
+    motivo: MotivoDesenlace  # obligatorio (D63)
+    detalle: str | None = None
+    confirmar: StrictBool = False  # tras el aviso de cuadrilla desplegada o sin reporte (D63)
+
+
+class CambioEquipo(BaseModel):
+    nuevo_dispositivo_id: str
+    detalle: str | None = None  # por ejemplo, "batería agotada"
 
 
 def avisos_enlace(ctx: Contexto, dispositivo_id: str) -> list[str]:
@@ -347,10 +364,47 @@ def avisos_enlace(ctx: Contexto, dispositivo_id: str) -> list[str]:
     return avisos
 
 
+def aviso_desenlace(ctx: Contexto, dispositivo_id: str) -> dict[str, Any] | None:
+    """D63, opción B: si el bombero está en una cuadrilla desplegada o SIN REPORTE, lo que el
+    operador ve antes de confirmar que sale de la lista. None si no hay nada que advertir."""
+    fila = next((b for b in ctx.procesador.foto.bomberos if b.dispositivo_id == dispositivo_id), None)
+    if fila is None:
+        return None
+    condiciones = []
+    if fila.desplegado_desde is not None:
+        condiciones.append("cuadrilla_desplegada")
+    if Estado.SIN_REPORTE in fila.calculado.condiciones:
+        condiciones.append("sin_reporte")
+    if not condiciones:
+        return None
+    nodo = fila.nodo
+    return {
+        "condiciones": condiciones,
+        "bombero_id": fila.bombero_id,
+        "nombre": fila.nombre,
+        "dispositivo_id": fila.dispositivo_id,
+        "estado": fila.calculado.estado.value,
+        "cuadrilla": fila.cuadrilla,
+        "desplegado_desde": hora(fila.desplegado_desde),
+        "ultimo_contacto": None if nodo is None else hora(nodo.ultimo_contacto),
+        "posicion": None if nodo is None else Serializador(ctx.parametros).posicion(nodo.posicion),
+    }
+
+
+async def _exigir_sin_mayday(c: aiosqlite.Connection, dispositivo_id: str) -> None:
+    abiertas = await incidentes.maydays_del_equipo(c, dispositivo_id)
+    if abiertas:
+        raise incidentes.MaydayAbierto(dispositivo_id, abiertas)
+
+
 @router.post("/enlaces", status_code=201)
 async def enlazar(request: Request, cuerpo: NuevoEnlace, x_perfil: XPerfil = None) -> dict[str, Any]:
     """Enlaza un wearable con un bombero (nombre libre) en el incidente abierto y avisa si la batería
-    está baja, si no reporta o si le falta la clave del gateway (no impide el enlace, D32)."""
+    está baja, si no reporta o si le falta la clave del gateway (no impide el enlace, D32).
+
+    Si el equipo ya es de otro bombero, responde 409 `equipo_asignado` con el aviso sobre esa
+    persona; con `reasignar` la desenlaza por error de enlace (D63) y enlaza a la nueva. Nunca con un
+    mayday abierto de ese equipo."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
 
     async def enlazar_tx(tx: aiosqlite.Connection, ts: datetime) -> tuple[str, int, int]:
@@ -363,14 +417,19 @@ async def enlazar(request: Request, cuerpo: NuevoEnlace, x_perfil: XPerfil = Non
         if d.tipo != TipoDispositivo.WEARABLE:
             raise error(409, "no_es_wearable", f"{d.id} es un {d.tipo}: solo se enlazan wearables a un bombero")
         previa = await incidentes.asignacion_abierta(tx, inc, d.id)
-        if previa is not None and not cuerpo.reasignar:
-            b = await personal.obtener_bombero(tx, previa.bombero_id)
-            raise error(
-                409,
-                "equipo_asignado",
-                f"{d.id} está enlazado con {b.nombre if b else previa.bombero_id}: confirma con reasignar",
-                bombero_id=previa.bombero_id,
-            )
+        if previa is not None:
+            await _exigir_sin_mayday(tx, d.id)
+            if not cuerpo.reasignar:
+                b = await personal.obtener_bombero(tx, previa.bombero_id)
+                raise error(
+                    409,
+                    "equipo_asignado",
+                    f"{d.id} está enlazado con {b.nombre if b else previa.bombero_id}: confirma con reasignar",
+                    bombero_id=previa.bombero_id,
+                    aviso=aviso_desenlace(ctx, d.id),
+                )
+            await incidentes.desenlazar(tx, inc, d.id, motivo=MotivoDesenlace.ERROR_DE_ENLACE, ts=ts, perfil=perfil,
+                                        detalle=f"reasignado a {cuerpo.nombre.strip()}")
         bombero = await personal.crear_bombero(tx, cuerpo.nombre, cuerpo.rol)
         asignacion = await incidentes.asignar(
             tx, incidente_id=inc, bombero_id=bombero, dispositivo_id=d.id, ts=ts, perfil=perfil
@@ -386,15 +445,54 @@ async def enlazar(request: Request, cuerpo: NuevoEnlace, x_perfil: XPerfil = Non
     }
 
 
-@router.delete("/enlaces/{dispositivo_id}")
-async def desenlazar(request: Request, dispositivo_id: str, x_perfil: XPerfil = None) -> dict[str, Any]:
-    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
-    inc = await _incidente_abierto(ctx.bd.lector)
-    a = await incidentes.asignacion_abierta(ctx.bd.lector, inc, dispositivo_id)
-    if a is None:
+async def _enlace_abierto(c: aiosqlite.Connection, dispositivo_id: str) -> int:
+    inc = await _incidente_abierto(c)
+    if await incidentes.asignacion_abierta(c, inc, dispositivo_id) is None:
         raise error(404, "sin_enlace", f"{dispositivo_id} no está enlazado en el incidente abierto")
-    await accion(ctx, lambda tx, ts: incidentes.cerrar_asignacion(tx, a.id, ts=ts, perfil=perfil))
-    return {"seq": ctx.difusor.seq}
+    return inc
+
+
+@router.post("/enlaces/{dispositivo_id}/desenlazar")
+async def desenlazar(request: Request, dispositivo_id: str, cuerpo: Desenlace, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """El bombero sale de la lista y de su cuadrilla (D63). Motivo obligatorio. Con un mayday sin
+    cerrar de ese equipo, 409 `mayday_abierto`: primero se cierra con "Emergencia superada". Si está
+    en una cuadrilla desplegada o SIN REPORTE, 409 `confirmar_desenlace` con el aviso; al reenviar
+    con `confirmar`, se desenlaza."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _enlace_abierto(ctx.bd.lector, dispositivo_id)
+    await _exigir_sin_mayday(ctx.bd.lector, dispositivo_id)
+    aviso = aviso_desenlace(ctx, dispositivo_id)
+    if aviso is not None and not cuerpo.confirmar:
+        raise error(
+            409,
+            "confirmar_desenlace",
+            f"{aviso['nombre']} sale de la lista y de su cuadrilla: confirma que ya no está en la zona",
+            aviso=aviso,
+        )
+    bombero_id, cuadrilla_id = await accion(
+        ctx,
+        lambda tx, ts: incidentes.desenlazar(
+            tx, inc, dispositivo_id, motivo=cuerpo.motivo, detalle=cuerpo.detalle, ts=ts, perfil=perfil
+        ),
+    )
+    return {"bombero_id": bombero_id, "cuadrilla_id": cuadrilla_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/enlaces/{dispositivo_id}/cambiar")
+async def cambiar_equipo(request: Request, dispositivo_id: str, cuerpo: CambioEquipo, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """El mismo bombero sigue con otro wearable (D63): conserva su cuadrilla, su rol de líder y su
+    tiempo desplegado. Con un mayday sin cerrar del equipo actual, 409 `mayday_abierto`."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _enlace_abierto(ctx.bd.lector, dispositivo_id)
+    if await personal.obtener_dispositivo(ctx.bd.lector, cuerpo.nuevo_dispositivo_id) is None:
+        raise error(404, "equipo_desconocido", f"equipo desconocido: {cuerpo.nuevo_dispositivo_id!r}")
+    await accion(
+        ctx,
+        lambda tx, ts: incidentes.cambiar_equipo(
+            tx, inc, dispositivo_id, cuerpo.nuevo_dispositivo_id, ts=ts, perfil=perfil, detalle=cuerpo.detalle
+        ),
+    )
+    return {"avisos": avisos_enlace(ctx, cuerpo.nuevo_dispositivo_id), "seq": ctx.difusor.seq}
 
 
 # --- Cuadrillas -----------------------------------------------------------------------------

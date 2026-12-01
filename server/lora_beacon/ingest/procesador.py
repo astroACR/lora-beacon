@@ -65,6 +65,7 @@ class Procesador:
         self._bomberos: dict[int, Bombero] = {}
         self._dispositivos: list[Dispositivo] = []
         self._asignaciones: list[Asignacion] = []
+        self._cerradas: list[Asignacion] = []
         self._cuadrillas: list[CuadrillaVigente] = []
         self._registrados: set[int] = set()
         self._foto: Foto | None = None
@@ -96,13 +97,16 @@ class Procesador:
         dispositivos = await personal.dispositivos(c)
         registrados = await personal.node_ids_registrados(c)
         asignaciones: list[Asignacion] = []
+        cerradas: list[Asignacion] = []
         vigentes: list[CuadrillaVigente] = []
         if incidente is not None:
-            asignaciones = await incidentes.asignaciones(c, incidente.id, solo_abiertas=True)
+            todas = await incidentes.asignaciones(c, incidente.id)
+            asignaciones = [a for a in todas if a.hasta is None]
+            cerradas = [a for a in todas if a.hasta is not None]  # último usuario de un equipo (D63)
             vigentes = await cuadrillas.vigentes(c, incidente.id)
         abiertas = await alarmas.abiertas(c)
         self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
-        self._asignaciones, self._cuadrillas, self._alarmas = asignaciones, vigentes, abiertas
+        self._asignaciones, self._cerradas, self._cuadrillas, self._alarmas = asignaciones, cerradas, vigentes, abiertas
         return self.evaluar()
 
     def evaluar(self) -> Foto:
@@ -118,6 +122,7 @@ class Procesador:
             alarmas=self._alarmas,
             nodos=self._nodos,
             node_ids_registrados=self._registrados,
+            asignaciones_cerradas=self._cerradas,
         )
         cambios = transiciones(self._foto, foto)
         self._foto = foto

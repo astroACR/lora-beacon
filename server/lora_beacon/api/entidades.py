@@ -4,7 +4,8 @@ Lo que la interfaz recibe es un mapa `clave → entidad`:
 
     incidente                     el incidente abierto (no está si no hay)
     salud                         enlace gateway–servidor (SIS-INT-03)
-    bombero:<id>:<equipo>         una fila de la lista por asignación abierta
+    bombero:<id>                  una fila de la lista por bombero enlazado (un equipo a la vez, D63;
+                                  la clave no cambia al cambiar de equipo)
     cuadrilla:<id>                cuadrillas vigentes, con su orden (D57) y despliegue (D56)
     alarma:<id>                   maydays sin cerrar (SIS-CON-02, D31)
     sin_enlazar:<equipo>          wearables registrados sin asignación que reportan (SW-ASG-05)
@@ -125,6 +126,8 @@ class Serializador:
             "bombero_id": v.bombero_id,
             "nombre": v.nombre,
             "cuadrilla": v.cuadrilla,
+            "ultimo_usuario": v.ultimo_usuario,  # D63: equipo ya sin enlace
+            "desenlazado": hora(v.desenlazado),
             "posicion": self.posicion(v.posicion),  # SIS-CON-02, SIS-UBI-07
             "ts_inicio": hora(a.ts_inicio),
             "ts_ack": hora(a.ts_ack),
@@ -158,7 +161,7 @@ class Serializador:
                 "t_rastro": inc.t_rastro,
             }
         for i, b in enumerate(foto.bomberos):
-            r[f"bombero:{b.bombero_id}:{b.dispositivo_id}"] = self.bombero(b, i)
+            r[f"bombero:{b.bombero_id}"] = self.bombero(b, i)
         for c in foto.cuadrillas:
             r[f"cuadrilla:{c.cuadrilla.id}"] = self.cuadrilla(c)
         for v in foto.alarmas:

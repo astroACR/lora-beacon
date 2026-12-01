@@ -178,6 +178,19 @@ async def _fijar_lider(
     )
 
 
+async def sacar(tx: aiosqlite.Connection, bombero_id: int, *, ts: datetime, perfil: str, motivo: str) -> int | None:
+    """Cierra la pertenencia vigente del bombero, si tiene una (al desenlazarlo, D63). Devuelve la
+    cuadrilla de la que salió. Si era el líder, la cuadrilla queda sin líder."""
+    exigir_tx(tx)
+    m = await _pertenencia_vigente(tx, bombero_id)
+    if m is None:
+        return None
+    cu = await obtener(tx, m.cuadrilla_id)
+    assert cu is not None
+    await _cerrar_pertenencia(tx, cu, m, ts=ts, perfil=perfil, motivo=motivo)
+    return cu.id
+
+
 async def cambiar_lider(
     tx: aiosqlite.Connection, cuadrilla_id: int, bombero_id: int | None, *, ts: datetime, perfil: str
 ) -> None:

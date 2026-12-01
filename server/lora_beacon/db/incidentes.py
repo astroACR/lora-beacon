@@ -10,7 +10,19 @@ import aiosqlite
 from . import bitacora, cuadrillas, tiempo
 from ._comun import exigir_tx, insertar, modificar, texto_no_vacio, todos, uno
 from .conexion import ErrorDatos
-from .modelos import Asignacion, Incidente, TipoBitacora, TipoIncidente, desde_fila
+from .modelos import Asignacion, Incidente, MotivoDesenlace, TipoBitacora, TipoDispositivo, TipoIncidente, desde_fila
+
+
+class MaydayAbierto(ErrorDatos):
+    """El equipo tiene un mayday sin cerrar: no se desenlaza ni se cambia hasta cerrarlo con
+    "Emergencia superada" (D63, D31). Una persona en emergencia no sale de la lista."""
+
+    def __init__(self, dispositivo_id: str, alarma_ids: list[int]) -> None:
+        self.alarma_ids = alarma_ids
+        lista = ", ".join(str(i) for i in alarma_ids)
+        super().__init__(
+            f"{dispositivo_id} tiene un mayday sin cerrar (alarmas {lista}): ciérralo con 'Emergencia superada' antes (D63)"
+        )
 
 # --- Incidente ----------------------------------------------------------------------------
 
@@ -185,15 +197,23 @@ async def asignar(
 ) -> int:
     """Enlaza un equipo con un bombero en el incidente abierto.
 
-    Si el equipo ya estaba asignado a otro bombero en este incidente, cierra esa asignación y
-    conserva el historial (D41: una sola asignación abierta por dispositivo)."""
+    Un equipo tiene a lo más un bombero y un bombero a lo más un equipo (D41, D63). Si el equipo ya
+    es de otro bombero, falla: antes hay que desenlazarlo (`desenlazar`, con su motivo y sus
+    reglas). Si el bombero ya tiene otro equipo, falla: eso es `cambiar_equipo`."""
     exigir_tx(tx)
     await _exigir_abierto(tx, incidente_id)
     previa = await asignacion_abierta(tx, incidente_id, dispositivo_id)
     if previa is not None:
         if previa.bombero_id == bombero_id:
             return previa.id
-        await cerrar_asignacion(tx, previa.id, ts=ts, perfil=perfil)
+        raise ErrorDatos(f"{dispositivo_id} está enlazado con otro bombero: desenlázalo antes (D63)")
+    otro = await uno(
+        tx,
+        "SELECT dispositivo_id FROM asignacion WHERE incidente_id = ? AND bombero_id = ? AND hasta IS NULL",
+        (incidente_id, bombero_id),
+    )
+    if otro is not None:
+        raise ErrorDatos(f"el bombero {bombero_id} ya tiene el equipo {otro['dispositivo_id']}: usa cambiar_equipo (D63)")
     nombre = await uno(tx, "SELECT nombre FROM bombero WHERE id = ?", (bombero_id,))
     asignacion_id = await insertar(
         tx,
@@ -216,7 +236,9 @@ async def asignar(
     return asignacion_id
 
 
-async def cerrar_asignacion(tx: aiosqlite.Connection, asignacion_id: int, *, ts: datetime, perfil: str) -> None:
+async def cerrar_asignacion(
+    tx: aiosqlite.Connection, asignacion_id: int, *, ts: datetime, perfil: str, detalle: dict[str, object] | None = None
+) -> None:
     exigir_tx(tx)
     fila = await uno(tx, "SELECT * FROM asignacion WHERE id = ?", (asignacion_id,))
     if fila is None:
@@ -231,8 +253,115 @@ async def cerrar_asignacion(tx: aiosqlite.Connection, asignacion_id: int, *, ts:
         ts=ts,
         perfil=perfil,
         tipo=TipoBitacora.ASIGNACION_CERRADA,
-        detalle={"asignacion_id": asignacion_id, "bombero_id": a.bombero_id, "dispositivo_id": a.dispositivo_id},
+        detalle={
+            "asignacion_id": asignacion_id,
+            "bombero_id": a.bombero_id,
+            "dispositivo_id": a.dispositivo_id,
+            **(detalle or {}),
+        },
     )
+
+
+async def maydays_del_equipo(c: aiosqlite.Connection, dispositivo_id: str) -> list[int]:
+    """Alarmas sin cerrar del equipo: las que ya tienen su etiqueta o vienen de su node_id actual."""
+    filas = await todos(
+        c,
+        "SELECT a.id FROM alarma a WHERE a.ts_cierre IS NULL AND (a.dispositivo_id = ? OR "
+        "(a.dispositivo_id IS NULL AND a.node_id = (SELECT node_id FROM dispositivo WHERE id = ?))) ORDER BY a.id",
+        (dispositivo_id, dispositivo_id),
+    )
+    return [f["id"] for f in filas]
+
+
+async def _exigir_enlace_sin_mayday(tx: aiosqlite.Connection, incidente_id: int, dispositivo_id: str) -> Asignacion:
+    await _exigir_abierto(tx, incidente_id)
+    a = await asignacion_abierta(tx, incidente_id, dispositivo_id)
+    if a is None:
+        raise ErrorDatos(f"{dispositivo_id} no está enlazado en el incidente {incidente_id}")
+    abiertas = await maydays_del_equipo(tx, dispositivo_id)
+    if abiertas:
+        raise MaydayAbierto(dispositivo_id, abiertas)
+    return a
+
+
+async def desenlazar(
+    tx: aiosqlite.Connection,
+    incidente_id: int,
+    dispositivo_id: str,
+    *,
+    motivo: MotivoDesenlace | str,
+    ts: datetime,
+    perfil: str,
+    detalle: str | None = None,
+) -> tuple[int, int | None]:
+    """Termina el enlace del equipo con su bombero (D63): el bombero sale de la lista y de su
+    cuadrilla a esta hora. Motivo obligatorio. Con un mayday sin cerrar de ese equipo, lanza
+    MaydayAbierto y no cambia nada. El aviso previo (cuadrilla desplegada, sin reporte) y su
+    confirmación los maneja la API, que conoce el estado del motor.
+
+    Devuelve el bombero y la cuadrilla de la que salió (None si no estaba en una)."""
+    exigir_tx(tx)
+    try:
+        motivo = MotivoDesenlace(motivo)
+    except ValueError:
+        raise ErrorDatos(f"motivo de desenlace desconocido: {motivo!r}") from None
+    a = await _exigir_enlace_sin_mayday(tx, incidente_id, dispositivo_id)
+    texto = (detalle or "").strip() or None
+    cuadrilla_id = await cuadrillas.sacar(tx, a.bombero_id, ts=ts, perfil=perfil, motivo=f"desenlazado: {motivo.value}")
+    await cerrar_asignacion(
+        tx, a.id, ts=ts, perfil=perfil, detalle={"motivo": motivo.value, "detalle": texto, "cuadrilla_id": cuadrilla_id}
+    )
+    return a.bombero_id, cuadrilla_id
+
+
+async def cambiar_equipo(
+    tx: aiosqlite.Connection,
+    incidente_id: int,
+    dispositivo_actual: str,
+    dispositivo_nuevo: str,
+    *,
+    ts: datetime,
+    perfil: str,
+    detalle: str | None = None,
+) -> int:
+    """El mismo bombero sigue con otro wearable (D63): en el mismo instante se cierra el enlace del
+    equipo actual y se abre el del nuevo. No cambian su cuadrilla, su rol de líder ni su tiempo
+    desplegado. El equipo anterior queda libre. Con un mayday sin cerrar del equipo actual, lanza
+    MaydayAbierto. Devuelve la asignación nueva."""
+    exigir_tx(tx)
+    a = await _exigir_enlace_sin_mayday(tx, incidente_id, dispositivo_actual)
+    fila = await uno(tx, "SELECT tipo FROM dispositivo WHERE id = ?", (dispositivo_nuevo,))
+    if fila is None:
+        raise ErrorDatos(f"equipo desconocido: {dispositivo_nuevo!r}")
+    if fila["tipo"] != TipoDispositivo.WEARABLE:
+        raise ErrorDatos(f"{dispositivo_nuevo} es un {fila['tipo']}: solo se enlazan wearables a un bombero")
+    if await asignacion_abierta(tx, incidente_id, dispositivo_nuevo) is not None:
+        raise ErrorDatos(f"{dispositivo_nuevo} ya está enlazado: desenlázalo antes (D63)")
+    t = tiempo.a_texto(ts)
+    await modificar(tx, "UPDATE asignacion SET hasta = ? WHERE id = ?", (t, a.id))
+    nueva = await insertar(
+        tx,
+        "INSERT INTO asignacion (incidente_id, bombero_id, dispositivo_id, desde) VALUES (?, ?, ?, ?)",
+        (incidente_id, a.bombero_id, dispositivo_nuevo, t),
+    )
+    nombre = await uno(tx, "SELECT nombre FROM bombero WHERE id = ?", (a.bombero_id,))
+    await bitacora.registrar(
+        tx,
+        incidente_id=incidente_id,
+        ts=ts,
+        perfil=perfil,
+        tipo=TipoBitacora.EQUIPO_CAMBIADO,
+        detalle={
+            "bombero_id": a.bombero_id,
+            "nombre": None if nombre is None else nombre["nombre"],
+            "antes": dispositivo_actual,
+            "despues": dispositivo_nuevo,
+            "asignacion_cerrada": a.id,
+            "asignacion_nueva": nueva,
+            "detalle": (detalle or "").strip() or None,
+        },
+    )
+    return nueva
 
 
 async def asignacion_abierta(c: aiosqlite.Connection, incidente_id: int, dispositivo_id: str) -> Asignacion | None:

@@ -99,7 +99,8 @@ ACCIONES = [
     ("patch", "/api/incidentes/1", {"t_zona_min": 90}),
     ("post", "/api/incidentes/1/cerrar", None),
     ("post", "/api/enlaces", {"dispositivo_id": "LB-01", "nombre": "P. Rojas"}),
-    ("delete", "/api/enlaces/LB-01", None),
+    ("post", "/api/enlaces/LB-01/desenlazar", {"motivo": "sale_del_incidente"}),
+    ("post", "/api/enlaces/LB-01/cambiar", {"nuevo_dispositivo_id": "LB-02"}),
     ("post", "/api/cuadrillas", {"nombre": "C1"}),
     ("patch", "/api/cuadrillas/1", {"tarea": "x"}),
     ("put", "/api/cuadrillas/orden", {"cuadrillas": [1]}),
@@ -186,10 +187,13 @@ def test_sw_asg_05_enlaces_rechazados_y_reasignacion_confirmada(cliente):
     assert d["bombero_id"] == rojas and "P. Rojas" in d["mensaje"]
     ok(cliente.post("/api/enlaces", json={"dispositivo_id": "LB-01", "nombre": "A. Pérez", "reasignar": True}, headers=CI), 201)
     assert [b["nombre"] for b in de_tipo(cliente, "bombero")] == ["A. Pérez"]
+    cerrada = next(e for e in bitacora(cliente) if e["tipo"] == TipoBitacora.ASIGNACION_CERRADA)
+    assert cerrada["detalle"]["motivo"] == "error_de_enlace"  # D63
 
-    ok(cliente.delete("/api/enlaces/LB-01", headers=RF))
+    radio(cliente, ev(NODOS["LB-01"], "latido"))  # reporta: sin aviso que confirmar
+    ok(cliente.post("/api/enlaces/LB-01/desenlazar", json={"motivo": "sale_del_incidente"}, headers=RF))
     assert de_tipo(cliente, "bombero") == []
-    falla(cliente.delete("/api/enlaces/LB-01", headers=CI), 404, "sin_enlace")
+    falla(cliente.post("/api/enlaces/LB-01/desenlazar", json={"motivo": "sale_del_incidente"}, headers=CI), 404, "sin_enlace")
     tipos = [(e["tipo"], e["perfil"]) for e in bitacora(cliente)]
     assert tipos[-1] == (TipoBitacora.ASIGNACION_CERRADA, "operador_rf")
     abierta = next(e for e in bitacora(cliente) if e["tipo"] == TipoBitacora.ASIGNACION_ABIERTA)

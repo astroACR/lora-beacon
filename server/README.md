@@ -52,7 +52,7 @@ Rutas en `docs/plan-prototipo-ci.md`, sección 7. Resumen:
 - `GET /api/estado`: la foto como mapa `clave → entidad` (`incidente`, `salud`, `bombero:…`, `cuadrilla:…`, `alarma:…`, `sin_enlazar:…`, `no_identificado:…`, `infra:…`), con `seq`, `instancia`, `ahora` y los parámetros que muestra la interfaz. Las entidades llevan horas, no edades: la interfaz calcula la antigüedad contra `ahora`.
 - `GET /api/eventos` (SSE): `cambios` con `id: <instancia>:<seq>` (`upsert` y `quitar`), `foto` al conectar sin id o cuando el historial no cubre lo pendiente, y `pulso` cada `[servidor].pulso_sse_s`. Al reconectar, el navegador manda `Last-Event-ID` solo (también vale `?desde=`).
 - `GET /api/salud`: enlace gateway–servidor (SIS-INT-03).
-- Acciones (`POST`, `PATCH`, `PUT`, `DELETE`): exigen la cabecera `X-Perfil` (`ci`, `ayudante_general` u `operador_rf`) y quedan en la bitácora (`GET /api/bitacora`). Errores: `{"detail": {"codigo", "mensaje"}}`.
+- Acciones (`POST`, `PATCH`, `PUT`): exigen la cabecera `X-Perfil` (`ci`, `ayudante_general` u `operador_rf`) y quedan en la bitácora (`GET /api/bitacora`). Errores: `{"detail": {"codigo", "mensaje"}}`.
 - `/api/demo/*`: solo con `--demo` (DATOS SIMULADOS).
 
 Ejemplo con el modo demo corriendo:

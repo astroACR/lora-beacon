@@ -266,12 +266,18 @@ async def test_cerrar_incidente_cierra_asignaciones_y_cuadrillas(bd):
 async def test_d41_una_asignacion_abierta_por_dispositivo_y_reasignar_conserva_historial(bd):
     inc = await _incidente(bd)
     rojas, soto = await _bomberos_con_equipo(bd, inc, 2)
-    # Se cambia el wearable LB-01 de P. Rojas a J. Soto dentro del mismo incidente.
+    # D63: el equipo de otro bombero no se toma en silencio, y un bombero no tiene dos equipos.
+    with pytest.raises(ErrorDatos, match="desenlázalo antes"):
+        async with bd.escribir() as tx:
+            await incidentes.asignar(tx, incidente_id=inc, bombero_id=soto, dispositivo_id="LB-01", ts=t(10), perfil="ci")
+    # El wearable LB-01 se enlazó con la persona equivocada: se desenlaza y pasa a A. Pérez.
     async with bd.escribir() as tx:
-        await incidentes.asignar(tx, incidente_id=inc, bombero_id=soto, dispositivo_id="LB-01", ts=t(10), perfil="ayudante_general")
+        await incidentes.desenlazar(tx, inc, "LB-01", motivo="error_de_enlace", ts=t(10), perfil="ayudante_general")
+        perez = await personal.crear_bombero(tx, "A. Pérez")
+        await incidentes.asignar(tx, incidente_id=inc, bombero_id=perez, dispositivo_id="LB-01", ts=t(10), perfil="ayudante_general")
     lb01 = [a for a in await incidentes.asignaciones(bd.lector, inc) if a.dispositivo_id == "LB-01"]
-    assert [(a.bombero_id, a.desde, a.hasta) for a in lb01] == [(rojas, t(1), t(10)), (soto, t(10), None)]
-    assert (await incidentes.asignacion_abierta(bd.lector, inc, "LB-01")).bombero_id == soto
+    assert [(a.bombero_id, a.desde, a.hasta) for a in lb01] == [(rojas, t(1), t(10)), (perez, t(10), None)]
+    assert (await incidentes.asignacion_abierta(bd.lector, inc, "LB-01")).bombero_id == perez
     # El esquema impide dos asignaciones abiertas del mismo equipo en el incidente.
     with pytest.raises(ErrorDatos, match="UNIQUE"):
         async with bd.escribir() as tx:

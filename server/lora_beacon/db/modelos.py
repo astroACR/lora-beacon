@@ -58,6 +58,14 @@ class ConfirmadoPor(StrEnum):
     OTRO = "otro"
 
 
+class MotivoDesenlace(StrEnum):
+    """Por qué se desenlaza un equipo de un bombero (D63). Obligatorio. El cambio de equipo de un
+    bombero que sigue en el incidente no es un desenlace: es `incidentes.cambiar_equipo`."""
+
+    SALE_DEL_INCIDENTE = "sale_del_incidente"  # fin de turno, relevo, evacuado (desmovilización)
+    ERROR_DE_ENLACE = "error_de_enlace"  # equipo o persona equivocados al enlazar
+
+
 class TipoBitacora(StrEnum):
     """Tipos de entrada de la bitácora de acciones (D41). La columna es texto libre: se pueden
     agregar tipos sin migrar."""
@@ -79,6 +87,7 @@ class TipoBitacora(StrEnum):
     CUADRILLA_DESPLEGADA = "cuadrilla_desplegada"
     CUADRILLA_REPLEGADA = "cuadrilla_replegada"
     CUADRILLAS_ORDENADAS = "cuadrillas_ordenadas"
+    EQUIPO_CAMBIADO = "equipo_cambiado"
 
 
 TIPO_ALARMA_MAYDAY = "mayday"

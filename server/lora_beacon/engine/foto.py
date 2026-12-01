@@ -77,6 +77,10 @@ class VistaAlarma:
     nombre: str | None  # None: nodo no identificado o equipo sin asignar
     cuadrilla: str | None
     posicion: Posicion | None  # última posición conocida del nodo de origen
+    # D63: si el equipo ya no está enlazado, quién lo tuvo por última vez en el incidente y hasta
+    # cuándo. El equipo podría seguir en manos de esa persona.
+    ultimo_usuario: str | None = None
+    desenlazado: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -103,6 +107,7 @@ def componer(
     alarmas: Iterable[Alarma],
     nodos: Mapping[int, EstadoNodo],
     node_ids_registrados: Iterable[int],
+    asignaciones_cerradas: Iterable[Asignacion] = (),
 ) -> Foto:
     """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
     fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
@@ -186,6 +191,11 @@ def componer(
     ]
 
     fila_de_equipo = {f.dispositivo_id: f for f in filas}
+    ultima_cerrada: dict[str, Asignacion] = {}
+    for a in asignaciones_cerradas:
+        previa = ultima_cerrada.get(a.dispositivo_id)
+        if a.hasta is not None and (previa is None or previa.hasta is None or a.hasta >= previa.hasta):
+            ultima_cerrada[a.dispositivo_id] = a
     vistas = []
     for al in alarmas:
         dispositivo = al.dispositivo_id
@@ -193,6 +203,8 @@ def componer(
             dispositivo = next((d.id for d in equipos.values() if d.node_id == al.node_id), None)
         f = fila_de_equipo.get(dispositivo) if dispositivo is not None else None
         nodo = nodos.get(al.node_id)
+        previa = ultima_cerrada.get(dispositivo) if f is None and dispositivo is not None else None
+        anterior = None if previa is None else bomberos.get(previa.bombero_id)
         vistas.append(
             VistaAlarma(
                 alarma=al,
@@ -201,6 +213,8 @@ def componer(
                 nombre=None if f is None else f.nombre,
                 cuadrilla=None if f is None else f.cuadrilla,
                 posicion=None if nodo is None else nodo.posicion,
+                ultimo_usuario=None if anterior is None else anterior.nombre,
+                desenlazado=None if previa is None else previa.hasta,
             )
         )
 
