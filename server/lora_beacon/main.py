@@ -1,20 +1,23 @@
-"""Arranque del servidor local: sirve la interfaz compilada (web/dist) y, desde P3, la API.
+"""Arranque del servidor local: abre la BD (data/), sirve la interfaz compilada (web/dist) y,
+desde P3, la API.
 
 Uso:
-    uv run lora-beacon                # lee config/parametros.toml
-    uv run lora-beacon --config ruta.toml
+    uv run lora-beacon                # lee config/parametros.toml y abre data/lora_beacon.db
+    uv run lora-beacon --config ruta.toml --bd ruta.db
 """
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import config, db
 
 MENSAJE_SIN_COMPILAR = (
     "La interfaz no está compilada. Ejecuta `npm run build` en web/ "
@@ -22,8 +25,23 @@ MENSAJE_SIN_COMPILAR = (
 )
 
 
-def crear_app(parametros: config.Parametros, web_dist: Path = config.RUTA_WEB_DIST) -> FastAPI:
-    app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None)
+def crear_app(
+    parametros: config.Parametros,
+    web_dist: Path = config.RUTA_WEB_DIST,
+    ruta_bd: Path | None = None,
+) -> FastAPI:
+    """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0)."""
+
+    @asynccontextmanager
+    async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+        app.state.bd = None if ruta_bd is None else await db.abrir(ruta_bd)
+        try:
+            yield
+        finally:
+            if app.state.bd is not None:
+                await app.state.bd.cerrar()
+
+    app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
 
     # Las rutas /api/* se registran antes de este montaje (desde P3); el montaje en "/"
@@ -41,7 +59,7 @@ def crear_app(parametros: config.Parametros, web_dist: Path = config.RUTA_WEB_DI
 
 def fabrica() -> FastAPI:
     """Para uvicorn --reload (desarrollo), que necesita importar la app por nombre."""
-    return crear_app(config.cargar())
+    return crear_app(config.cargar(), ruta_bd=config.RUTA_BD)
 
 
 def cli() -> None:
@@ -50,6 +68,7 @@ def cli() -> None:
     parser = argparse.ArgumentParser(prog="lora-beacon", description="Servidor local de LoRa Beacon")
     parser.add_argument("--config", type=Path, default=config.RUTA_PARAMETROS, help="archivo de parámetros")
     parser.add_argument("--web-dist", type=Path, default=config.RUTA_WEB_DIST, help="interfaz compilada")
+    parser.add_argument("--bd", type=Path, default=config.RUTA_BD, help="base de datos SQLite (por defecto, en data/)")
     parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
     parser.add_argument(
         "--recargar",
@@ -70,7 +89,7 @@ def cli() -> None:
             port=puerto,
         )
     else:
-        uvicorn.run(crear_app(parametros, args.web_dist), host=host, port=puerto)
+        uvicorn.run(crear_app(parametros, args.web_dist, args.bd), host=host, port=puerto)
 
 
 if __name__ == "__main__":

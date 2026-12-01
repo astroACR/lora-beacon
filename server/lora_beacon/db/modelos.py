@@ -1,0 +1,257 @@
+"""Registros y valores permitidos del modelo de datos (Anexo B3 de la ERS, D41).
+
+Los valores de las enumeraciones son los mismos que exigen los CHECK de migrations/0001_inicial.sql.
+Son códigos en ASCII (por ejemplo, "companero"): van en la API y en la cabecera X-Perfil, y la
+interfaz muestra la etiqueta con acentos.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, fields
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from . import tiempo
+
+
+class Perfil(StrEnum):
+    """Perfiles sin contraseña (SW-UI-02)."""
+
+    CI = "ci"
+    AYUDANTE_GENERAL = "ayudante_general"
+    OPERADOR_RF = "operador_rf"
+
+
+class TipoDispositivo(StrEnum):
+    WEARABLE = "wearable"
+    RIT = "rit"
+    REPETIDOR = "repetidor"
+    GATEWAY = "gateway"
+
+
+class TipoIncidente(StrEnum):
+    FORESTAL = "forestal"
+    ESTRUCTURAL = "estructural"
+    ENTRENAMIENTO = "entrenamiento"
+
+
+class TipoEvento(StrEnum):
+    """Tipos de evento según los mensajes de B2 (D41)."""
+
+    POS = "pos"
+    LATIDO = "latido"
+    MAYDAY = "mayday"
+    CANCELACION = "cancelacion"
+    INMOVIL = "inmovil"
+    TERMICA = "termica"
+    TELEMETRIA = "telemetria"
+
+
+class ConfirmadoPor(StrEnum):
+    """Vía con que se confirma el cierre de un mayday (D31, SIS-CON-11)."""
+
+    RADIOFRECUENCIA = "radiofrecuencia"
+    VISUAL = "visual"
+    COMPANERO = "companero"
+    OTRO = "otro"
+
+
+class TipoBitacora(StrEnum):
+    """Tipos de entrada de la bitácora de acciones (D41). La columna es texto libre: se pueden
+    agregar tipos sin migrar."""
+
+    INCIDENTE_ABIERTO = "incidente_abierto"
+    INCIDENTE_CERRADO = "incidente_cerrado"
+    INCIDENTE_PARAMETROS = "incidente_parametros"
+    ASIGNACION_ABIERTA = "asignacion_abierta"
+    ASIGNACION_CERRADA = "asignacion_cerrada"
+    CUADRILLA_CREADA = "cuadrilla_creada"
+    CUADRILLA_DISUELTA = "cuadrilla_disuelta"
+    MIEMBRO_AGREGADO = "miembro_agregado"
+    MIEMBRO_RETIRADO = "miembro_retirado"
+    LIDER_CAMBIADO = "lider_cambiado"
+    TAREA_CAMBIADA = "tarea_cambiada"
+    ALARMA_RECONOCIDA = "alarma_reconocida"
+    ALARMA_CERRADA = "alarma_cerrada"
+    NODO_IDENTIFICADO = "nodo_identificado"
+
+
+TIPO_ALARMA_MAYDAY = "mayday"
+
+
+@dataclass(frozen=True)
+class Bombero:
+    id: int
+    nombre: str
+    rol: str | None
+    activo: bool
+
+
+@dataclass(frozen=True)
+class Dispositivo:
+    id: str
+    node_id: int | None
+    tipo: str
+    hw_version: str | None
+
+
+@dataclass(frozen=True)
+class NodoHistorial:
+    id: int
+    dispositivo_id: str
+    node_id: int
+    desde: datetime
+    hasta: datetime | None
+
+
+@dataclass(frozen=True)
+class Incidente:
+    id: int
+    nombre: str
+    tipo: str
+    inicio: datetime
+    fin: datetime | None
+    modo_sombra: bool
+    t_zona_min: int
+    t_rastro: str
+
+
+@dataclass(frozen=True)
+class Asignacion:
+    id: int
+    incidente_id: int
+    bombero_id: int
+    dispositivo_id: str
+    desde: datetime
+    hasta: datetime | None
+
+
+@dataclass(frozen=True)
+class EventoNuevo:
+    """Lo que la ingesta guarda de cada paquete (SIS-DAT-03). Sin id: lo pone la BD.
+
+    Lleva el node_id de origen, no el equipo: el repositorio busca qué equipo tiene ese node_id
+    al guardarlo, y lo deja vacío si nadie lo tiene (nodo no identificado, D47)."""
+
+    node_id: int
+    tipo: TipoEvento
+    ts_rx: datetime
+    incidente_id: int | None = None
+    ts_tx: datetime | None = None
+    lat: float | None = None
+    lon: float | None = None
+    alt_m: float | None = None
+    presion_hpa: float | None = None
+    temp_c: float | None = None
+    bat_pct: int | None = None
+    rssi: int | None = None
+    snr: float | None = None
+    hops: int | None = None
+    extra: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class Evento:
+    id: int
+    incidente_id: int | None
+    node_id: int
+    dispositivo_id: str | None
+    tipo: str
+    ts_rx: datetime
+    ts_tx: datetime | None
+    lat: float | None
+    lon: float | None
+    alt_m: float | None
+    presion_hpa: float | None
+    temp_c: float | None
+    bat_pct: int | None
+    rssi: int | None
+    snr: float | None
+    hops: int | None
+    extra: dict[str, Any] | None
+
+
+@dataclass(frozen=True)
+class Alarma:
+    id: int
+    incidente_id: int | None  # vacío: mayday recibido sin incidente abierto (D48)
+    node_id: int
+    mayday_id: int  # id aleatorio de 32 bits de la activación (D50)
+    dispositivo_id: str | None  # vacío: nodo no identificado (D47)
+    tipo: str
+    ts_inicio: datetime
+    ts_ack: datetime | None
+    ack_por: str | None
+    ts_cancelacion: datetime | None
+    cancelado_por: int | None  # node_id que envió la cancelación
+    ts_cierre: datetime | None
+    cierre_por: str | None
+    confirmado_por: str | None
+    confirmado_texto: str | None
+
+    @property
+    def abierta(self) -> bool:
+        return self.ts_cierre is None
+
+
+@dataclass(frozen=True)
+class Cuadrilla:
+    id: int
+    incidente_id: int
+    nombre: str
+    lider_bombero_id: int | None
+    unidad_sci: str | None
+    creada: datetime
+    disuelta: datetime | None
+
+
+@dataclass(frozen=True)
+class MiembroCuadrilla:
+    id: int
+    cuadrilla_id: int
+    bombero_id: int
+    desde: datetime
+    hasta: datetime | None
+
+
+@dataclass(frozen=True)
+class Tarea:
+    id: int
+    cuadrilla_id: int
+    texto: str
+    desde: datetime
+    perfil: str
+
+
+@dataclass(frozen=True)
+class EntradaBitacora:
+    id: int
+    incidente_id: int | None
+    ts: datetime
+    perfil: str
+    tipo: str
+    detalle: dict[str, Any] | None
+
+
+def desde_fila[T](cls: type[T], fila: Any) -> T:
+    """Convierte una fila de SQLite en el registro `cls` (horas, booleanos y JSON)."""
+    valores = {}
+    for f in fields(cls):  # type: ignore[arg-type]
+        v = fila[f.name]
+        tipo = str(f.type)
+        if tipo == "datetime":
+            v = tiempo.desde_texto(v)
+        elif tipo == "datetime | None":
+            v = tiempo.opcional(v)
+        elif tipo == "bool":
+            v = bool(v)
+        elif tipo.startswith("dict[") and v is not None:
+            v = json.loads(v)
+        valores[f.name] = v
+    return cls(**valores)
+
+
+def a_json(datos: dict[str, Any] | None) -> str | None:
+    return None if datos is None else json.dumps(datos, ensure_ascii=False, sort_keys=True)

@@ -31,3 +31,11 @@ def test_sin_rutas_demo_en_p0(tmp_path):
     # Las rutas /api/demo/* existen solo con --demo (A18), que llega en fases posteriores.
     rutas = [getattr(r, "path", "") for r in crear_app(config.cargar(), tmp_path).routes]
     assert not any(r.startswith("/api/demo") for r in rutas)
+
+
+def test_al_arrancar_abre_y_migra_la_bd(tmp_path):
+    # P1: el servidor crea (o migra) la BD al arrancar y la cierra al detenerse.
+    ruta = tmp_path / "datos" / "lora_beacon.db"
+    with TestClient(crear_app(config.cargar(), tmp_path, ruta_bd=ruta)) as cliente:
+        assert cliente.app.state.bd.ruta == ruta
+    assert ruta.is_file()

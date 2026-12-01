@@ -12,7 +12,13 @@ Python 3.12 + FastAPI + SQLite (aiosqlite). Lee el nodo gateway por puerto serie
 | `lora_beacon/geo/` | Conversión lat/lon → UTM WGS-84 | SIS-UBI-07, D36 |
 | `tests/` | pytest | — |
 
-La base de datos vive en `data/` (ignorada por git: contiene datos personales de voluntarios).
+La base de datos vive en `data/lora_beacon.db` (ignorada por git: contiene datos personales de voluntarios). El servidor la crea o la migra al arrancar (`--bd` usa otra ruta).
+
+## Datos (`lora_beacon/db/`)
+
+- `migrations/NNNN_nombre.sql`: esquema versionado con `PRAGMA user_version` (SW-DAT-02). Nunca edites una migración publicada: agrega la siguiente. Las reglas están en `migraciones.py`, y `tests/test_db_migraciones.py` comprueba sin cambios que cada migración nueva conserve las filas.
+- `conexion.py`: modo WAL, un solo escritor (`async with bd.escribir() as tx:`, transacción atómica) y un lector de solo lectura (`bd.lector`).
+- Repositorios: `personal` (bomberos, dispositivos, historial de node_id), `incidentes` (incidente y asignaciones), `eventos`, `alarmas` (ciclo de D31), `cuadrillas` y `bitacora`. Reciben la hora como argumento (reloj inyectado). Las acciones de un operador exigen el perfil y escriben su entrada en la bitácora dentro de la misma transacción.
 
 ## Cómo correrlo
 

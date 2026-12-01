@@ -15,6 +15,8 @@ from typing import Any, get_type_hints
 RAIZ_REPO = Path(__file__).resolve().parents[2]
 RUTA_PARAMETROS = RAIZ_REPO / "config" / "parametros.toml"
 RUTA_WEB_DIST = RAIZ_REPO / "web" / "dist"
+# La BD vive en data/, ignorada por git: guarda datos personales de voluntarios (SIS-DAT-04).
+RUTA_BD = RAIZ_REPO / "data" / "lora_beacon.db"
 
 
 class ErrorConfig(ValueError):

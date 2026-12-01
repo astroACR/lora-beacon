@@ -11,7 +11,7 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 3. `docs/hitos-v1-v2-v3.md`: calendario por fases y catálogo de tareas (T0.1–T7.1) con criterio de aceptación.
 4. Software del servidor local y la interfaz del CI (T1.2–T1.4): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
 
-Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/presupuesto/` (costos), `docs/informacion-por-validar.md` (preguntas al GTO), `docs/brainstorming.md` (fuera de alcance).
+Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/handoff-firmware.md` (lo que el servidor espera del firmware), `docs/presupuesto/` (costos), `docs/informacion-por-validar.md` (preguntas al GTO), `docs/brainstorming.md` (fuera de alcance).
 
 **Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Los archivos de `docs/` son copias del proyecto "LoRa Beacon" de claude.ai; si difieren, manda el proyecto. No edites la exportación de la ERS a mano.
 
