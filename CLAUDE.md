@@ -7,7 +7,7 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 ## Lee primero
 
 1. `docs/contexto-proyecto.md`: estado actual, arquitectura, pendientes y lista de documentos.
-2. `docs/especificacion-requerimientos.md`: copia de trabajo de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D79 (Anexo F) y pendientes (Anexo H).
+2. `docs/especificacion-requerimientos.md`: copia de trabajo de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D80 (Anexo F) y pendientes (Anexo H).
 3. `docs/hitos-v1-v2-v3.md`: calendario por fases y catálogo de tareas (T0.1–T7.1) con criterio de aceptación.
 4. Software del servidor local y la interfaz del CI (T1.2–T1.4): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
 5. Firmware de los nodos (T1.1, T1.6 y la parte de firmware de T1.5, T5.4 y G1): `docs/plan-firmware.md` (fork como submódulo `firmware/`, compilación, configuración versionada, pruebas de banco B-01 a B-11 y fases FW0–FW7; D69–D73). El prompt del chat de firmware está en `docs/prompt-firmware.md`.

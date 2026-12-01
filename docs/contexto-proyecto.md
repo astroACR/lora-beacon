@@ -53,7 +53,7 @@
 - Reunión con la operativa del GTO (T0.7, docs/informacion-por-validar.md): montaje forestal, formato oficial SCI 211/204, estación meteorológica, zona UTM y dígitos, T_zona por defecto y mínimo de integrantes por cuadrilla.
 - Firmware (chat aparte): vectores de prueba del formato 1; huecos del kit WisBlock (botón, indicador y selector con detección de USB de datos, D37); verificar que el sensor interno de temperatura del nRF52840 cumple CAP-TEMP (D61, PV); que el gateway entregue su posición GNSS al servidor (D76) y si el repetidor la emite (D46); y un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco), que aún no existe.
 - Red del puesto de mando (D40): router o hotspot, quién lo administra, si tiene 4G y qué tablets se usan (docs/informacion-por-validar.md). Verificar que los plugins de la app (mDNS, lector QR) funcionen sin internet.
-- Conciliar D47–D79 de la copia del repositorio con la ERS viva.
+- Conciliar D47–D80 de la copia del repositorio con la ERS viva.
 - Elegir la caja IP67 forestal y cotizar el ULTEM estructural (D25). Probar en banco el mayday sin la clave del gateway (D28). Validar T_cancel y T_bloqueo y los patrones de vibración de enviado y cancelado (T1.6). Verificar en la app de la tablet y en el navegador de la laptop que el beep suena desde el primer mayday.
 - Protección de datos: la Ley 21.719 rige desde el 15-10-2027 (Ley 21.855); el comité de ética sigue siendo el requisito para G0.
 - Externos (respuesta esperada hacia enero de 2027): comité de ética, comandancia, MSA y fabricante del chaquetón, permiso experimental de SUBTEL.
