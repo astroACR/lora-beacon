@@ -1,6 +1,6 @@
 # Traspaso al chat de firmware: qué espera el servidor del CI de los nodos
 
-Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
+Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
 **Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D68 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
@@ -30,7 +30,8 @@ Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 | D28 | Mayday directo con confirmación de extremo a extremo más difusión de respaldo; al asignar se comprueba que el wearable tenga la clave del gateway (SW-INT-03) | Sin la clave pública del gateway, el mensaje directo falla: la difusión es el respaldo. Pendiente en H.1: probarlo en banco |
 | D31 | Ciclo del mayday: cancelación con T_cancel tras T_bloqueo, también después del reconocimiento; el cierre lo hace la tablet con "Confirmado por" | El wearable solo cancela; no hay "cierre" desde el nodo |
 | D37 | Selector de 2 posiciones: nodo (wearable) e infraestructura. En infraestructura es **gateway solo con conexión USB de datos** al servidor local y **repetidor** si no la tiene | La sola alimentación por USB (por ejemplo, en el carro) **no** debe activar el modo gateway (Inf.). El modo se informa en cada latido (SW-INT-01) |
-| D46 | Posición del PM y de los repetidores: del GNSS del nodo en modo infraestructura si el firmware la emite; si no, la marca a mano el operador de RF | **Pregunta abierta:** ¿el nodo en infraestructura emite su posición GNSS? |
+| D46 | Posición del PM y de los repetidores: del GNSS del nodo en modo infraestructura si el firmware la emite; si no, la marca a mano el operador de RF | Para los repetidores, sigue abierta: ¿el repetidor emite su posición GNSS? |
+| D76 | Cambia D46 para el PM: se marca a mano en el mapa, con la opción de tomar la posición del GNSS del gateway | **Requisito:** el nodo en modo infraestructura conectado como gateway debe entregar su posición GNSS al servidor (con su hora de fix), aunque no la difunda por radio |
 | D47 (nueva) | Paquete de un node_id no registrado: se guarda, sus alertas llegan a la interfaz y el CI lo identifica | Ningún paquete se pierde por un problema de registro; ver el protocolo en `docs/protocolo-nodo-no-identificado.md` |
 | D48 (nueva) | Un mayday sin incidente abierto se acepta y se gestiona igual | El wearable no necesita saber si hay un incidente abierto para enviar un mayday |
 | D49 (nueva) | No se cierra un incidente con maydays sin cerrar | Solo afecta a la interfaz |
@@ -157,7 +158,7 @@ Resueltas el 01-12 en el bloque A: 1 (puerto 300, D60), 2 y 3 (formato 1, D62), 
 1. ~~Número del puerto privado~~: 300 (D60).
 2. ~~Contenido del `.proto`~~: formato 1 (D62).
 3. ~~Campos del latido~~: formato 1 (D62).
-4. ¿El nodo en modo infraestructura **emite su posición GNSS** (D46)?
+4. **Posición GNSS en modo infraestructura.** El gateway **debe** entregarla al servidor (D76): ¿por qué vía (la posición propia de Meshtastic por el USB o un mensaje propio) y con qué frecuencia? Para el repetidor, ¿la emite (D46)?
 5. ~~Transporte de la temperatura interna~~: en el latido (D61).
 6. **Batería con alimentación externa:** ¿2.7.26 informa `battery_level = 101` con alimentación externa (PV)? El repetidor debe informar batería y si está con alimentación externa (SIS-ENE-03).
 7. **Dónde se guarda el mayday activo** (D52) y cómo se evita el desgaste de la flash.

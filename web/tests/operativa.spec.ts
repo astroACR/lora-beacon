@@ -83,12 +83,12 @@ test('test_sw_ui_09_parpadeo_maximo_3_destellos_por_segundo', async ({ page, dem
   expect(animaciones.find((a) => a.nombre === 'mayday-pulse')!.ms).toBe(650); // valor de la maqueta
 });
 
-test('test_d66_a29_contadores_de_la_barra', async ({ page, demo }) => {
+test('test_d66_d75_a29_contadores_de_la_barra', async ({ page, demo }) => {
   await entrar(page, demo.url);
-  // Escenario de la maqueta: J. Soto en mayday; V. Morales inmóvil, N. Silva sin reporte y C. Vera
-  // con batería baja; C3 pasó T_zona, que no cuenta como "en alerta".
+  // Escenario de la maqueta: J. Soto en mayday (suma a "en alerta", D75); V. Morales inmóvil,
+  // N. Silva sin reporte y C. Vera con batería baja; C3 pasó T_zona, que no cuenta como "en alerta".
   await expect(page.getByTestId('contador-ok')).toHaveText('16 OK');
-  await expect(page.getByTestId('contador-alerta')).toHaveText('3 en alerta');
+  await expect(page.getByTestId('contador-alerta')).toHaveText('4 en alerta');
   await expect(page.getByTestId('contador-mayday')).toHaveText('1 mayday');
   await expect(page.locator('[data-alerta-t-zona="true"]')).toHaveCount(5);
 
@@ -96,7 +96,11 @@ test('test_d66_a29_contadores_de_la_barra', async ({ page, demo }) => {
   await demo.demo('no-identificado/mayday');
   await expect(page.getByTestId('contador-mayday')).toHaveText('2 mayday');
   await expect(page.getByTestId('contador-ok')).toHaveText('16 OK');
-  await expect(page.getByTestId('contador-alerta')).toHaveText('3 en alerta');
+  await expect(page.getByTestId('contador-alerta')).toHaveText('4 en alerta');
+
+  // D75: los contadores no filtran la lista.
+  await page.getByTestId('contador-alerta').click({ force: true });
+  await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
 
   // Un mayday reconocido sigue sin cerrar: sigue contando.
   const soto = await demo.alarmaDe('J. Soto');

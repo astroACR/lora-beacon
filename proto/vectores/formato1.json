@@ -1,0 +1,470 @@
+{
+  "formato": 1,
+  "puerto": 300,
+  "proto": "proto/lorabeacon.proto",
+  "decisiones": "D50, D51, D53, D55, D60, D61, D62 y D67 de la ERS",
+  "generado_con": {
+    "script": "proto/vectores/generar.py",
+    "protobuf": "7.36.2",
+    "grpcio_tools": "1.86.0"
+  },
+  "convenciones": {
+    "hex": "Data.payload del paquete Meshtastic (portnum 300), sin cifrado ni encabezado",
+    "esperado": "nombres y unidades de EventoRadio (server/lora_beacon/ingest/modelo.py): horas UTC en ISO 8601, None = sin dato; lat y lon en grados WGS-84; temp_c en °C; mayday_id entero",
+    "escenario": "Horas relativas a 2026-12-15T18:00:00Z; posiciones ficticias cerca de Valparaíso"
+  },
+  "vectores": [
+    {
+      "nombre": "mayday_primer_envio",
+      "descripcion": "Mayday A, primer envío, con última posición y hora válidas.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0801152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216b",
+      "bytes": 34,
+      "esperado": {
+        "tipo": "mayday",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "mayday_id": 2712847316,
+        "n_envio": 0,
+        "lat": -33.0472001,
+        "lon": -71.6127003,
+        "alt_m": 412,
+        "ts_fix": "2026-12-15T17:59:40Z"
+      },
+      "servidor": "D50 regla 1: alarma nueva con clave (node_id, 0xA1B2C3D4). La copia en difusión es regla 2."
+    },
+    {
+      "nombre": "latido_en_mayday",
+      "descripcion": "Latido del mismo wearable durante el mayday A: inmóvil y con el mayday activo.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801153e80216b2a1008011003182a20012dd4c3b2a130d805",
+      "bytes": 25,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:30Z",
+        "modo": "wearable",
+        "estado_local": "inmovil",
+        "contador": 42,
+        "tiene_clave_gw": true,
+        "mayday_id": 2712847316,
+        "temp_c": 36.4
+      },
+      "servidor": "D51: el mayday activo es una copia más (regla 2). D55: 'inmóvil' inicia la inmovilidad si no había."
+    },
+    {
+      "nombre": "mayday_copia",
+      "descripcion": "Repetición del firmware del mayday A (cada T_latido, sin ACK): mismo id, n_envio 1.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0801155c80216b1a1b0dd4c3b2a112120dbf654dec15e5c450d518b806250c80216b1801",
+      "bytes": 36,
+      "esperado": {
+        "tipo": "mayday",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:01:00Z",
+        "mayday_id": 2712847316,
+        "n_envio": 1,
+        "lat": -33.0472001,
+        "lon": -71.6127003,
+        "alt_m": 412,
+        "ts_fix": "2026-12-15T17:59:40Z"
+      },
+      "servidor": "D50 regla 2: copia; se registra para medir la entrega, no crea alarma ni reabre una cerrada."
+    },
+    {
+      "nombre": "cancelacion",
+      "descripcion": "Cancelación del mayday A, con una posición más nueva.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0801157f80216b22190dd4c3b2a112120d90594dec157eb350d518aa06257a80216b",
+      "bytes": 34,
+      "esperado": {
+        "tipo": "cancelacion",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:01:35Z",
+        "mayday_id": 2712847316,
+        "n_envio": 0,
+        "lat": -33.047512,
+        "lon": -71.6131458,
+        "alt_m": 405,
+        "ts_fix": "2026-12-15T18:01:30Z"
+      },
+      "servidor": "D50 regla 3: cancela la alarma A y ninguna otra. D67: antigüedad = ts_rx − (ts_tx − ts_fix) = ts_rx − 5 s."
+    },
+    {
+      "nombre": "cancelacion_copia",
+      "descripcion": "Repetición de la cancelación A (sin ACK todavía).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "080115bb80216b221b0dd4c3b2a112120d90594dec157eb350d518aa06257a80216b1801",
+      "bytes": 36,
+      "esperado": {
+        "tipo": "cancelacion",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:02:35Z",
+        "mayday_id": 2712847316,
+        "n_envio": 1,
+        "lat": -33.047512,
+        "lon": -71.6131458,
+        "alt_m": 405,
+        "ts_fix": "2026-12-15T18:01:30Z"
+      },
+      "servidor": "D50 regla 3: clave conocida y ya cancelada; no cambia nada."
+    },
+    {
+      "nombre": "mayday_nuevo_tras_cancelar",
+      "descripcion": "Mayday B del mismo wearable, después de cancelar A: id nuevo.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "080115b081216b1a190d81706f5e12120d90594dec157eb350d518aa06257a80216b",
+      "bytes": 34,
+      "esperado": {
+        "tipo": "mayday",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:06:40Z",
+        "mayday_id": 1584361601,
+        "n_envio": 0,
+        "lat": -33.047512,
+        "lon": -71.6131458,
+        "alt_m": 405,
+        "ts_fix": "2026-12-15T18:01:30Z"
+      },
+      "servidor": "D50 regla 1: alarma nueva. Una copia atrasada de la cancelación A no la cancela (regla 3)."
+    },
+    {
+      "nombre": "cancelacion_sin_mayday",
+      "descripcion": "Cancelación de un mayday X que nunca llegó al servidor.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0801151482216b22190d0df0ad0b12120dbf654dec15e5c450d518b806250c80216b",
+      "bytes": 34,
+      "esperado": {
+        "tipo": "cancelacion",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:08:20Z",
+        "mayday_id": 195948557,
+        "n_envio": 0,
+        "lat": -33.0472001,
+        "lon": -71.6127003,
+        "alt_m": 412,
+        "ts_fix": "2026-12-15T17:59:40Z"
+      },
+      "servidor": "D50 regla 4: crea la alarma ya 'cancelada por bombero', con la posición de la cancelación."
+    },
+    {
+      "nombre": "mayday_sin_fix_sin_hora",
+      "descripcion": "Mayday de un nodo sin fix desde que arrancó y sin hora válida.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "08011a050d68245713",
+      "bytes": 9,
+      "esperado": {
+        "tipo": "mayday",
+        "formato": 1,
+        "ts_tx": null,
+        "mayday_id": 324478056,
+        "n_envio": 0,
+        "lat": null,
+        "lon": null,
+        "alt_m": null,
+        "ts_fix": null
+      },
+      "servidor": "D51/D62: ts_tx y posición desconocidas (None); la alarma se crea igual (regla 1). D67: sin antigüedad."
+    },
+    {
+      "nombre": "latido_normal",
+      "descripcion": "Latido de un wearable en movimiento, con la clave del gateway.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801152080216b2a0b0801100118292001308206",
+      "bytes": 20,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "modo": "wearable",
+        "estado_local": "movimiento",
+        "contador": 41,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "temp_c": 38.5
+      },
+      "servidor": "Renueva el último contacto; 'movimiento' termina una inmovilidad (E4)."
+    },
+    {
+      "nombre": "latido_quieto_sin_clave_temp_cero",
+      "descripcion": "Wearable quieto, sin la clave del gateway, con temperatura 0,0 °C (presente).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801152080216b2a080801100218073000",
+      "bytes": 17,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "modo": "wearable",
+        "estado_local": "quieto",
+        "contador": 7,
+        "tiene_clave_gw": false,
+        "mayday_id": null,
+        "temp_c": 0.0
+      },
+      "servidor": "SW-INT-03: avisar la falta de clave. 0,0 °C es una lectura (temp_c = 0.0), no 'sin sensor'."
+    },
+    {
+      "nombre": "latido_tras_reinicio",
+      "descripcion": "Primer latido tras un reinicio: contador 0, aún sin lectura del acelerómetro, -2,5 °C.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "08012a06080120013031",
+      "bytes": 10,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": null,
+        "modo": "wearable",
+        "estado_local": "sin_dato",
+        "contador": 0,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "temp_c": -2.5
+      },
+      "servidor": "D62: si el contador baja respecto del anterior, el equipo se reinició. 'Sin dato' no cambia el estado."
+    },
+    {
+      "nombre": "latido_fin_termica",
+      "descripcion": "Latido con 57,9 °C, después de una alerta térmica.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801159880216b2a0b08011001182c2001308609",
+      "bytes": 20,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:02:00Z",
+        "modo": "wearable",
+        "estado_local": "movimiento",
+        "contador": 44,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "temp_c": 57.9
+      },
+      "servidor": "D53: una lectura que no supera U_term (60 °C) termina la alerta térmica."
+    },
+    {
+      "nombre": "latido_repetidor",
+      "descripcion": "Latido de un repetidor sin acelerómetro ni sensor de temperatura.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801152080216b2a05080218ac02",
+      "bytes": 14,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "modo": "repetidor",
+        "estado_local": "sin_dato",
+        "contador": 300,
+        "tiene_clave_gw": false,
+        "mayday_id": null,
+        "temp_c": null
+      },
+      "servidor": "SIS-CON-08: modo repetidor. Sin temperatura: temp_c = None (no 0)."
+    },
+    {
+      "nombre": "latido_gateway",
+      "descripcion": "Latido del gateway (infraestructura con USB de datos).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801152080216b2a070803180c30ec04",
+      "bytes": 16,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "modo": "gateway",
+        "estado_local": "sin_dato",
+        "contador": 12,
+        "tiene_clave_gw": false,
+        "mayday_id": null,
+        "temp_c": 31.0
+      },
+      "servidor": "SIS-CON-08: modo gateway."
+    },
+    {
+      "nombre": "inmovilidad",
+      "descripcion": "Inmovilidad al cumplirse T_inmóvil = 150 s, con hora válida.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "080115b680216b3208089601152080216b",
+      "bytes": 17,
+      "esperado": {
+        "tipo": "inmovil",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:02:30Z",
+        "seg_quieto": 150,
+        "ts_ultimo_movimiento": "2026-12-15T18:00:00Z"
+      },
+      "servidor": "SIS-CON-03: estado inmóvil desde ts_ultimo_movimiento."
+    },
+    {
+      "nombre": "inmovilidad_sin_hora",
+      "descripcion": "Inmovilidad de un nodo sin hora válida, enviada a los 210 s quieto.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801320308d201",
+      "bytes": 7,
+      "esperado": {
+        "tipo": "inmovil",
+        "formato": 1,
+        "ts_tx": null,
+        "seg_quieto": 210,
+        "ts_ultimo_movimiento": null
+      },
+      "servidor": "D62: inicio aproximado = ts_rx − seg_quieto."
+    },
+    {
+      "nombre": "termica",
+      "descripcion": "Alerta térmica a 61,2 °C (supera U_term = 60 °C).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801158480216b3a0308c809",
+      "bytes": 12,
+      "esperado": {
+        "tipo": "termica",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:01:40Z",
+        "temp_c": 61.2
+      },
+      "servidor": "SIS-CON-06 y D53: alerta térmica mientras la última lectura supere U_term."
+    },
+    {
+      "nombre": "formato_futuro",
+      "descripcion": "Mayday con formato 2 y un campo que el formato 1 no conoce (campo 20 del sobre).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0802152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216ba0012a",
+      "bytes": 37,
+      "esperado": {
+        "tipo": "mayday",
+        "formato": 2,
+        "ts_tx": "2026-12-15T18:00:00Z",
+        "mayday_id": 2712847316,
+        "n_envio": 0,
+        "lat": -33.0472001,
+        "lon": -71.6127003,
+        "alt_m": 412,
+        "ts_fix": "2026-12-15T17:59:40Z"
+      },
+      "servidor": "D62: se intenta decodificar igual y se registra; nunca se descarta un mayday por la versión."
+    },
+    {
+      "nombre": "robustez_truncado",
+      "descripcion": "Los primeros 20 bytes del mayday_primer_envio (paquete truncado).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "gateway",
+        "want_ack": true,
+        "want_response": false,
+        "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
+      },
+      "hex": "0801152080216b1a190dd4c3b2a112120dbf654d",
+      "bytes": 20,
+      "esperado": {
+        "error": "DecodeError"
+      },
+      "servidor": "Por decidir en P8. Propuesta: no se cae, guarda el evento crudo y lo muestra en la vista técnica."
+    },
+    {
+      "nombre": "robustez_vacio",
+      "descripcion": "Payload vacío: protobuf lo decodifica como formato 0 y sin cuerpo.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "",
+      "bytes": 0,
+      "esperado": {
+        "tipo": null,
+        "formato": 0,
+        "ts_tx": null,
+        "nota": "payload vacío"
+      },
+      "servidor": "Por decidir en P8. Propuesta: igual que el truncado."
+    }
+  ]
+}

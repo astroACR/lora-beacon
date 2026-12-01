@@ -121,8 +121,8 @@ de edición de archivos.
 
 ## Notas para el autor
 
-- Al 01-12 están terminadas P0–P4 (sección 10 del plan). Sigue P5, en una sesión nueva; antes, decide dónde va lo que no cabe en el alto de la lista (sección 10, P4, hallazgo 1). Después, P5b, P6 y P7. El software avanza en paralelo con el firmware.
+- Al 01-12 están terminadas P0–P4 (sección 10 del plan). Sigue P5, en una sesión nueva; el alto de la lista ya está decidido (D78). Después, P5b, P6 y P7. El software avanza en paralelo con el firmware.
 - P8 ya no espera el formato del latido ni el puerto (D60–D62, `proto/lorabeacon.proto`). Espera los vectores de prueba del chat de firmware (H.1), T1.1 terminada y nodos reales.
-- Las decisiones D47–D68 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva.
+- Las decisiones D47–D79 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. D74–D79 (cierre de P4) fijan el alto de la lista, el protocolo de nodo no identificado, los contadores, el mínimo de integrantes, la posición del PM y la división de P8 en P8a (gateway virtual, sin hardware) y P8b (nodos reales).
 - Pide al chat de firmware: los vectores de prueba (E3), si el nodo en modo infraestructura emite su posición GNSS (D46; no bloquea P7, porque existe el respaldo manual), la verificación del sensor de temperatura del nRF52840 (H.1) y un plan de implementación del firmware.
 - Cuando apruebes P5, puedes borrar `artifacts/`. Desde P6 el prompt ya no necesita la maqueta, pero conviene llevar los tokens a la ERS o a Figma antes de borrarla.

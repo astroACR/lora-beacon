@@ -35,25 +35,25 @@
 **Contexto operativo.** Una compañía de ~70 voluntarios, con unos 20 por incidente; ERA MSA G1/M7. Distancias: forestal > 200 m; estructural ≤ 50 m (domicilio) y ≤ 100 m (industria). La temporada de incendios forestales es más intensa entre enero y marzo.
 
 **Documentos y jerarquía.**
-- ERS (ISO/IEC/IEEE 29148, v0.2): documento maestro, manda ante cualquier diferencia. Doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Copia de trabajo en docs/especificacion-requerimientos.md: los agentes registran ahí las decisiones que aprueba el autor y él las concilia con el doc vivo. Decisiones D1–D68 en el Anexo F (D47–D68 pendientes de conciliar con el doc vivo); pendientes en el Anexo H.
+- ERS (ISO/IEC/IEEE 29148, v0.2): documento maestro, manda ante cualquier diferencia. Doc vivo: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD. Copia de trabajo en docs/especificacion-requerimientos.md: los agentes registran ahí las decisiones que aprueba el autor y él las concilia con el doc vivo. Decisiones D1–D73 en el Anexo F (D47–D73 pendientes de conciliar con el doc vivo); pendientes en el Anexo H.
 - Hitos por versión y catálogo de tareas (T0.1–T7.1): docs/hitos-v1-v2-v3.md. El mes 1 es diciembre de 2026.
 - Presupuesto (planilla): https://claude.ai/artifact/HM77QhHeYNyTrwANenDZCx (resumen en docs/presupuesto/presupuesto-prototipado.md).
 - Plan del prototipo del servidor local y la interfaz del CI (T1.2–T1.4, fases P0–P8, ajustes a la maqueta y preguntas abiertas en su sección 9): docs/plan-prototipo-ci.md. El prompt de cada sesión de Claude Code está en docs/prompt-prototipo-ci.md.
 - Traspaso de UI y plan UX en Figma: docs/handoff-ui.md. Traspaso de la PCB Rev B: docs/handoff-pcb-revb.md.
-- Firmware: lo que el servidor espera de los nodos en docs/handoff-firmware.md (v0.4) y el prompt del chat de firmware en docs/prompt-firmware.md.
+- Firmware: plan de implementación (fork, compilación, pruebas de banco y fases FW0–FW7) en docs/plan-firmware.md; lo que el servidor espera de los nodos en docs/handoff-firmware.md (v0.4); el contrato de los mensajes propios y sus vectores de prueba en proto/; el prompt del chat de firmware en docs/prompt-firmware.md.
 - Preguntas para la reunión con el GTO: docs/informacion-por-validar.md. Ideas fuera de alcance: docs/brainstorming.md.
 - El plan original del 26-11 ya no se usa; sus tareas viven en el catálogo de hitos.
 - Desglose diario (tarea programada): https://claude.ai/artifact/4ePVj2b55Yt8X5bRhdonUL
 - Los documentos se trabajan en el proyecto "LoRa Beacon" de claude.ai y se copian a esta carpeta. Si una copia difiere del proyecto, manda el proyecto (y sobre todo la ERS viva).
 
-**Estado del prototipo del CI (al 01-12-2026).** P0 (andamiaje), P1 (datos), P2 (motor de estados y simulador), P3 (API REST + SSE) y P4 (interfaz de lectura: perfil, enlace previo y vista operativa) terminadas; sigue P5 (acciones). El software avanza en paralelo con el firmware: P8 (ingesta real) espera los vectores de prueba del formato 1, T1.1 y nodos reales. Detalle en la sección 10 del plan del prototipo.
+**Estado del prototipo del CI (al 01-12-2026).** P0 (andamiaje), P1 (datos), P2 (motor de estados y simulador), P3 (API REST + SSE) y P4 (interfaz de lectura: perfil, enlace previo y vista operativa) terminadas; sigue P5 (acciones). El software avanza en paralelo con el firmware: P8 se divide en P8a (ingesta con un gateway virtual, sin hardware, D79) y P8b (nodos reales, espera T1.1). Detalle en la sección 10 del plan del prototipo.
 
 **Pendientes al 01-12-2026.**
 - Presupuesto: saldo ~+20.000 antes de lo por cotizar, que ya no cabe; la Etapa 2 supera el fondo universidad en ~48.000. Si el laboratorio tiene analizador de espectro, VNA y medidor de consumo (preguntar en diciembre), se liberan ~628.000.
 - Reunión con la operativa del GTO (T0.7, docs/informacion-por-validar.md): montaje forestal, formato oficial SCI 211/204, estación meteorológica, zona UTM y dígitos, T_zona por defecto y mínimo de integrantes por cuadrilla.
-- Firmware (chat aparte): vectores de prueba del formato 1; huecos del kit WisBlock (botón, indicador y selector con detección de USB de datos, D37); verificar que el sensor interno de temperatura del nRF52840 cumple CAP-TEMP (D61, PV); si el nodo en infraestructura emite su GNSS (D46); y un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco), que aún no existe.
+- Firmware (chat aparte): vectores de prueba del formato 1; huecos del kit WisBlock (botón, indicador y selector con detección de USB de datos, D37); verificar que el sensor interno de temperatura del nRF52840 cumple CAP-TEMP (D61, PV); que el gateway entregue su posición GNSS al servidor (D76) y si el repetidor la emite (D46); y un plan de implementación del firmware (repositorio, herramientas, fases y pruebas de banco), que aún no existe.
 - Red del puesto de mando (D40): router o hotspot, quién lo administra, si tiene 4G y qué tablets se usan (docs/informacion-por-validar.md). Verificar que los plugins de la app (mDNS, lector QR) funcionen sin internet.
-- Conciliar D47–D68 de la copia del repositorio con la ERS viva.
+- Conciliar D47–D79 de la copia del repositorio con la ERS viva.
 - Elegir la caja IP67 forestal y cotizar el ULTEM estructural (D25). Probar en banco el mayday sin la clave del gateway (D28). Validar T_cancel y T_bloqueo y los patrones de vibración de enviado y cancelado (T1.6). Verificar en la app de la tablet y en el navegador de la laptop que el beep suena desde el primer mayday.
 - Protección de datos: la Ley 21.719 rige desde el 15-10-2027 (Ley 21.855); el comité de ética sigue siendo el requisito para G0.
 - Externos (respuesta esperada hacia enero de 2027): comité de ética, comandancia, MSA y fabricante del chaquetón, permiso experimental de SUBTEL.

@@ -59,12 +59,13 @@ export function alarmasOrdenadas(e: Entidades): Alarma[] {
   );
 }
 
-const EN_ALERTA: EstadoBombero[] = ['sin_reporte', 'inmovil', 'termica', 'bateria_baja'];
+// D75: el mayday, también el cancelado por el bombero mientras no se cierra (D31), suma a "en alerta".
+const EN_ALERTA: EstadoBombero[] = ['mayday', 'cancelado_bombero', 'sin_reporte', 'inmovil', 'termica', 'bateria_baja'];
 
-/** Contadores de la barra (D66, A29). El de mayday cuenta las alarmas sin cerrar, tengan o no un
- *  bombero (D47, D48). OK y "en alerta" cuentan bomberos por el estado que calculó el motor (D43):
- *  "en alerta" = sin reporte, inmóvil, térmica o batería baja; no cuenta T_zona ni equipos sin enlazar.
- *  Un bombero en mayday no suma a OK ni a "en alerta": lo cuenta el contador de mayday. */
+/** Contadores de la barra (D66, D75, A29). Solo informan: no filtran la lista (D75). El de mayday
+ *  cuenta las alarmas sin cerrar, tengan o no un bombero (D47, D48). OK y "en alerta" cuentan bomberos
+ *  por el estado que calculó el motor (D43): "en alerta" = mayday (también cancelado por el bombero),
+ *  sin reporte, inmóvil, térmica o batería baja; no cuenta T_zona ni equipos sin enlazar. */
 export function contadores(e: Entidades): { ok: number; alerta: number; mayday: number } {
   const lista = bomberos(e);
   return {

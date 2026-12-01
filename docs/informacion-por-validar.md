@@ -35,5 +35,10 @@ Estado al 30-11-2026. Fuente de verdad del proyecto: la ERS (https://claude.ai/a
 ## Operación de cuadrillas (para CI, también en T0.6)
 - ¿Cada cuánto tiempo debería rotar una cuadrilla en un incendio forestal (valor por defecto de T_zona)?
 - ¿Ese tiempo cambia según la tarea (ataque directo, liquidación, vigía)?
-- ¿Cuál es el mínimo de integrantes de una cuadrilla en forestal?
+- ¿Cuál es el mínimo de integrantes de una cuadrilla en forestal? (Valor provisorio del sistema: 5, D74.) ¿Una cuadrilla más chica puede salir igual, con aviso?
+- ¿El CI y el ayudante usan guantes al operar la tablet en el PM? ¿De qué tipo (táctiles, de trabajo, estructurales)? (D78: los botones de acción miden al menos 48 px.)
+
+## Nodo no identificado (D77, protocolo-nodo-no-identificado.md)
+- ¿Cada compañía tendría su propia clave de canal, o varias compañías comparten la misma en un incidente conjunto?
+- ¿Los pasos para identificar un equipo (pista en pantalla, llamado por radio a las cuadrillas cercanas, etiqueta impresa al llegar al PM) calzan con cómo se opera hoy?
 - ¿Cómo se informa hoy por radio que un mayday quedó superado?

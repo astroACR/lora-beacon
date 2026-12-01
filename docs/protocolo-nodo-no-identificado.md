@@ -1,6 +1,6 @@
 # Protocolo: nodo no identificado (V1 forestal)
 
-Versión 0.1, 01-12-2026. Estado: **propuesta**. El principio está aprobado por el autor (D47, Anexo F de `docs/especificacion-requerimientos.md`): el paquete se recibe, su alerta llega a la interfaz y el CI identifica el equipo y a quién pertenece. Los pasos de este documento están por aprobar y se validan con el GTO (`docs/informacion-por-validar.md`).
+Versión 1.0, 01-12-2026. Estado: **aprobado** por el autor (D77, que precisa D47; Anexo F de `docs/especificacion-requerimientos.md`). El requisito es SW-ASG-06. Los pasos del CI se validan con el GTO (`docs/informacion-por-validar.md`); un cambio después de esa validación va como decisión nueva.
 Confianza: **Ver.** verificado, **Inf.** inferencia, **PV** por verificar.
 
 ## 1. Qué es un nodo no identificado
@@ -20,14 +20,16 @@ Un nodo no identificado es un node_id que envía paquetes por el canal privado y
 2. **Un mayday de un nodo no identificado es un mayday.** Genera su alarma igual que cualquier otro, con el banner, el beep y el parpadeo (SIS-CON-02, SW-UI-09). Reconocerlo y cerrarlo (D31) **no espera** a la identificación: lo primero es la persona; el registro viene después. Ver. (datos); la interfaz, en P4 y P5.
 3. **Lista de no identificados**, con node_id, primer y último paquete, cantidad de paquetes y alarmas abiertas (`personal.nodos_no_identificados`). Ver.
 
-## 3. Qué ve el CI (propuesta para P4 y P5)
+## 3. Qué ve el CI
 
-- Una sección **"No identificados"** arriba de la lista de personal, fuera de las cuadrillas, con un ícono propio (forma de "?", nunca solo color). Cada fila muestra el node_id en el formato de Meshtastic (`!0badcafe`), la edad del último contacto, la última posición en UTM, la batería, el modo que informa el latido (SIS-CON-08) y el RSSI y SNR del último paquete. Inf.
+- Un aviso compacto **"No identificados"** en la columna del mapa, bajo los banners de mayday, fuera de la lista de personal para no cambiar su alto (D78; en P4 quedó arriba de la lista y pasa al mapa en P5). Va con un ícono propio (forma de "?", nunca solo color). Cada fila muestra el node_id en el formato de Meshtastic (`!0badcafe`), la edad del último contacto, la última posición en UTM, la batería, el modo que informa el latido (SIS-CON-08) y el RSSI y SNR del último paquete. Inf.
 - En el mapa, un marcador con la misma forma "?".
 - El banner de un mayday no identificado dice "Equipo no identificado · !0badcafe" en lugar del nombre y la cuadrilla, junto con la última posición en UTM y la hora. SIS-CON-02 pide nombre y cuadrilla: en este caso no existen, y el banner lo dice explícitamente en lugar de dejar el espacio vacío. Inf.
-- **Pista automática:** "LB-06 dejó de reportar 40 s antes de que apareciera !0badcafe, a 30 m". Sugiere un cambio de node_id sin decidirlo por el CI. Inf.; P5.
+- **Pista automática:** "LB-06 dejó de reportar 40 s antes de que apareciera !0badcafe, a 30 m". Sugiere un cambio de node_id sin decidirlo por el CI. P5.
+- **Se muestra desde el primer paquete** que se descifra: con el canal cifrado, un paquete así no es ruido.
+- **Nodo "ajeno":** el CI o el ayudante pueden marcar un nodo como ajeno (de otra compañía). Pasa a una sección plegada "Ajenos", con su cantidad a la vista; la marca queda en la bitácora con hora y perfil y se puede deshacer. **Sus maydays nunca se ocultan**: un mayday de un nodo ajeno se muestra como cualquier otro. P5.
 
-## 4. Qué hace el CI o el ayudante (propuesta; validar con el GTO)
+## 4. Qué hace el CI o el ayudante (se valida con el GTO)
 
 1. **Si hay mayday:** se aplica el procedimiento de mayday de siempre con la posición que muestra el banner. La identificación va en paralelo.
 2. **Identificar**, con estos medios, en este orden:
@@ -41,9 +43,11 @@ Un nodo no identificado es un node_id que envía paquetes por el canal privado y
    En ambos casos, los paquetes y alarmas anteriores quedan asociados al equipo, y la acción queda en la bitácora con hora y perfil. Ver. (datos)
 4. **Después del incidente, en el cuartel:** revisar los no identificados del incidente, dar de alta el equipo con su configuración versionada (SIS-MNT-02) y averiguar la causa.
 
-## 5. Preguntas abiertas
+## 5. Decisiones (01-12-2026, D77)
 
-1. **¿Se puede marcar un nodo como "ajeno"** (de otra compañía) para que no ocupe espacio en la lista? La propuesta es sí, pero solo moviéndolo a una sección plegada: nunca se ocultan sus maydays. Decide el autor.
-2. **¿Cada compañía tiene su propia clave de canal?** Si la tiene, la causa "equipo de otra compañía" desaparece. PV con el GTO.
-3. **¿Hace falta un tiempo mínimo antes de mostrarlo?** Un solo paquete corrupto no debería aparecer como nodo. Con el canal cifrado, un paquete que se descifra bien no es ruido. Inf.: mostrar desde el primer paquete.
-4. **Texto del requisito** para la ERS. Propuesta: "CUANDO llegue un paquete de un nodo no registrado, EL SISTEMA DEBE guardarlo y mostrar el nodo y sus alertas como de un equipo no identificado, y LA INTERFAZ DEBE permitir identificarlo como un equipo registrado o uno nuevo, registrando hora y perfil." Decide el autor.
+1. **Nodo "ajeno":** sí, a una sección plegada; sus maydays nunca se ocultan (sección 3).
+2. **¿Cada compañía tiene su propia clave de canal?** Sigue PV con el GTO. El protocolo funciona igual en los dos casos: si cada compañía tiene su clave, la causa "equipo de otra compañía" desaparece.
+3. **Tiempo mínimo antes de mostrarlo:** ninguno; se muestra desde el primer paquete que se descifra.
+4. **Requisito:** SW-ASG-06, con el texto propuesto: "CUANDO llegue un paquete de un nodo no registrado, EL SISTEMA DEBE guardarlo y mostrar el nodo y sus alertas como de un equipo no identificado, y LA INTERFAZ DEBE permitir identificarlo como un equipo registrado o uno nuevo, registrando hora y perfil."
+
+El alta de un equipo nuevo en el cuartel (paso 4.4) usa el inventario versionado `config/nodos/inventario.csv` (D72, D79).
