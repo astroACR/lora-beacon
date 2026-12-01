@@ -28,6 +28,10 @@ async def obtener_bombero(c: aiosqlite.Connection, bombero_id: int) -> Bombero |
     return None if fila is None else desde_fila(Bombero, fila)
 
 
+async def bomberos(c: aiosqlite.Connection) -> list[Bombero]:
+    return [desde_fila(Bombero, f) for f in await todos(c, "SELECT * FROM bombero ORDER BY id")]
+
+
 # --- Dispositivos -------------------------------------------------------------------------
 
 
@@ -60,6 +64,16 @@ async def registrar_dispositivo(
 async def obtener_dispositivo(c: aiosqlite.Connection, dispositivo_id: str) -> Dispositivo | None:
     fila = await uno(c, "SELECT * FROM dispositivo WHERE id = ?", (dispositivo_id,))
     return None if fila is None else desde_fila(Dispositivo, fila)
+
+
+async def dispositivos(c: aiosqlite.Connection) -> list[Dispositivo]:
+    return [desde_fila(Dispositivo, f) for f in await todos(c, "SELECT * FROM dispositivo ORDER BY id")]
+
+
+async def node_ids_registrados(c: aiosqlite.Connection) -> set[int]:
+    """Todos los node_id que tuvo algún equipo, vigentes o no (D27). Un node_id antiguo de un equipo
+    registrado no es un nodo no identificado (D47)."""
+    return {f["node_id"] for f in await todos(c, "SELECT DISTINCT node_id FROM nodo_historial")}
 
 
 async def dispositivo_por_node_id(c: aiosqlite.Connection, node_id: int) -> Dispositivo | None:

@@ -11,6 +11,7 @@ def test_tabla_4_1_valores_iniciales():
     p = config.cargar()
     e = p.estados
     assert (e.t_latido_s, e.t_reposo_s, e.t_min_s) == (60, 300, 43)
+    assert (e.k_latido, e.t_gracia_s) == (2, 15)
     assert (e.d_mov_m, e.t_inmovil_s, e.t_mayday_s) == (12, 150, 2)
     assert (e.t_cancel_s, e.t_bloqueo_s) == (5, 5)
     assert (e.t_tel_wearable_s, e.t_tel_repetidor_s) == (300, 600)
@@ -21,6 +22,16 @@ def test_tabla_4_1_valores_iniciales():
     assert p.incidente.t_rastro_defecto == "30m"
     assert p.incidente.t_rastro_opciones == ["30m", "1h", "3h", "todo"]
     assert p.v3.r_uwb_m == 15
+
+
+def test_d42_umbral_sin_reporte_de_135_s():
+    # D42: K_latido × T_latido + T_gracia = 2 × 60 + 15 = 135 s con los valores iniciales.
+    e = config.cargar().estados
+    assert e.k_latido * e.t_latido_s + e.t_gracia_s == 135
+
+
+def test_sis_con_01_el_motor_evalua_dentro_de_5_s():
+    assert 1 <= config.cargar().servidor.periodo_evaluacion_s <= config.PLAZO_SIS_CON_01_S == 5
 
 
 def test_eirp_no_supera_27_dbm():
@@ -47,6 +58,13 @@ def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
         (('t_rastro_defecto = "30m"', 't_rastro_defecto = "2h"'), "t_rastro_opciones"),
         (('hemisferio = "S"', 'hemisferio = "sur"'), "hemisferio"),
         (("[v3]", "[v4]"), "secciones desconocidas"),
+        (("k_latido = 2", "k_latido = 0"), "k_latido"),
+        (("k_latido = 2", "k_latido = 2.5"), "debe ser"),
+        (("t_gracia_s = 15", "t_gracia_s = -1"), "t_gracia_s"),
+        (("t_gracia_s = 15", "t_gracia = 15"), "faltan claves"),
+        (("t_latido_s = 60", "t_latido_s = 0"), "t_latido_s"),
+        (("periodo_evaluacion_s = 1", "periodo_evaluacion_s = 6"), "SIS-CON-01"),
+        (("periodo_evaluacion_s = 1", "periodo_evaluacion_s = 0"), "SIS-CON-01"),
     ],
 )
 def test_carga_estricta(tmp_path, reemplazo, mensaje):

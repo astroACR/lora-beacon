@@ -1,0 +1,220 @@
+"""Foto del estado: une el motor con el personal, las cuadrillas y las alarmas. Función pura.
+
+Es lo que P3 serializa en `GET /api/estado` y lo que se compara para difundir cambios por SSE. Aquí
+no hay E/S: el procesador (ingest/procesador.py) junta los datos de la BD y llama a `componer`.
+
+Grupos:
+* bomberos: un renglón por asignación abierta, agrupados por cuadrilla con el líder primero
+  (SW-UI-06) y al final los que no tienen cuadrilla ("Sin asignar · en PM").
+* alarmas: cada mayday sin cerrar con nombre, cuadrilla y última posición (SIS-CON-02). Las de un
+  nodo no identificado (D47) o recibidas sin incidente (D48) van igual, sin nombre si no lo hay.
+  El orden de los banners (D44) lo da la interfaz.
+* sin_enlazar: wearables registrados que reportan y no tienen asignación (SW-ASG-05).
+* no_identificados: node_id que reportan y no son de ningún equipo registrado (D47).
+* infraestructura: repetidores y gateway registrados (SIS-CON-08, vista RF).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+
+from ..db.cuadrillas import CuadrillaVigente
+from ..db.modelos import Alarma, Asignacion, Bombero, Dispositivo, Incidente, TipoDispositivo
+from .motor import EstadoAlarma, EstadoCalculado, EstadoNodo, ParamsMotor, Posicion, alarmas_de, calcular, estado_alarma
+
+
+def etiqueta_node_id(node_id: int) -> str:
+    """El node_id en el formato de Meshtastic (!0badcafe)."""
+    return f"!{node_id:08x}"
+
+
+@dataclass(frozen=True)
+class FilaBombero:
+    bombero_id: int
+    nombre: str
+    dispositivo_id: str
+    node_id: int | None
+    asignado_desde: datetime
+    cuadrilla_id: int | None
+    cuadrilla: str | None
+    tarea: str | None
+    lider: bool
+    calculado: EstadoCalculado
+    nodo: EstadoNodo | None
+
+
+@dataclass(frozen=True)
+class FilaNodo:
+    node_id: int | None
+    dispositivo_id: str | None
+    tipo: str | None
+    calculado: EstadoCalculado
+    nodo: EstadoNodo | None
+
+
+@dataclass(frozen=True)
+class VistaAlarma:
+    alarma: Alarma
+    estado: EstadoAlarma
+    bombero_id: int | None
+    nombre: str | None  # None: nodo no identificado o equipo sin asignar
+    cuadrilla: str | None
+    posicion: Posicion | None  # última posición conocida del nodo de origen
+
+
+@dataclass(frozen=True)
+class Foto:
+    ahora: datetime
+    incidente: Incidente | None
+    bomberos: tuple[FilaBombero, ...]
+    alarmas: tuple[VistaAlarma, ...]
+    sin_enlazar: tuple[FilaNodo, ...]
+    no_identificados: tuple[FilaNodo, ...]
+    infraestructura: tuple[FilaNodo, ...]
+
+
+def componer(
+    *,
+    ahora: datetime,
+    p: ParamsMotor,
+    incidente: Incidente | None,
+    bomberos: Mapping[int, Bombero],
+    dispositivos: Iterable[Dispositivo],
+    asignaciones: Iterable[Asignacion],
+    cuadrillas: Iterable[CuadrillaVigente],
+    alarmas: Iterable[Alarma],
+    nodos: Mapping[int, EstadoNodo],
+    node_ids_registrados: Iterable[int],
+) -> Foto:
+    """`asignaciones`: las abiertas del incidente abierto. `node_ids_registrados`: todos los node_id
+    que tuvo algún equipo (nodo_historial), para no confundir un node_id antiguo con uno ajeno."""
+    alarmas = [a for a in alarmas if a.abierta]
+    equipos = {d.id: d for d in dispositivos}
+    asign = list(asignaciones)
+
+    def estado_equipo(d: Dispositivo) -> tuple[EstadoNodo | None, EstadoCalculado]:
+        nodo = None if d.node_id is None else nodos.get(d.node_id)
+        return nodo, calcular(nodo, alarmas_de(alarmas, dispositivo_id=d.id, node_id=d.node_id), p, ahora)
+
+    # Cuadrilla de cada bombero (a lo más una vigente, SW-ASG-03).
+    cuadrilla_de: dict[int, CuadrillaVigente] = {}
+    orden: dict[int, int] = {}  # bombero → posición en la lista
+    for cv in cuadrillas:
+        for b in cv.miembros:
+            cuadrilla_de[b] = cv
+            orden[b] = len(orden)
+    asign.sort(key=lambda a: (orden.get(a.bombero_id, len(orden)), a.id))
+
+    filas = []
+    for a in asign:
+        d = equipos[a.dispositivo_id]
+        nodo, calc = estado_equipo(d)
+        cv = cuadrilla_de.get(a.bombero_id)
+        filas.append(
+            FilaBombero(
+                bombero_id=a.bombero_id,
+                nombre=bomberos[a.bombero_id].nombre,
+                dispositivo_id=d.id,
+                node_id=d.node_id,
+                asignado_desde=a.desde,
+                cuadrilla_id=None if cv is None else cv.cuadrilla.id,
+                cuadrilla=None if cv is None else cv.cuadrilla.nombre,
+                tarea=None if cv is None else cv.tarea,
+                lider=cv is not None and cv.cuadrilla.lider_bombero_id == a.bombero_id,
+                calculado=calc,
+                nodo=nodo,
+            )
+        )
+
+    asignados = {a.dispositivo_id for a in asign}
+    sin_enlazar, infraestructura = [], []
+    for d in equipos.values():
+        nodo, calc = estado_equipo(d)
+        fila = FilaNodo(d.node_id, d.id, d.tipo, calc, nodo)
+        if d.tipo == TipoDispositivo.WEARABLE and d.id not in asignados and nodo is not None:
+            sin_enlazar.append(fila)
+        elif d.tipo in (TipoDispositivo.REPETIDOR, TipoDispositivo.GATEWAY):
+            infraestructura.append(fila)
+
+    registrados = set(node_ids_registrados) | {d.node_id for d in equipos.values() if d.node_id is not None}
+    no_identificados = [
+        FilaNodo(nid, None, None, calcular(n, alarmas_de(alarmas, node_id=nid), p, ahora), n)
+        for nid, n in sorted(nodos.items(), key=lambda kv: (kv[1].primer_contacto or ahora, kv[0]))
+        if nid not in registrados
+    ]
+
+    fila_de_equipo = {f.dispositivo_id: f for f in filas}
+    vistas = []
+    for al in alarmas:
+        dispositivo = al.dispositivo_id
+        if dispositivo is None and al.node_id in registrados:
+            dispositivo = next((d.id for d in equipos.values() if d.node_id == al.node_id), None)
+        f = fila_de_equipo.get(dispositivo) if dispositivo is not None else None
+        nodo = nodos.get(al.node_id)
+        vistas.append(
+            VistaAlarma(
+                alarma=al,
+                estado=estado_alarma(al),
+                bombero_id=None if f is None else f.bombero_id,
+                nombre=None if f is None else f.nombre,
+                cuadrilla=None if f is None else f.cuadrilla,
+                posicion=None if nodo is None else nodo.posicion,
+            )
+        )
+
+    return Foto(
+        ahora=ahora,
+        incidente=incidente,
+        bomberos=tuple(filas),
+        alarmas=tuple(vistas),
+        sin_enlazar=tuple(sorted(sin_enlazar, key=lambda f: f.dispositivo_id or "")),
+        no_identificados=tuple(no_identificados),
+        infraestructura=tuple(sorted(infraestructura, key=lambda f: f.dispositivo_id or "")),
+    )
+
+
+# --- Transiciones ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Transicion:
+    clave: str  # "bombero:<id>:<equipo>", "alarma:<id>", "nodo:<node_id>" o "equipo:<etiqueta>"
+    descripcion: str  # quién es, para el registro de la consola
+    antes: str | None  # None: no estaba (apareció)
+    despues: str | None  # None: ya no está (por ejemplo, alarma cerrada)
+
+
+def _resumen(c: EstadoCalculado) -> str:
+    return "".join([c.estado.value, *(f"+{i.value}" for i in c.insignias)])
+
+
+def _estados(f: Foto) -> dict[str, tuple[str, str]]:
+    r: dict[str, tuple[str, str]] = {}
+    for b in f.bomberos:
+        r[f"bombero:{b.bombero_id}:{b.dispositivo_id}"] = (f"{b.nombre} ({b.dispositivo_id})", _resumen(b.calculado))
+    for v in f.alarmas:
+        quien = v.nombre or v.alarma.dispositivo_id or etiqueta_node_id(v.alarma.node_id)
+        r[f"alarma:{v.alarma.id}"] = (f"mayday de {quien}", v.estado.value)
+    for n in f.sin_enlazar:
+        r[f"equipo:{n.dispositivo_id}"] = (f"{n.dispositivo_id} sin enlazar", _resumen(n.calculado))
+    for n in f.infraestructura:
+        r[f"equipo:{n.dispositivo_id}"] = (f"{n.dispositivo_id} ({n.tipo})", _resumen(n.calculado))
+    for n in f.no_identificados:
+        assert n.node_id is not None
+        r[f"nodo:{n.node_id}"] = (f"no identificado {etiqueta_node_id(n.node_id)}", _resumen(n.calculado))
+    return r
+
+
+def transiciones(antes: Foto | None, despues: Foto) -> list[Transicion]:
+    """Lo que cambió de estado entre dos fotos (no cuenta el paso de las edades)."""
+    a = {} if antes is None else _estados(antes)
+    d = _estados(despues)
+    cambios = []
+    for clave in [*a.keys(), *(k for k in d if k not in a)]:
+        ea = a.get(clave, (None, None))
+        ed = d.get(clave, (None, None))
+        if ea[1] != ed[1]:
+            cambios.append(Transicion(clave, ed[0] or ea[0] or clave, ea[1], ed[1]))
+    return cambios

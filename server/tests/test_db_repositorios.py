@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -687,3 +688,27 @@ async def test_d50_la_misma_clave_en_otro_nodo_es_otro_mayday(bd):
             await tx.execute(
                 "INSERT INTO alarma (node_id, mayday_id, tipo, ts_inicio) VALUES (1, 7, 'mayday', '2026-11-30T11:20:00.000-03:00')"
             )
+
+
+async def test_sis_dat_03_guardar_lote_equivale_a_guardar_uno_por_uno(bd):
+    # La ingesta guarda en lotes; cada fila debe quedar igual que con `guardar`, con el equipo
+    # buscado por node_id y vacío si el nodo no está registrado (D47).
+    async with bd.escribir() as tx:
+        await personal.registrar_dispositivo(tx, "LB-06", "wearable", T0, node_id=0xA1B2_C3D6)
+    lote = [
+        EventoNuevo(node_id=0xA1B2_C3D6, tipo=TipoEvento.POS, ts_rx=t(1), ts_tx=t(0.9), lat=-33.04, lon=-71.62,
+                    alt_m=412.0, rssi=-97, snr=6.25, hops=1),
+        EventoNuevo(node_id=0x0BAD_CAFE, tipo=TipoEvento.TELEMETRIA, ts_rx=t(2), bat_pct=55, temp_c=31.5,
+                    extra={"channel_utilization": 14.2}),
+    ]
+    async with bd.escribir() as tx:
+        for e in lote:
+            await eventos.guardar(tx, e)
+        await eventos.guardar_lote(tx, lote)
+    uno_a_uno, por_lote = (await eventos.listar(bd.lector))[:2], (await eventos.listar(bd.lector))[2:]
+    sin_id = [{k: v for k, v in vars(e).items() if k != "id"} for e in uno_a_uno]
+    assert sin_id == [{k: v for k, v in vars(e).items() if k != "id"} for e in por_lote]
+    assert [e.dispositivo_id for e in por_lote] == ["LB-06", None]
+    with pytest.raises(ErrorDatos, match="tipo de evento"):
+        async with bd.escribir() as tx:
+            await eventos.guardar_lote(tx, [replace(lote[0], tipo="acceso")])

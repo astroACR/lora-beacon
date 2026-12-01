@@ -1,16 +1,24 @@
-"""Arranque del servidor local: abre la BD (data/), sirve la interfaz compilada (web/dist) y,
-desde P3, la API.
+"""Arranque del servidor local: abre la BD (data/), corre la ingesta con el motor de estados,
+sirve la interfaz compilada (web/dist) y, desde P3, la API.
 
 Uso:
     uv run lora-beacon                # lee config/parametros.toml y abre data/lora_beacon.db
     uv run lora-beacon --config ruta.toml --bd ruta.db
+    uv run lora-beacon --demo         # escenario simulado de la maqueta en data/demo.db (A18)
+
+Sin --demo todavía no hay fuente de eventos: el adaptador serie llega en P8.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import AsyncIterator
+import asyncio
+import contextlib
+import logging
+import os
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -18,6 +26,16 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db
+from .engine.foto import Foto, Transicion, transiciones
+from .engine.motor import ParamsMotor
+from .ingest.modelo import EventoRadio
+from .ingest.procesador import LOTE_MAXIMO, Procesador
+from .ingest.simulador import Simulador
+
+log = logging.getLogger("lora_beacon")
+
+# Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
+VARIABLE_DEMO = "LORA_BEACON_DEMO"
 
 MENSAJE_SIN_COMPILAR = (
     "La interfaz no está compilada. Ejecuta `npm run build` en web/ "
@@ -25,19 +43,77 @@ MENSAJE_SIN_COMPILAR = (
 )
 
 
+def ahora() -> datetime:
+    """Reloj del servidor: hora local con zona horaria (B3: "hora local del servidor")."""
+    return datetime.now().astimezone()
+
+
+def registrar_transiciones(foto: Foto, cambios: list[Transicion]) -> None:
+    hora = foto.ahora.strftime("%H:%M:%S")
+    for c in cambios:
+        # Flecha y guion en ASCII: la consola de Windows redirigida no siempre está en UTF-8.
+        log.info("%s %s: %s -> %s", hora, c.descripcion, c.antes or "-", c.despues or "-")
+
+
+def borrar_bd(ruta: Path) -> None:
+    """Borra la BD y sus archivos de WAL (solo para la BD del modo demo)."""
+    for sufijo in ("", "-wal", "-shm"):
+        Path(f"{ruta}{sufijo}").unlink(missing_ok=True)
+
+
 def crear_app(
     parametros: config.Parametros,
     web_dist: Path = config.RUTA_WEB_DIST,
     ruta_bd: Path | None = None,
+    *,
+    demo: bool = False,
+    reloj: Callable[[], datetime] = ahora,
 ) -> FastAPI:
-    """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0)."""
+    """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0).
+
+    demo: siembra el escenario de la maqueta en `ruta_bd` (que debe estar vacía) y deja corriendo el
+    simulador como fuente de eventos (A18)."""
+    if demo and ruta_bd is None:
+        raise ValueError("el modo demo necesita una BD")
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         app.state.bd = None if ruta_bd is None else await db.abrir(ruta_bd)
+        app.state.procesador = app.state.fuente = None
+        app.state.cola = cola = asyncio.Queue[EventoRadio]()
+        tareas: list[asyncio.Task[None]] = []
         try:
+            if app.state.bd is not None:
+                procesador = Procesador(
+                    app.state.bd,
+                    ParamsMotor.desde(parametros),
+                    reloj,
+                    periodo_evaluacion_s=parametros.servidor.periodo_evaluacion_s,
+                )
+                if demo:
+                    sim = Simulador(parametros, reloj())
+                    await sim.sembrar(app.state.bd)
+                    historia = sim.eventos_hasta(sim.t0)
+                    await procesador.iniciar()
+                    for i in range(0, len(historia), LOTE_MAXIMO):
+                        await procesador.procesar(historia[i : i + LOTE_MAXIMO])
+                    log.info("modo demo: escenario de la maqueta con %d paquetes de historia (DATOS SIMULADOS)", len(historia))
+                    app.state.fuente = sim
+                    tareas.append(asyncio.create_task(sim.ejecutar(cola), name="simulador"))
+                else:
+                    await procesador.iniciar()
+                # Estado de partida en la consola; desde aquí se registran solo los cambios.
+                registrar_transiciones(procesador.foto, transiciones(None, procesador.foto))
+                procesador.al_cambiar = registrar_transiciones
+                app.state.procesador = procesador
+                tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
             yield
         finally:
+            for t in tareas:
+                t.cancel()
+            for t in tareas:
+                with contextlib.suppress(asyncio.CancelledError):
+                    await t
             if app.state.bd is not None:
                 await app.state.bd.cerrar()
 
@@ -59,6 +135,9 @@ def crear_app(
 
 def fabrica() -> FastAPI:
     """Para uvicorn --reload (desarrollo), que necesita importar la app por nombre."""
+    if os.environ.get(VARIABLE_DEMO) == "1":
+        borrar_bd(config.RUTA_BD_DEMO)
+        return crear_app(config.cargar(), ruta_bd=config.RUTA_BD_DEMO, demo=True)
     return crear_app(config.cargar(), ruta_bd=config.RUTA_BD)
 
 
@@ -68,7 +147,12 @@ def cli() -> None:
     parser = argparse.ArgumentParser(prog="lora-beacon", description="Servidor local de LoRa Beacon")
     parser.add_argument("--config", type=Path, default=config.RUTA_PARAMETROS, help="archivo de parámetros")
     parser.add_argument("--web-dist", type=Path, default=config.RUTA_WEB_DIST, help="interfaz compilada")
-    parser.add_argument("--bd", type=Path, default=config.RUTA_BD, help="base de datos SQLite (por defecto, en data/)")
+    parser.add_argument("--bd", type=Path, default=None, help="base de datos SQLite (por defecto, data/lora_beacon.db)")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="DATOS SIMULADOS: escenario de la maqueta con el simulador como fuente, en data/demo.db (se recrea al arrancar)",
+    )
     parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
     parser.add_argument(
         "--recargar",
@@ -76,10 +160,15 @@ def cli() -> None:
         help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
     )
     args = parser.parse_args()
+    if args.demo and args.bd is not None:
+        parser.error("--demo usa su propia BD (data/demo.db); no se combina con --bd")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
     parametros = config.cargar(args.config)
     host, puerto = parametros.servidor.host, args.puerto or parametros.servidor.puerto
     if args.recargar:
+        if args.demo:
+            os.environ[VARIABLE_DEMO] = "1"
         uvicorn.run(
             "lora_beacon.main:fabrica",
             factory=True,
@@ -89,7 +178,12 @@ def cli() -> None:
             port=puerto,
         )
     else:
-        uvicorn.run(crear_app(parametros, args.web_dist, args.bd), host=host, port=puerto)
+        if args.demo:
+            borrar_bd(config.RUTA_BD_DEMO)
+            app = crear_app(parametros, args.web_dist, config.RUTA_BD_DEMO, demo=True)
+        else:
+            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD)
+        uvicorn.run(app, host=host, port=puerto)
 
 
 if __name__ == "__main__":

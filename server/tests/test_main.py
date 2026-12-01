@@ -1,5 +1,6 @@
 """FastAPI sirve la interfaz compilada (web/dist) desde el servidor local (SW-UI-01)."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from lora_beacon import config
@@ -39,3 +40,26 @@ def test_al_arrancar_abre_y_migra_la_bd(tmp_path):
     with TestClient(crear_app(config.cargar(), tmp_path, ruta_bd=ruta)) as cliente:
         assert cliente.app.state.bd.ruta == ruta
     assert ruta.is_file()
+
+
+def test_p2_sin_demo_el_motor_corre_sin_fuente(tmp_path):
+    with TestClient(crear_app(config.cargar(), tmp_path, ruta_bd=tmp_path / "bd.db")) as cliente:
+        estado = cliente.app.state
+        assert estado.fuente is None
+        assert estado.procesador.foto.bomberos == ()
+
+
+def test_a18_modo_demo_siembra_el_escenario_de_la_maqueta(tmp_path):
+    # --demo: el simulador entrega a la misma cola que la ingesta real (A18).
+    with TestClient(crear_app(config.cargar(), tmp_path, ruta_bd=tmp_path / "demo.db", demo=True)) as cliente:
+        estado = cliente.app.state
+        assert estado.fuente.conectada
+        foto = estado.procesador.foto
+        assert len(foto.bomberos) == 20
+        assert [v.nombre for v in foto.alarmas] == ["J. Soto"]
+        assert foto.incidente is not None and foto.incidente.modo_sombra
+
+
+def test_a18_modo_demo_necesita_una_bd(tmp_path):
+    with pytest.raises(ValueError, match="demo"):
+        crear_app(config.cargar(), tmp_path, demo=True)

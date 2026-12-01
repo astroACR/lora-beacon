@@ -36,6 +36,8 @@ Versión 0.2, borrador para revisión del autor. La portada institucional (forma
 | 0.2 | 30-11-2026 | D41: Anexo B3 completo (claves e incidente en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; tablas nodo\_historial y bitacora). Coherencia: estado de D5, D6 y D10; SIS-UI-05 aclarado; rutas de documentos sin carpeta | Autor, redactado con asistencia de Claude |
 | 0.2 | 30-11-2026 | D42–D46: tolerancia de "sin reporte" (K\_latido, T\_gracia; SIS-CON-01 reescrito), prioridad del estado mostrado, maydays simultáneos apilados, chip "Activar sonido" en la laptop y posición del PM y de los repetidores | Autor, redactado con asistencia de Claude |
 | 0.2 | 01-12-2026 | D47–D52 (respuestas del autor en la fase P1 del prototipo): nodo no identificado, mayday sin incidente, sin cierre del incidente con maydays sin cerrar, id aleatorio del mayday con cuatro reglas, contrato de los mensajes propios y mayday que sobrevive a un reinicio. B2 y B3 ajustados; error de B2 (temperatura en DeviceMetrics) anotado en H.1; pendiente de conciliar con la ERS viva | Autor, redactado con asistencia de Claude |
+| 0.2 | 01-12-2026 | D53–D55 (respuestas del autor en la fase P2 del prototipo): fin de la alerta térmica, SIN REPORTE de un wearable que nunca reportó e inmovilidad por el latido como respaldo. SIS-CON-01, SIS-CON-06 y B2 ajustados; dos pendientes nuevos en H.1; pendiente de conciliar con la ERS viva | Autor, redactado con asistencia de Claude |
+| 0.2 | 01-12-2026 | D56 (tiempo desplegado desde que el CI despliega la cuadrilla hasta que la repliega) y D57 (el CI ordena las cuadrillas): SIS-CON-05, SW-UI-06, B3 (orden en cuadrilla; tabla despliegue) y B4 ajustados; un pendiente nuevo en H.1; pendiente de conciliar con la ERS viva | Autor, redactado con asistencia de Claude |
 
 **Aprobaciones**
 
@@ -200,12 +202,12 @@ La especificación tiene 116 requisitos vigentes: 58 del sistema (este capítulo
 
 | ID | Requisito | Ver. | Verif. | Conf. | Estado | Traza |
 | --- | --- | --- | --- | --- | --- | --- |
-| SIS-CON-01 | CUANDO un wearable asignado pase K\_latido × T\_latido + T\_gracia sin enviar estado, EL SISTEMA DEBE marcarlo SIN REPORTE en la interfaz dentro de 5 s. Desde el primer segundo, la interfaz DEBE mostrar la antigüedad de su último contacto. | V1 | E | Inf. | Aprobado (plan; ajustado 30-11, D42) | NEC-01; T1.3 |
+| SIS-CON-01 | CUANDO un wearable asignado pase K\_latido × T\_latido + T\_gracia sin enviar estado, EL SISTEMA DEBE marcarlo SIN REPORTE en la interfaz dentro de 5 s. Desde el primer segundo, la interfaz DEBE mostrar la antigüedad de su último contacto. Un wearable asignado del que aún no llega ningún paquete está SIN REPORTE desde el primer momento (D54). | V1 | E | Inf. | Aprobado (plan; ajustado 30-11, D42, y 01-12, D54) | NEC-01; T1.3 |
 | SIS-CON-02 | CUANDO un bombero active el mayday, EL SISTEMA DEBE mostrar una alarma prioritaria con nombre, cuadrilla, última posición (y, en V2, la última entrada del registro manual, SIS-UBI-08) en menos de 10 s de extremo a extremo. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3, T2.2 |
 | SIS-CON-03 | CUANDO el wearable no detecte movimiento durante T\_inmóvil, EL WEARABLE DEBE enviar una alerta de inmovilidad. | V1 | E | Inf. | Aprobado (plan) | NEC-02; T1.3 |
 | SIS-CON-04 | CUANDO un nodo reporte por primera vez en un incidente abierto, EL SISTEMA DEBE registrar su llegada con hora y nodo. | V1 | D | Inf. | Propuesto | NEC-05 |
-| SIS-CON-05 | EL SISTEMA DEBE mostrar, por bombero, el tiempo desplegado desde su asignación al incidente; CUANDO supere T\_zona, DEBE alertar al CI. | V1 | D | — | Propuesto | NEC-01 |
-| SIS-CON-06 | CUANDO la temperatura interna de un wearable supere U\_term, EL SISTEMA DEBE mostrar una alerta térmica de ese bombero. | V1 | E | Ver. | Aprobado (plan) | NEC-09; T5.3 |
+| SIS-CON-05 | EL SISTEMA DEBE mostrar, por bombero, el tiempo desplegado desde que el CI despliega su cuadrilla (o desde que entra a una cuadrilla ya desplegada) hasta que la repliega; CUANDO supere T\_zona, DEBE alertar al CI (D56). | V1 | D | — | Propuesto (ajustado 01-12, D56) | NEC-01; D56 |
+| SIS-CON-06 | CUANDO la temperatura interna de un wearable supere U\_term, EL SISTEMA DEBE mostrar una alerta térmica de ese bombero, hasta que una lectura posterior no supere U\_term (D53). | V1 | E | Ver. | Aprobado (plan; ajustado 01-12, D53) | NEC-09; T5.3 |
 | SIS-CON-07 | CUANDO la batería de un nodo baje de B\_baja, EL SISTEMA DEBE avisar en la interfaz antes del despliegue y DEBERÍA avisar también durante el incidente. | V1 | D | Inf. | Aprobado (plan) | NEC-07; T1.3 |
 | SIS-CON-08 | EL SISTEMA DEBE mostrar el modo de cada nodo (wearable, repetidor, gateway) según lo informe el propio nodo. | V1 | D | Inf. | Propuesto | NEC-07 |
 | SIS-CON-09 | CUANDO un operador reconozca una alarma, EL SISTEMA DEBE registrar la hora y el perfil de quien la reconoció. | V1 | D | Inf. | Propuesto | NEC-16 |
@@ -435,7 +437,7 @@ El software tiene tres piezas: el firmware de los nodos, la ingesta con el motor
 | SW-UI-03 | LA INTERFAZ DEBERÍA abrir en vista operativa para el CI y el ayudante, y en vista técnica (señal, uso del canal, batería de repetidores) para el operador de RF. | V1 | D | — | Propuesto |
 | SW-UI-04 | LA INTERFAZ DEBE mostrar un mapa con mapas descargados previamente de la jurisdicción y la zona de apoyo; fuera de cobertura, DEBE mostrar las posiciones sobre una grilla UTM con datum WGS-84 (D36). | V1 | D | Inf. | Propuesto |
 | SW-UI-05 | EL MAPA DEBE mostrar bomberos con su estado, repetidores con batería y alimentación, y el puesto de mando. | V1 | D | Inf. | Propuesto |
-| SW-UI-06 | LA INTERFAZ DEBE mostrar tarjetas agrupadas por cuadrilla, con el líder primero. | V1 | D | Inf. | Propuesto |
+| SW-UI-06 | LA INTERFAZ DEBE mostrar tarjetas agrupadas por cuadrilla, en el orden que fije el CI, con el líder primero (D57). | V1 | D | Inf. | Propuesto (ajustado 01-12, D57) |
 | SW-ASG-01 | CUANDO un operador seleccione uno o más bomberos en el mapa o en la lista, LA INTERFAZ DEBE permitir agruparlos en una cuadrilla, designar un líder entre ellos y escribir la tarea como texto libre. | V1 | D | — | Aprobado (autor) |
 | SW-ASG-02 | LA INTERFAZ NO DEBE exigir datos previamente registrados (tareas, unidades ni nombres) para completar una asignación; un nodo sin asignar se puede nombrar en el momento. | V1 | D | — | Aprobado (autor) |
 | SW-ASG-03 | CUANDO un bombero pase a otra cuadrilla, EL SISTEMA DEBE cerrar su pertenencia anterior y conservar el historial. | V1 | D | — | Aprobado (autor) |
@@ -613,7 +615,7 @@ Se usan los paquetes estándar de Meshtastic cuando alcanzan, y un puerto privad
 | --- | --- | --- | --- | --- | --- |
 | Posición | POSITION\_APP (estándar) | lat, lon, alt, hora del fix | Según SIS-UBI-01 | Wearable | V1 |
 | Telemetría | TELEMETRY\_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire, temperatura | Cada T\_tel | Todos | V1 |
-| Latido | Puerto privado | modo, estado local, contador, mayday activo (id) si lo hay (D51) | Cada T\_latido | Todos | V1 |
+| Latido | Puerto privado | modo, estado local (un "inmóvil" inicia la inmovilidad como respaldo, D55), contador, mayday activo (id) si lo hay (D51) | Cada T\_latido | Todos | V1 |
 | Mayday | Puerto privado, mensaje directo al gateway con want\_ack, más difusión de respaldo en el canal privado (D28) | id (entero aleatorio de 32 bits por activación, el mismo en todas las copias, D50), hora, última posición conocida | Al activar; Meshtastic reintenta hasta 5 envíos y luego el firmware repite cada T\_latido | Wearable | V1 |
 | Confirmación de mayday | ACK nativo de Meshtastic (automático, de extremo a extremo) | id del mayday | Al recibirlo | Gateway | V1 |
 | Inmovilidad | Puerto privado | hora de inicio | Al cumplirse T\_inmóvil | Wearable | V1 |
@@ -626,7 +628,7 @@ Puerto propuesto: PRIVATE\_APP (256) u otro del rango privado (256–511); se fi
 
 ### B3. Modelo de datos
 
-Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_id (D27) y la bitácora de acciones (D41). Evento y alarma guardan el node\_id de origen tal como llegó, para no perder los paquetes de un nodo no identificado (D47). Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia. Las horas se guardan en la hora local del servidor; las posiciones, en latitud y longitud (D36: UTM solo al mostrar y exportar).
+Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_id (D27), la bitácora de acciones (D41) y los despliegues de cuadrilla (D56). Evento y alarma guardan el node\_id de origen tal como llegó, para no perder los paquetes de un nodo no identificado (D47). Desde D27 la identidad de cada equipo es su id propio; el node\_id de Meshtastic es un dato que cambia. Las horas se guardan en la hora local del servidor; las posiciones, en latitud y longitud (D36: UTM solo al mostrar y exportar).
 
 | Tabla | Campos | Origen |
 | --- | --- | --- |
@@ -638,7 +640,8 @@ Las siete tablas del plan, tres para cuadrillas y tareas, el historial de node\_
 | evento | id PK, incidente\_id (vacío si no hay incidente abierto), node\_id (origen), dispositivo\_id (vacío si el node\_id no estaba registrado; se completa una sola vez al identificarlo, D47), tipo (pos, latido, mayday, cancelacion, inmovil, termica, telemetria), ts\_rx, ts\_tx, lat, lon, alt\_m, presion\_hpa, temp\_c, bat\_pct, rssi, snr, hops, extra JSON (en telemetría: channel\_utilization y air\_util\_tx) | Plan (+ claves y tipos según B2, D41; + node\_id, D47) |
 | acceso | bombero\_id, acceso (texto), sentido (entrada, salida), ts, perfil (registro manual en la tablet, D38) | Plan (V2) |
 | alarma | id PK, incidente\_id (vacío si llegó sin incidente abierto, D48), node\_id (origen), mayday\_id (D50; único junto con node\_id), dispositivo\_id (vacío hasta identificar el nodo, D47), tipo, ts\_inicio, ts\_ack, ack\_por (perfil), ts\_cancelacion, cancelado\_por (node\_id del equipo que canceló), ts\_cierre, cierre\_por (perfil), confirmado\_por (radiofrecuencia, visual, compañero u otro), confirmado\_texto (D31) | Plan (+ perfil; + claves, D41; + node\_id y mayday\_id, D47, D48 y D50) |
-| cuadrilla | id PK, incidente\_id, nombre, lider\_bombero\_id, unidad\_sci (texto), creada, disuelta | Nueva |
+| cuadrilla | id PK, incidente\_id, nombre, lider\_bombero\_id, unidad\_sci (texto), creada, disuelta, orden (posición que fija el CI, D57) | Nueva (+ orden, D57) |
+| despliegue | cuadrilla\_id, desde, perfil\_desde, hasta, perfil\_hasta (cada despliegue de una cuadrilla, hasta su repliegue; D56) | Nueva (D56) |
 | miembro\_cuadrilla | cuadrilla\_id, bombero\_id, desde, hasta | Nueva |
 | tarea | cuadrilla\_id, texto, desde, perfil | Nueva |
 | bitacora | id PK, incidente\_id, ts, perfil, tipo, detalle | Nueva (D41) |
@@ -651,7 +654,7 @@ Implementación (D39): REST para las acciones y SSE para el flujo de eventos, co
 | --- | --- |
 | Estado actual | Foto del incidente: bomberos, estados, posiciones, cuadrillas, nodos |
 | Flujo de eventos | Actualizaciones en vivo hacia la interfaz (sin recargar) |
-| Cuadrillas | Crear, cambiar miembros, líder y tarea |
+| Cuadrillas | Crear, cambiar miembros, líder y tarea; desplegar y replegar (D56); ordenar (D57) |
 | Reconocer alarma | Registra hora y perfil |
 | Exportar | SCI 211, SCI 204 y registro completo en CSV |
 
@@ -733,7 +736,7 @@ Los 16 requisitos del plan se conservan; ocho tienen ajustes, aprobados por el a
 
 ## Anexo F. Registro de decisiones
 
-Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026, dieciséis del 30-11-2026 y seis del 01-12-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
+Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 28-11-2026, doce del 29-11-2026, dieciséis del 30-11-2026 y once del 01-12-2026. Cambiar una decisión exige una fila nueva, no editar la anterior.
 
 | ID | Decisión | Alternativa descartada | Motivo | Estado |
 | --- | --- | --- | --- | --- |
@@ -789,6 +792,11 @@ Ocho decisiones vienen del plan (una cambia), ocho son del 27-11-2026, dos del 2
 | D50 | Cada mayday lleva un id aleatorio de 32 bits que el wearable genera en cada activación y repite en todas sus copias (reintentos, repeticiones cada T\_latido y difusión de respaldo) y en su cancelación. El servidor identifica cada mayday por (node\_id, id) y aplica cuatro reglas: (1) mayday con clave nueva, alarma nueva; (2) mayday con clave conocida, es una copia: no crea otra alarma ni reabre una cerrada; (3) cancelación con clave conocida, cancela esa alarma y ninguna otra, y si ya está cerrada no cambia nada; (4) cancelación de un mayday que nunca llegó, crea la alarma ya "cancelada por bombero", que se cierra con "Confirmado por" (D31) | Contador por equipo (repite ids si se reinicia sin guardarlo); hora GNSS de la activación (falla sin fix); sin id, asociando la cancelación a la alarma abierta del equipo | Una copia atrasada de la cancelación de un mayday anterior no puede cancelar uno nuevo del mismo bombero; las copias no duplican banners ni reabren alarmas; permite medir SIS-CON-02 con la primera copia | Aprobada por el autor 01-12; precisa B2, D28 y D31 |
 | D51 | Contrato de los mensajes propios del puerto privado: se definen en un .proto propio (nanopb), con un campo de versión del formato y la hora de envío (0 = sin hora válida). La cancelación lleva la última posición conocida. El latido lleva el mayday activo (id), si lo hay; si el servidor no conoce ese id, crea la alarma (regla 1 de D50) | Estructura binaria empaquetada; cancelación sin posición; latido sin mayday | Meshtastic ya usa nanopb y el servidor ya depende de protobuf; la versión permite cambiar el formato sin romper la ingesta; si el mayday se pierde, la cancelación o el latido traen la posición y la evidencia | Aprobada por el autor 01-12; precisa B2 |
 | D52 | El mayday activo (id, si fue cancelado y si llegó la confirmación) se guarda en memoria no volátil y sobrevive a un reinicio del wearable: al arrancar se retoma con el mismo id y sigue repitiéndose hasta la confirmación | Perder el mayday al reiniciar | Un reinicio en mitad de un mayday no puede dejar de repetirlo sin que el bombero lo sepa | Aprobada por el autor 01-12; precisa SW-CON-02 y SW-CON-05 |
+| D53 | La alerta térmica es una condición: se muestra mientras la última temperatura interna informada por el wearable supere U\_term y termina cuando una lectura posterior no la supera | Dejarla fija hasta que un operador la reconozca; dejarla hasta el cierre del incidente | Igual que la batería baja, no exige una acción nueva en la interfaz. Requiere que la temperatura llegue de forma periódica y no solo con la alerta: si el firmware solo la envía al superar U\_term, la alerta no se apagaría nunca (H.1) | Aprobada por el autor 01-12 (fase P2 del prototipo); precisa SIS-CON-06 |
+| D54 | Un wearable asignado del que todavía no llega ningún paquete se marca SIN REPORTE desde el primer momento, sin esperar K\_latido × T\_latido + T\_gracia | Contar el umbral desde la asignación | Un equipo que nunca reportó no ha demostrado que funciona: mostrarlo OK daría una seguridad sin respaldo | Aprobada por el autor 01-12 (fase P2 del prototipo); precisa SIS-CON-01 y D42 |
+| D55 | Si un latido informa el estado local "inmóvil" y el servidor no tiene una inmovilidad vigente de ese wearable (por ejemplo, porque se perdió el mensaje de inmovilidad), la marca igual, como respaldo. La inmovilidad termina con un latido "en movimiento" o con una posición nueva a más de D\_mov (regla E4 del plan del prototipo) | Que solo el mensaje de inmovilidad la inicie | Igual que el mayday activo en el latido (D51): una alerta no se pierde porque se pierda un paquete. El formato del latido sigue pendiente (H.1) | Aprobada por el autor 01-12 (fase P2 del prototipo); precisa SIS-CON-03 y B2 |
+| D56 | El tiempo desplegado de un bombero empieza cuando el CI despliega su cuadrilla en el software (acción "Desplegar") y termina cuando la repliega (acción "Replegar", por ejemplo al rotarla al PM); quien se suma a una cuadrilla ya desplegada cuenta desde que entra. La alerta de T\_zona solo corre mientras está desplegado. Cada despliegue y repliegue queda con hora y perfil | Contar desde la asignación al incidente (el enlace); marcar el despliegue bombero por bombero; contar hasta el cierre del incidente | El enlace y el despliegue no ocurren a la misma hora: un bombero puede esperar en el PM. Una sola acción por cuadrilla calza con el encabezado y la alerta "Rotar" de la maqueta, con menos toques en terreno | Aprobada por el autor 01-12 (fase P2 del prototipo); precisa SIS-CON-05 y B3 |
+| D57 | Las cuadrillas se muestran en el orden que fija el CI: al armarlas quedan al final de la lista y el CI puede reordenarlas | Orden de creación fijo; orden por nombre | La lista refleja cómo el CI organiza el incidente | Aprobada por el autor 01-12 (fase P2 del prototipo); precisa SW-UI-06 y B3 |
 
 ## Anexo G. Referencias
 
@@ -880,6 +888,9 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 - [ ] Definir con el chat de firmware el .proto de los mensajes propios (D51) y entregar vectores de prueba al servidor (handoff-firmware.md, sección 11).
 - [ ] Confirmar el detalle de D52: si el wearable se reinicia con una cancelación aún sin confirmar, sigue repitiendo la cancelación (propuesta).
 - [ ] Confirmar si Meshtastic 2.7.26 informa battery\_level = 101 con alimentación externa (SIS-ENE-03).
+- [ ] Definir con el firmware la hora del fix de la "última posición conocida" del mayday y de la cancelación (B2, D51). Sin ella, el servidor no sabe su antigüedad y solo la usa cuando no tiene otra posición del equipo (plan del prototipo, P2).
+- [ ] Asegurar que la temperatura interna llegue de forma periódica y no solo con la alerta térmica: D53 la necesita para terminar la alerta. Se decide junto con el transporte de la temperatura (handoff-firmware.md, sección 9).
+- [ ] Confirmar si, al volver a desplegar una cuadrilla replegada, su tiempo desplegado parte de cero (propuesta, por el descanso) o se acumula (D56).
 
 ### H.2 Pendientes externos
 
@@ -909,3 +920,5 @@ La versión 1.0 requiere cerrar al menos los pendientes de diseño V1.
 | 30-11-2026 | 0.2 | D41: Anexo B3 completo (claves en evento y alarma; nombre, T\_zona y T\_rastro en incidente; tipos de evento según B2; asignación abierta única por dispositivo; nodo\_historial y bitacora). Sin cambios en los requisitos. Coherencia: estado de D5 (reemplazada por D38), D6 (precisada por D39) y D10 (precisada por D37); SIS-UI-05 dice "sin app de teléfono"; fila de D37 y D38 en Revisiones; rutas de documentos sin carpeta |
 | 30-11-2026 | 0.2 | D42 (tolerancia de "sin reporte": K\_latido y T\_gracia nuevos en la tabla 4.1; SIS-CON-01 reescrito; R1 ajustado en el Anexo E), D43 (prioridad del estado mostrado), D44 (maydays apilados), D45 (chip "Activar sonido" en la laptop) y D46 (posición del PM y de los repetidores por GNSS o a mano). H.1: tolerancia resuelta, pendiente del beep precisado y pendiente nuevo de GNSS en modo infraestructura. Sin cambios en el conteo de requisitos |
 | 01-12-2026 | 0.2 | D47 (nodo no identificado: se guarda y se alerta; el CI lo identifica), D48 (mayday sin incidente abierto), D49 (sin cierre del incidente con maydays sin cerrar), D50 (id aleatorio de 32 bits por mayday y cuatro reglas), D51 (contrato de los mensajes propios: .proto con versión, posición en la cancelación, mayday activo en el latido, hora 0 = sin hora) y D52 (mayday que sobrevive a un reinicio). B2 y B3 ajustados; H.1 con cinco pendientes nuevos, entre ellos el error de B2 sobre la temperatura. Sin cambios en el conteo de requisitos. Primer cambio hecho en la copia del repositorio; pendiente de conciliar con la ERS viva |
+| 01-12-2026 | 0.2 | D53 (alerta térmica como condición: termina con una lectura posterior que no supera U\_term), D54 (wearable asignado sin ningún paquete: SIN REPORTE desde el primer momento) y D55 (un latido "inmóvil" inicia la inmovilidad como respaldo). SIS-CON-01 y SIS-CON-06 precisados; B2 (latido) ajustado; H.1 con dos pendientes nuevos (hora del fix de la última posición del mayday y temperatura periódica). Sin cambios en el conteo de requisitos. Pendiente de conciliar con la ERS viva |
+| 01-12-2026 | 0.2 | D56 (despliegue y repliegue por cuadrilla, que marca el CI, fijan el tiempo desplegado y la alerta de T\_zona) y D57 (orden de las cuadrillas que fija el CI). SIS-CON-05 y SW-UI-06 precisados; B3 con la columna orden en cuadrilla y la tabla despliegue (13 tablas; migración en P3); B4 con desplegar, replegar y ordenar; H.1 con un pendiente nuevo (¿el tiempo parte de cero al volver a desplegar?). Sin cambios en el conteo de requisitos. Pendiente de conciliar con la ERS viva |

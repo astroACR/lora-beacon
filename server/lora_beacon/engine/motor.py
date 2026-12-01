@@ -1,0 +1,271 @@
+"""Motor de estados (SW-CON-03, T1.3): funciones puras, sin E/S y con reloj inyectado.
+
+Dos pasos:
+1. `aplicar(nodo, evento, p)`: acumula lo que se sabe de un nodo a partir de sus paquetes. No lee
+   el reloj: usa las horas del evento.
+2. `calcular(nodo, alarmas, p, ahora)`: el estado que se muestra en ese instante.
+
+Reglas (docs/plan-prototipo-ci.md, sección 5; Anexo F de la ERS):
+* E1. Cualquier paquete del nodo renueva su último contacto.
+* E2 (D42). SIN REPORTE al cumplirse K_latido × T_latido + T_gracia sin ningún paquete. La edad
+  del último contacto se informa desde el primer segundo (SIS-CON-01). Un nodo del que nunca llegó
+  un paquete está SIN REPORTE desde el primer momento (D54).
+* E3 (D43). Se muestra la condición de mayor prioridad: mayday > cancelado por bombero > inmóvil >
+  térmica > sin reporte > batería baja > OK. Las demás quedan como insignias.
+* E4. La inmovilidad empieza con el mensaje de inmovilidad (SIS-CON-03) o, como respaldo, con un
+  latido que informa el estado local "inmóvil" (D55). Termina con un latido "en movimiento" o con
+  una posición nueva a más de D_mov de la que tenía al empezar.
+* E5 (D31). El mayday nunca cambia por el paso del tiempo: lo que se ve sale de la alarma, que
+  solo cambia al reconocerla, por la cancelación del bombero o al cerrarla con "Confirmado por".
+* Térmica (SIS-CON-06, D53): vigente mientras la última temperatura conocida supere U_term.
+* Batería baja (SIS-CON-07): vigente mientras la última batería informada esté bajo B_baja.
+
+Horas: el motor usa la hora de recepción en el servidor (ts_rx) para el contacto, la posición y
+la inmovilidad, no la hora del nodo. Sin internet, el reloj de la laptop puede no coincidir con
+la hora GNSS de los nodos, y mezclar los dos relojes daría edades negativas o falsas. Inf.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from datetime import datetime
+from enum import StrEnum
+
+from .. import config
+from ..db.modelos import Alarma, TipoEvento
+from ..geo.distancia import distancia_m
+from ..ingest.modelo import EventoRadio
+from ..ingest.puerto_privado import EstadoLocal, Modo
+
+# Meshtastic informa battery_level = 101 cuando el nodo tiene alimentación externa (PV: confirmar
+# en el firmware 2.7.26; Anexo H.1). No es un parámetro: es un valor del protocolo.
+BATERIA_ALIMENTACION_EXTERNA = 101
+
+
+@dataclass(frozen=True)
+class ParamsMotor:
+    """Los parámetros de la tabla 4.1 que usa el motor (config/parametros.toml)."""
+
+    t_latido_s: int
+    k_latido: int
+    t_gracia_s: int
+    d_mov_m: float
+    u_term_c: float
+    b_baja_pct: int
+
+    @classmethod
+    def desde(cls, p: config.Parametros) -> ParamsMotor:
+        e = p.estados
+        return cls(
+            t_latido_s=e.t_latido_s,
+            k_latido=e.k_latido,
+            t_gracia_s=e.t_gracia_s,
+            d_mov_m=e.d_mov_m,
+            u_term_c=e.u_term_c,
+            b_baja_pct=e.b_baja_pct,
+        )
+
+    @property
+    def umbral_sin_reporte_s(self) -> int:
+        """D42: K_latido × T_latido + T_gracia (135 s con los valores iniciales)."""
+        return self.k_latido * self.t_latido_s + self.t_gracia_s
+
+
+class Estado(StrEnum):
+    MAYDAY = "mayday"
+    CANCELADO_BOMBERO = "cancelado_bombero"
+    INMOVIL = "inmovil"
+    TERMICA = "termica"
+    SIN_REPORTE = "sin_reporte"
+    BATERIA_BAJA = "bateria_baja"
+    OK = "ok"
+
+
+# D43: de mayor a menor prioridad. OK es la ausencia de condiciones.
+PRIORIDAD: tuple[Estado, ...] = (
+    Estado.MAYDAY,
+    Estado.CANCELADO_BOMBERO,
+    Estado.INMOVIL,
+    Estado.TERMICA,
+    Estado.SIN_REPORTE,
+    Estado.BATERIA_BAJA,
+)
+
+
+class EstadoAlarma(StrEnum):
+    """Estado de una alarma de mayday para su banner (D31, D44)."""
+
+    ACTIVA = "activa"
+    RECONOCIDA = "reconocida"
+    CANCELADA = "cancelada"  # cancelada por el bombero; sigue abierta hasta "Emergencia superada"
+    CERRADA = "cerrada"
+
+
+def estado_alarma(a: Alarma) -> EstadoAlarma:
+    if a.ts_cierre is not None:
+        return EstadoAlarma.CERRADA
+    if a.ts_cancelacion is not None:
+        return EstadoAlarma.CANCELADA
+    if a.ts_ack is not None:
+        return EstadoAlarma.RECONOCIDA
+    return EstadoAlarma.ACTIVA
+
+
+@dataclass(frozen=True)
+class Posicion:
+    lat: float
+    lon: float
+    alt_m: float | None
+    ts: datetime | None  # recepción en el servidor; None = antigüedad desconocida
+
+
+@dataclass(frozen=True)
+class EstadoNodo:
+    """Lo que se sabe de un nodo (por node_id) a partir de sus paquetes."""
+
+    node_id: int
+    primer_contacto: datetime | None = None  # SIS-CON-04 (llegada)
+    ultimo_contacto: datetime | None = None  # E1
+    posicion: Posicion | None = None
+    bat_pct: int | None = None
+    temp_c: float | None = None
+    inmovil_desde: datetime | None = None
+    ref_inmovil: Posicion | None = None  # posición al empezar la inmovilidad (E4)
+    # Último latido (PROVISORIO)
+    modo: Modo | None = None
+    estado_local: EstadoLocal | None = None
+    contador: int | None = None
+    tiene_clave_gw: bool | None = None
+    # Último paquete recibido y telemetría de radio (SIS-DAT-03, SIS-RAD-03)
+    rssi: int | None = None
+    snr: float | None = None
+    hops: int | None = None
+    channel_utilization: float | None = None
+    air_util_tx: float | None = None
+
+
+def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
+    """El nodo después de recibir `e`. Los eventos se aplican en orden de llegada."""
+    if n is None:
+        n = EstadoNodo(node_id=e.node_id)
+    if n.node_id != e.node_id:
+        raise ValueError(f"evento de {e.node_id} aplicado al nodo {n.node_id}")
+    cambios: dict[str, object] = {
+        # E1: cualquier paquete renueva el último contacto.
+        "ultimo_contacto": e.ts_rx if n.ultimo_contacto is None else max(n.ultimo_contacto, e.ts_rx),
+        "primer_contacto": e.ts_rx if n.primer_contacto is None else min(n.primer_contacto, e.ts_rx),
+    }
+    for campo in ("rssi", "snr", "hops", "bat_pct", "temp_c", "channel_utilization", "air_util_tx"):
+        v = getattr(e, campo)
+        if v is not None:
+            cambios[campo] = v
+
+    inmovil_desde, ref = n.inmovil_desde, n.ref_inmovil
+    posicion = n.posicion
+
+    if e.tiene_posicion:
+        assert e.lat is not None and e.lon is not None
+        if e.tipo is TipoEvento.POS:
+            posicion = Posicion(e.lat, e.lon, e.alt_m, e.ts_rx)
+            # E4: una posición nueva a más de D_mov de la del inicio termina la inmovilidad. Si la
+            # inmovilidad empezó sin posición conocida, la primera que llega pasa a ser la referencia.
+            if inmovil_desde is not None:
+                if ref is None:
+                    ref = posicion
+                elif distancia_m(ref.lat, ref.lon, posicion.lat, posicion.lon) > p.d_mov_m:
+                    inmovil_desde, ref = None, None
+        elif posicion is None:
+            # "Última posición conocida" del mayday o la cancelación (B2, D51): no trae la hora del
+            # fix, así que solo se usa si no hay otra, con antigüedad desconocida.
+            posicion = Posicion(e.lat, e.lon, e.alt_m, None)
+
+    if e.tipo is TipoEvento.LATIDO:
+        for campo in ("modo", "estado_local", "contador", "tiene_clave_gw"):
+            v = getattr(e, campo)
+            if v is not None:
+                cambios[campo] = v
+        if e.estado_local is EstadoLocal.MOVIMIENTO:
+            inmovil_desde, ref = None, None  # E4
+        elif e.estado_local is EstadoLocal.INMOVIL and inmovil_desde is None:
+            inmovil_desde, ref = e.ts_rx, posicion  # D55: respaldo si se perdió el aviso
+    elif e.tipo is TipoEvento.INMOVIL and inmovil_desde is None:
+        inmovil_desde, ref = e.ts_rx, posicion  # SIS-CON-03
+
+    cambios.update(posicion=posicion, inmovil_desde=inmovil_desde, ref_inmovil=ref)
+    return replace(n, **cambios)  # type: ignore[arg-type]
+
+
+def reconstruir(eventos: Iterable[EventoRadio], p: ParamsMotor) -> dict[int, EstadoNodo]:
+    """Los nodos después de aplicar `eventos` en orden (al arrancar, desde la tabla evento)."""
+    nodos: dict[int, EstadoNodo] = {}
+    for e in eventos:
+        nodos[e.node_id] = aplicar(nodos.get(e.node_id), e, p)
+    return nodos
+
+
+@dataclass(frozen=True)
+class EstadoCalculado:
+    estado: Estado  # el que se muestra (D43)
+    condiciones: frozenset[Estado]  # todas las vigentes, incluido `estado` (vacío si es OK)
+    edad_contacto_s: float | None  # SIS-CON-01; None = nunca reportó
+    edad_posicion_s: float | None  # SIS-UBI-02 (A8); None = sin posición o antigüedad desconocida
+    alimentacion_externa: bool  # bat_pct = 101 (PV)
+
+    @property
+    def insignias(self) -> tuple[Estado, ...]:
+        """Condiciones secundarias, en orden de prioridad (D43)."""
+        return tuple(c for c in PRIORIDAD if c in self.condiciones and c is not self.estado)
+
+
+def _edad(desde: datetime | None, ahora: datetime) -> float | None:
+    return None if desde is None else max(0.0, (ahora - desde).total_seconds())
+
+
+def calcular(n: EstadoNodo | None, alarmas: Iterable[Alarma], p: ParamsMotor, ahora: datetime) -> EstadoCalculado:
+    """Estado de un nodo en el instante `ahora`.
+
+    `alarmas`: las alarmas de mayday de ese equipo; las cerradas no cuentan (E5)."""
+    if ahora.utcoffset() is None:
+        raise ValueError("ahora debe traer zona horaria")
+    condiciones: set[Estado] = set()
+
+    abiertas = [a for a in alarmas if a.abierta]
+    if any(a.ts_cancelacion is None for a in abiertas):
+        condiciones.add(Estado.MAYDAY)  # activa o reconocida: reconocer no la cierra (SIS-CON-11)
+    if any(a.ts_cancelacion is not None for a in abiertas):
+        condiciones.add(Estado.CANCELADO_BOMBERO)  # SIS-CON-10
+
+    edad_contacto = _edad(None if n is None else n.ultimo_contacto, ahora)
+    if edad_contacto is None or edad_contacto >= p.umbral_sin_reporte_s:
+        condiciones.add(Estado.SIN_REPORTE)  # SIS-CON-01, D42, D54
+
+    externa = False
+    if n is not None:
+        if n.inmovil_desde is not None:
+            condiciones.add(Estado.INMOVIL)  # SIS-CON-03
+        if n.temp_c is not None and n.temp_c > p.u_term_c:
+            condiciones.add(Estado.TERMICA)  # SIS-CON-06, D53
+        if n.bat_pct is not None:
+            externa = n.bat_pct >= BATERIA_ALIMENTACION_EXTERNA
+            if n.bat_pct < p.b_baja_pct:
+                condiciones.add(Estado.BATERIA_BAJA)  # SIS-CON-07
+
+    estado = next((c for c in PRIORIDAD if c in condiciones), Estado.OK)
+    edad_posicion = None
+    if n is not None and n.posicion is not None:
+        edad_posicion = _edad(n.posicion.ts, ahora)
+    return EstadoCalculado(estado, frozenset(condiciones), edad_contacto, edad_posicion, externa)
+
+
+def alarmas_de(
+    alarmas: Iterable[Alarma], *, dispositivo_id: str | None = None, node_id: int | None = None
+) -> list[Alarma]:
+    """Las alarmas de un equipo: las que ya tienen su etiqueta o vienen de su node_id actual."""
+    return [
+        a
+        for a in alarmas
+        if (dispositivo_id is not None and a.dispositivo_id == dispositivo_id)
+        or (node_id is not None and a.node_id == node_id and (a.dispositivo_id is None or a.dispositivo_id == dispositivo_id))
+    ]
+

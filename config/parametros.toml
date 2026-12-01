@@ -12,6 +12,8 @@
 
 [estados]
 t_latido_s = 60             # T_latido. Plan. Inf.
+k_latido = 2                # K_latido, latidos perdidos tolerados antes de SIN REPORTE. Autor (D42); se valida con la pérdida medida en T1.5 y T2.1. Inf.
+t_gracia_s = 15             # T_gracia, margen de llegada sobre K_latido × T_latido. Autor (D42); se valida en T1.5 y T2.1. Inf.
 t_reposo_s = 300            # T_reposo. Plan. Inf.
 t_min_s = 43                # T_mín, intervalo mínimo por bombero: ~43 s con MediumFast; se recalcula por preset (Anexo C). Inf.
 d_mov_m = 12                # D_mov, movimiento que dispara posición. Autor (R5 decía 30 m). Inf.
@@ -52,3 +54,7 @@ hemisferio = "S"
 # local (0.0.0.0); eso se habilita en P5b junto con CORS y el anuncio mDNS.
 host = "127.0.0.1"
 puerto = 8000
+# Cada cuántos segundos el motor vuelve a evaluar los estados aunque no llegue ningún paquete.
+# SIN REPORTE aparece justamente cuando no llega nada, y SIS-CON-01 pide mostrarlo dentro de 5 s:
+# por eso config.py exige un valor entre 1 y 5.
+periodo_evaluacion_s = 1

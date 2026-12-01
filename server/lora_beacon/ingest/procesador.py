@@ -1,0 +1,176 @@
+"""Procesador de la ingesta: cola → tabla evento → alarmas → motor → foto (plan, sección 4).
+
+Es la capa con E/S alrededor del motor puro:
+1. Lee EventoRadio de la única asyncio.Queue (simulador o, en P8, el adaptador serie).
+2. En una transacción: guarda cada paquete en `evento` (SIS-DAT-03) con el incidente abierto, si
+   lo hay, y aplica las reglas de D50 a los maydays, las cancelaciones y los latidos que traen un
+   mayday activo (D51).
+3. Aplica los eventos al motor y compone una foto nueva con la hora del reloj inyectado.
+4. Cada `periodo_evaluacion_s` vuelve a componerla aunque no llegue nada: así SIN REPORTE aparece
+   dentro de 5 s (SIS-CON-01).
+5. Avisa las transiciones a `al_cambiar` (P3 las difunde por SSE con su seq).
+
+Las acciones de los operadores (P3) escriben con los repositorios y luego llaman a `refrescar()`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable, Sequence
+from datetime import datetime
+
+from ..db import BaseDatos, ErrorDatos, alarmas, cuadrillas, eventos, incidentes, personal
+from ..db.alarmas import ResultadoCancelacion
+from ..db.cuadrillas import CuadrillaVigente
+from ..db.modelos import Alarma, Asignacion, Bombero, Dispositivo, Incidente, TipoEvento
+from ..engine.foto import Foto, Transicion, componer, transiciones
+from ..engine.motor import EstadoNodo, ParamsMotor, aplicar, reconstruir
+from .modelo import EventoRadio
+
+log = logging.getLogger(__name__)
+
+# Cuántos eventos de la cola se guardan como máximo en una sola transacción. No es un parámetro
+# del sistema: solo evita una transacción enorme si se acumula la cola (por ejemplo, al sembrar la
+# historia del modo demo).
+LOTE_MAXIMO = 500
+
+Reloj = Callable[[], datetime]
+AlCambiar = Callable[[Foto, list[Transicion]], None]
+
+
+class Procesador:
+    def __init__(
+        self,
+        bd: BaseDatos,
+        p: ParamsMotor,
+        reloj: Reloj,
+        *,
+        periodo_evaluacion_s: float,
+        al_cambiar: AlCambiar | None = None,
+    ) -> None:
+        self._bd = bd
+        self._p = p
+        self._reloj = reloj
+        self._periodo = periodo_evaluacion_s
+        self.al_cambiar = al_cambiar
+        self._nodos: dict[int, EstadoNodo] = {}
+        self._alarmas: list[Alarma] = []
+        self._incidente: Incidente | None = None
+        self._bomberos: dict[int, Bombero] = {}
+        self._dispositivos: list[Dispositivo] = []
+        self._asignaciones: list[Asignacion] = []
+        self._cuadrillas: list[CuadrillaVigente] = []
+        self._registrados: set[int] = set()
+        self._foto: Foto | None = None
+
+    @property
+    def foto(self) -> Foto:
+        if self._foto is None:
+            raise RuntimeError("el procesador no se ha iniciado: llama a iniciar()")
+        return self._foto
+
+    @property
+    def nodos(self) -> dict[int, EstadoNodo]:
+        return dict(self._nodos)
+
+    async def iniciar(self) -> Foto:
+        """Reconstruye el motor desde la tabla evento y compone la primera foto."""
+        guardados = await eventos.desde_ultimo_cierre(self._bd.lector)
+        self._nodos = reconstruir((EventoRadio.desde_evento(e) for e in guardados), self._p)
+        return await self.refrescar()
+
+    async def refrescar(self) -> Foto:
+        """Vuelve a leer personal, cuadrillas y alarmas (tras una acción de un operador)."""
+        c = self._bd.lector
+        self._incidente = await incidentes.abierto(c)
+        self._bomberos = {b.id: b for b in await personal.bomberos(c)}
+        self._dispositivos = await personal.dispositivos(c)
+        self._registrados = await personal.node_ids_registrados(c)
+        if self._incidente is None:
+            self._asignaciones, self._cuadrillas = [], []
+        else:
+            self._asignaciones = await incidentes.asignaciones(c, self._incidente.id, solo_abiertas=True)
+            self._cuadrillas = await cuadrillas.vigentes(c, self._incidente.id)
+        self._alarmas = await alarmas.abiertas(c)
+        return self.evaluar()
+
+    def evaluar(self) -> Foto:
+        """Compone la foto con la hora actual y avisa lo que cambió de estado."""
+        foto = componer(
+            ahora=self._reloj(),
+            p=self._p,
+            incidente=self._incidente,
+            bomberos=self._bomberos,
+            dispositivos=self._dispositivos,
+            asignaciones=self._asignaciones,
+            cuadrillas=self._cuadrillas,
+            alarmas=self._alarmas,
+            nodos=self._nodos,
+            node_ids_registrados=self._registrados,
+        )
+        cambios = transiciones(self._foto, foto)
+        self._foto = foto
+        if cambios and self.al_cambiar is not None:
+            self.al_cambiar(foto, cambios)
+        return foto
+
+    async def procesar(self, lote: Sequence[EventoRadio]) -> Foto:
+        """Guarda y aplica un lote de eventos. Si la BD rechaza el lote, reintenta uno por uno para
+        no perder los demás (SIS-INT-03): solo se descarta, con un error en el registro, el que falla."""
+        try:
+            guardados, cambio_alarmas = await self._guardar(lote)
+        except ErrorDatos:
+            if len(lote) == 1:
+                log.exception("la BD rechazó un evento de %s; se descarta", lote[0].node_id)
+                return self.evaluar()
+            guardados, cambio_alarmas = [], False
+            for e in lote:
+                try:
+                    g, c = await self._guardar([e])
+                except ErrorDatos:
+                    log.exception("la BD rechazó un evento de %s; se descarta", e.node_id)
+                    continue
+                guardados += g
+                cambio_alarmas |= c
+        for e in guardados:
+            self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
+        if cambio_alarmas:
+            self._alarmas = await alarmas.abiertas(self._bd.lector)
+        return self.evaluar()
+
+    async def _guardar(self, lote: Sequence[EventoRadio]) -> tuple[list[EventoRadio], bool]:
+        cambio_alarmas = False
+        async with self._bd.escribir() as tx:
+            inc = await incidentes.abierto(tx)
+            inc_id = None if inc is None else inc.id
+            await eventos.guardar_lote(tx, [e.a_evento_nuevo(inc_id) for e in lote])
+            for e in lote:
+                if e.mayday_id is None:
+                    continue
+                if e.tipo is TipoEvento.MAYDAY or e.tipo is TipoEvento.LATIDO:
+                    # D50 reglas 1 y 2; D51: un latido con un mayday activo desconocido lo crea.
+                    r = await alarmas.registrar_mayday(
+                        tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
+                    )
+                    cambio_alarmas |= r.nueva
+                elif e.tipo is TipoEvento.CANCELACION:
+                    # D50 reglas 3 y 4; SIS-CON-10.
+                    _, rc = await alarmas.registrar_cancelacion(
+                        tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
+                    )
+                    cambio_alarmas |= rc in (ResultadoCancelacion.CANCELADA, ResultadoCancelacion.SIN_MAYDAY)
+        return list(lote), cambio_alarmas
+
+    async def ejecutar(self, cola: asyncio.Queue[EventoRadio]) -> None:
+        """Consume la cola hasta que lo cancelen. Sin eventos, evalúa cada periodo."""
+        while True:
+            try:
+                primero = await asyncio.wait_for(cola.get(), timeout=self._periodo)
+            except TimeoutError:
+                self.evaluar()
+                continue
+            lote = [primero]
+            while len(lote) < LOTE_MAXIMO and not cola.empty():
+                lote.append(cola.get_nowait())
+            await self.procesar(lote)

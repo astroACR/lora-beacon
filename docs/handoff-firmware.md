@@ -1,8 +1,8 @@
 # Traspaso al chat de firmware: qué espera el servidor del CI de los nodos
 
-Versión 0.2, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
+Versión 0.3, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
-**Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D52 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
+**Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D55 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
 
 ## 1. Lo esencial
@@ -14,9 +14,10 @@ Versión 0.2, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 5. **Cancelación**: una nueva pulsación de T_cancel = 5 s, aceptada solo pasados T_bloqueo = 5 s desde la activación y después de soltar el botón; también vale tras el reconocimiento. Va por el mismo camino que el mayday, repite su id y lleva la última posición conocida (D31, SIS-UI-06, SW-CON-05, **D51**).
 6. **El mayday activo sobrevive a un reinicio** del wearable: se retoma con el mismo id y sigue repitiéndose (**D52, nuevo**).
 7. **Mensajes propios en un `.proto` propio** (nanopb), con un campo de versión del formato; hora 0 = "sin hora" (**D51, nuevo**).
-8. El servidor marca **SIN REPORTE** a un wearable tras 2 × T_latido + 15 s = **135 s** sin ningún paquete (D42). Cualquier paquete renueva el último contacto.
+8. El servidor marca **SIN REPORTE** a un wearable tras 2 × T_latido + 15 s = **135 s** sin ningún paquete (D42), y desde el primer momento si nunca envió nada (**D54, nuevo**). Cualquier paquete renueva el último contacto.
 9. **Pendientes que bloquean la ingesta real (P8):** el número del puerto privado y el contenido del `.proto` (campos de cada mensaje propio y del latido).
-10. **Error en la ERS:** B2 pone la temperatura en DeviceMetrics, pero ese mensaje no la tiene (sección 9). Hay que decidir por dónde viaja la temperatura.
+10. **Error en la ERS:** B2 pone la temperatura en DeviceMetrics, pero ese mensaje no la tiene (sección 9). Hay que decidir por dónde viaja la temperatura, y debe llegar **de forma periódica**: la alerta térmica termina con una lectura posterior que no supera U_term (**D53, nuevo**).
+11. Un latido con el estado local **"inmóvil"** marca la inmovilidad aunque se haya perdido el mensaje de inmovilidad (**D55, nuevo**).
 
 ## 2. Decisiones que afectan al firmware
 
@@ -35,6 +36,9 @@ Versión 0.2, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 | D50 (nueva) | Id aleatorio de 32 bits por activación; el servidor aplica cuatro reglas (sección 4) | Ver la sección 4: es el cambio principal para el firmware |
 | D51 (nueva) | Contrato de los mensajes propios: `.proto` propio con nanopb y un campo de versión del formato; la cancelación lleva la última posición conocida; el latido lleva el mayday activo (id) si lo hay; hora 0 = "sin hora" | El chat de firmware define el `.proto` con estos campos (secciones 3, 4, 6 y 10) |
 | D52 (nueva) | El mayday activo (id, si ya fue cancelado y si ya recibió confirmación) se guarda en memoria no volátil y sobrevive a un reinicio del wearable | Al arrancar, si hay un mayday activo sin cancelar, se retoma con el mismo id: sigue repitiéndose hasta la confirmación y acepta la cancelación como siempre |
+| D53 (nueva) | La alerta térmica dura mientras la última temperatura interna supere U_term y termina con una lectura posterior que no lo supere | La temperatura tiene que llegar de forma periódica, no solo con la alerta. Con la opción (c) de la sección 9 la alerta no se apagaría nunca |
+| D54 (nueva) | Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento | Conviene que el wearable envíe un latido apenas arranca, sin esperar T_latido, para que aparezca OK al enlazarlo (Inf.) |
+| D55 (nueva) | Un latido con el estado local "inmóvil" inicia la inmovilidad en el servidor como respaldo; un latido "en movimiento" la termina (regla E4) | El estado local del latido distingue al menos tres valores: en movimiento, quieto (aún sin cumplir T_inmóvil) e inmóvil |
 
 ## 3. Mensajes (Anexo B2) y qué hace el servidor con cada uno
 
@@ -95,7 +99,7 @@ El formato del latido es la pregunta 8 del plan del prototipo y la regla E4 del 
 | Campo | Para qué | Requisito |
 |---|---|---|
 | Modo informado: wearable, repetidor o gateway | Mostrar el modo de cada nodo; el modo de infraestructura se deduce de la conexión USB de datos (D37) | SIS-CON-08, SW-INT-01 |
-| Estado local: en movimiento o quieto (y, si existe, inmóvil) | Terminar la inmovilidad (E4: se termina cuando el latido informa movimiento o llega una posición a más de D_mov) | SIS-CON-03, E4 |
+| Estado local: en movimiento, quieto o inmóvil | Terminar la inmovilidad (E4: un latido "en movimiento" o una posición a más de D_mov) e iniciarla como respaldo si el latido dice "inmóvil" y se perdió el aviso (D55) | SIS-CON-03, E4, D55 |
 | Contador | Detectar latidos perdidos y medir la entrega | SIS-DAT-03, H1 |
 | ¿Tiene el node_id y la clave pública del gateway? | Avisar antes del despliegue si falta (pantalla de enlace previo) | SW-INT-03, D28, A22 |
 | Mayday activo (id), si lo hay | Confirma que el wearable sigue en mayday aunque se pierdan sus repeticiones. Para el servidor es una copia más (regla 2 de D50): si el mayday nunca llegó, el latido lo crea | D51 |
@@ -135,6 +139,8 @@ Conf.: Ver. para la librería de Python 2.7.11. Falta confirmarlo en el `telemet
 
 Inf.: (b) parece la más barata en canal. La decisión queda en este chat y la corrección de B2, en manos del autor.
 
+**Desde D53 (01-12)** la alerta térmica termina con una lectura posterior que no supera U_term. La opción (c) deja la alerta encendida para siempre, así que no sirve; (a) y (b) sí.
+
 ## 10. Preguntas abiertas para el chat de firmware
 
 En orden de prioridad. Las tres primeras bloquean P8.
@@ -148,8 +154,9 @@ En orden de prioridad. Las tres primeras bloquean P8.
 7. **Dónde se guarda el mayday activo** (D52) y cómo se evita el desgaste de la flash.
 8. **Hora sin fix GNSS:** confirmar que el nodo envía 0 cuando su reloj no tiene una hora válida (D51), y cómo sabe que no la tiene.
 9. **Fuente de aleatoriedad** del mayday_id (sección 4).
-10. **Patrones de vibración o tono** distintos para "mayday enviado", "confirmación recibida" y "mayday cancelado": la propuesta está pendiente del autor (SIS-UI-03, H.1).
-11. **Prueba en banco** de D28: que el mayday directo falla sin la clave del gateway y que la difusión de respaldo llega (H.1).
+10. **Hora del fix de la "última posición conocida"** que llevan el mayday y la cancelación (B2, D51). Sin ella, el servidor no sabe su antigüedad y solo la usa si no tiene otra posición del equipo. ¿Se puede agregar al `.proto` (0 = sin hora, como D51)? (H.1)
+11. **Patrones de vibración o tono** distintos para "mayday enviado", "confirmación recibida" y "mayday cancelado": la propuesta está pendiente del autor (SIS-UI-03, H.1).
+12. **Prueba en banco** de D28: que el mayday directo falla sin la clave del gateway y que la difusión de respaldo llega (H.1).
 
 ## 11. Qué devolver al lado del servidor
 
@@ -158,6 +165,6 @@ Para que la ingesta real (P8) pueda decodificar sin adivinar, este chat debería
 - El `.proto` de los mensajes propios, con tipos, unidades y versión del formato.
 - La decisión sobre la temperatura (sección 9), para que el autor corrija B2.
 - **Vectores de prueba**: un ejemplo en hexadecimal de cada mensaje con sus valores decodificados (mayday, una copia, su cancelación, latido, inmovilidad y térmica), que se convierten en pruebas automáticas del decodificador del servidor.
-- Las respuestas a las preguntas 4 a 9.
+- Las respuestas a las preguntas 4 a 10.
 
 En el servidor, toda la decodificación del puerto privado vive en un solo módulo marcado PROVISORIO hasta que este formato quede fijado (plan del prototipo, sección 4 del prompt).

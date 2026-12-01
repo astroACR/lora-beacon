@@ -17,6 +17,12 @@ RUTA_PARAMETROS = RAIZ_REPO / "config" / "parametros.toml"
 RUTA_WEB_DIST = RAIZ_REPO / "web" / "dist"
 # La BD vive en data/, ignorada por git: guarda datos personales de voluntarios (SIS-DAT-04).
 RUTA_BD = RAIZ_REPO / "data" / "lora_beacon.db"
+# BD del modo demo (--demo): se vuelve a crear en cada arranque con el escenario simulado.
+RUTA_BD_DEMO = RAIZ_REPO / "data" / "demo.db"
+
+# SIS-CON-01: SIN REPORTE debe verse "dentro de 5 s". Es un plazo del requisito, no un parámetro
+# de la tabla 4.1: acota cada cuánto el motor vuelve a evaluar ([servidor].periodo_evaluacion_s).
+PLAZO_SIS_CON_01_S = 5
 
 
 class ErrorConfig(ValueError):
@@ -26,6 +32,8 @@ class ErrorConfig(ValueError):
 @dataclass(frozen=True)
 class Estados:
     t_latido_s: int
+    k_latido: int
+    t_gracia_s: int
     t_reposo_s: int
     t_min_s: int
     d_mov_m: int
@@ -69,6 +77,7 @@ class Geo:
 class Servidor:
     host: str
     puerto: int
+    periodo_evaluacion_s: int
 
 
 @dataclass(frozen=True)
@@ -124,4 +133,13 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
         raise ErrorConfig('hemisferio debe ser "N" o "S"')
     if not 1 <= p.geo.zona_utm <= 60:
         raise ErrorConfig("zona_utm debe estar entre 1 y 60")
+    # D42: umbral de SIN REPORTE = K_latido × T_latido + T_gracia.
+    if p.estados.t_latido_s <= 0:
+        raise ErrorConfig("t_latido_s debe ser mayor que 0")
+    if p.estados.k_latido < 1:
+        raise ErrorConfig("k_latido debe ser al menos 1 (D42)")
+    if p.estados.t_gracia_s < 0:
+        raise ErrorConfig("t_gracia_s no puede ser negativo (D42)")
+    if not 1 <= p.servidor.periodo_evaluacion_s <= PLAZO_SIS_CON_01_S:
+        raise ErrorConfig(f"periodo_evaluacion_s debe estar entre 1 y {PLAZO_SIS_CON_01_S} s (SIS-CON-01)")
     return p
