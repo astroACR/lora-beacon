@@ -28,3 +28,12 @@ Ideas útiles que no entran en el alcance vigente. No son requisitos ni decision
 - Idea: un nombre fijo (por ejemplo `pm.<dominio>.cl`) con certificado de Let's Encrypt obtenido por el desafío DNS-01, resuelto a la laptop por el DNS local del router del PM. Cualquier navegador lo aceptaría sin instalar nada, con service worker y Wake Lock.
 - Por qué no ahora: el certificado dura 90 días (Let's Encrypt anunció bajarlo a ~45) y se renueva con internet. Es una dependencia de red que choca con SIS-INT-01, y si vence, el navegador bloquea la página en pleno incidente.
 - Cuándo reconsiderarlo: si el producto necesita que cualquier dispositivo, incluido un iPad, abra la interfaz sin instalar una app.
+
+## Multiples Pantallas 
+- En un caso ideal, el programa deberá permitir funcionar con una pantalla compartida, con una unica pantalla permanente SI O SI mostrando el mapa o la UX de pantalla principal y la otra pantalla disponible mostrando los Paneles 2 y 3. (Caracterizados en la siguiente idea.) Quizas permitir el funcionamiento sincronizado entre la tablet y la laptop, montando un servidor temporal en el router para permitir que se comuniquen la tablet y la laptop. En ese caso de uso la tablet mostraría el mapa de manera permanente y la laptop vería los otros paneles, y con esto se llega a la siguiente idea:
+
+## Paneles
+
+- Panel 1: Mapa principal / Pantalla UX actual.
+- Panel 2: Asignacion de Personal, dividir en tarjetas las cuadrillas, con informacion de asignacion. Y permitir la asignacion de cuadrillas desde la lista de dispositivos utilizando drag & drop.
+- Panel 3: Panel RF, para ver la informacion técnica de transmision de los dispositivos (este panel ya existe.)
