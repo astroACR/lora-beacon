@@ -22,11 +22,34 @@ export interface ZonaMapa {
   nombre: string;
   base: CapaMapa | null;
   terreno: CapaTerreno | null;
+  satelite: CapaMapa | null; // D87: imagen Sentinel-2, opcional
   atribucion: string[];
   generado: string | null;
 }
 
-export const mapas = $state({ zonas: [] as ZonaMapa[], cargado: false });
+/** Vista del mapa topográfico (D87): el mapa de OpenStreetMap o la imagen satelital debajo de los
+ *  caminos, las curvas y los nombres. Preferencia de cada equipo, como el tema. */
+export type VistaMapa = 'mapa' | 'satelite';
+const CLAVE_VISTA = 'lb-vista-mapa';
+
+function leerVista(): VistaMapa {
+  try {
+    return localStorage.getItem(CLAVE_VISTA) === 'satelite' ? 'satelite' : 'mapa';
+  } catch {
+    return 'mapa';
+  }
+}
+
+export const mapas = $state({ zonas: [] as ZonaMapa[], cargado: false, vista: leerVista() });
+
+export function cambiarVista(): void {
+  mapas.vista = mapas.vista === 'mapa' ? 'satelite' : 'mapa';
+  try {
+    localStorage.setItem(CLAVE_VISTA, mapas.vista);
+  } catch {
+    // Preferencia visual: si no se puede guardar, solo vale en esta sesión.
+  }
+}
 
 let pedida = '';
 
@@ -45,7 +68,7 @@ export async function cargarMapas(instancia: string): Promise<void> {
 }
 
 function limites(z: ZonaMapa): [number, number, number, number] | null {
-  return z.base?.limites ?? z.terreno?.limites ?? null;
+  return z.base?.limites ?? z.terreno?.limites ?? z.satelite?.limites ?? null;
 }
 
 function area(z: ZonaMapa): number {

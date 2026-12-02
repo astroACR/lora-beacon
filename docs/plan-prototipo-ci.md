@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.6, 02-12-2026 (0.5 del mismo día). Estado: **en ejecución; P0–P5 y P6 terminadas; P5b pendiente** (el autor pidió P6 antes). Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D80 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. Al cerrar P4, el autor resolvió el alto de la lista (D78), el protocolo de nodo no identificado (D77), los contadores (D75), el mínimo de integrantes (D74), la posición del PM (D76) y la división de P8 con un gateway virtual (D79). En P5 resolvió la tarjeta de cuadrilla (D81), el nodo sin enlazar con "armar" o "desplegar" (D82), la duración de la marca "ajeno" (D83) y "Disolver cuadrilla" (D84). En P6, la fuente del mapa offline (D85).
+Versión 0.7, 02-12-2026 (0.6 y 0.5 del mismo día). Estado: **en ejecución; P0–P5 y P6 terminadas; P5b pendiente** (el autor pidió P6 antes). Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D80 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. Al cerrar P4, el autor resolvió el alto de la lista (D78), el protocolo de nodo no identificado (D77), los contadores (D75), el mínimo de integrantes (D74), la posición del PM (D76) y la división de P8 con un gateway virtual (D79). En P5 resolvió la tarjeta de cuadrilla (D81), el nodo sin enlazar con "armar" o "desplegar" (D82), la duración de la marca "ajeno" (D83) y "Disolver cuadrilla" (D84). En P6, la fuente del mapa offline (D85).
 Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`, con las decisiones recientes aún por conciliar). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -198,12 +198,14 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 4. ~~¿Prioridad de estados E3?~~: aprobada el 30-11 como D43, sin cambios.
 5. ~~¿Banners apilados para varios maydays (A6)?~~: aprobado el 30-11 como D44.
 6. ~~¿Chip "Activar sonido" en la laptop (A20)?~~: aprobado el 30-11 como D45.
-7. ~~¿Posición del PM y de los repetidores (A17)?~~: aprobado el 30-11 como D46. Se usa el GNSS del nodo si el firmware lo emite en modo infraestructura; si no, el operador de RF la marca a mano. El 01-12, D76 cambió el PM: se marca a mano, con la opción del GNSS del gateway, que el firmware debe emitir (H.1). Los repetidores siguen D46.
+7. ~~¿Posición del PM y de los repetidores (A17)?~~: aprobado el 30-11 como D46. Se usa el GNSS del nodo si el firmware lo emite en modo infraestructura; si no, el operador de RF la marca a mano. El 01-12, D76 cambió el PM: se marca a mano, con la opción del GNSS del gateway, que el firmware debe emitir (H.1). Los repetidores siguen D46. El 02-12, D86 lo precisó: el PM aparece solo con el GNSS del gateway y se corrige con un diálogo al tocar su ícono; la corrección manda (P7).
 
 Las decisiones D42–D46 están registradas en la ERS viva (revisión 235).
 
 8. ~~Formato del latido y del campo "tiene la clave del gateway" (A22, E4)~~: fijado el 01-12 por el chat de firmware (D60–D62). P8 espera ahora los vectores de prueba.
 9. ~~Alta de equipos sin `--demo` (para P8)~~: resuelto el 01-12 con D79. El servidor importa `config/nodos/inventario.csv` (D72) en P8a; al identificar un nodo, se registra con "Identificar nodo" (D77). Las pruebas de P4 siguen sembrando con `scripts/sembrar_equipos.py`.
+10. ~~¿Capa satelital en el mapa?~~: aprobada el 02-12 como D87 e implementada como complemento de P6 (sección 10, P6, "Después del cierre").
+11. **PM sin GNSS del gateway (D86, se completa en P7):** el gateway tiene GNSS y que no lo tenga es extraordinario. Respuesta preliminar del autor (02-12): se corrige seleccionando el PM, con un botón de interacción en el diálogo existente. El detalle se cierra en P7.
 
 Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por defecto, mínimo de integrantes por cuadrilla, formato SCI 211/204, la estación meteorológica y el router o hotspot del PM.
 
@@ -583,9 +585,7 @@ Ver.
   - Capturas en claro, en oscuro y con zoom. Verificado que el cambio de tema conserva el zoom.
 
   Ver.
-- **Pendiente del autor:**
-  - Probar con el WiFi apagado de verdad.
-  - Revisar en el mapa que Las Violetas quede dentro del recuadro (hallazgo 1).
+- **Prueba con el WiFi apagado de verdad:** hecha por el autor el 02-12. El sistema funciona sin problemas.
 
 **Diseño y decisiones menores.**
 - **Dos archivos por zona, no uno** (el plan decía "un archivo por zona"):
@@ -612,7 +612,7 @@ Ver.
   - Sin posiciones, la más grande (la jurisdicción).
   - Si ninguna contiene las posiciones, la grilla.
 
-  El escenario del demo está en la zona norte de Santiago, fuera de Padre Hurtado. Para verlo sobre un relieve real, se generó también la zona `escenario-demo` (6 × 6 km). Inf.
+  El escenario del demo estaba en la zona norte de Santiago, fuera de Padre Hurtado (se trasladó después del cierre; ver más abajo). Para verlo sobre un relieve real, se generó también la zona `escenario-demo` (6 × 6 km). Inf.
 - **Un solo SVG para los dos modos** (`map/Mapa.svelte`, que reemplaza a `MapaGrilla.svelte`):
   - Los marcadores, sus formas, el área de toque de 14 px, `data-marcador` y las tarjetas son los de P4 y P5. Ahora se proyectan con `map.project` o con la grilla.
   - Sobre el mapa, cada línea de la grilla UTM es una polilínea calculada con proj4 y se ve la convergencia de meridianos.
@@ -672,11 +672,11 @@ Ver.
   - Ninguna nueva en Python.
 
 **Hallazgos y preguntas abiertas.**
-1. **Recuadro de Padre Hurtado** (`--bbox=-70.88,-33.63,-70.72,-33.50`, la comuna con margen). No geocodifiqué Las Violetas para no enviar la ubicación a un servicio externo. Revísalo en el mapa y, si queda fuera, vuelve a correr el script con otro recuadro. PV.
+1. **Recuadro de Padre Hurtado** (`--bbox=-70.88,-33.63,-70.72,-33.50`, la comuna con margen). Cubre Las Violetas: el demo se trasladó ahí después del cierre. Ver.
 2. **Resolución del relieve:** 30 m (GLO-30). Las quebradas angostas pueden no verse en las curvas. Hay que validarlo con el GTO en terreno. Inf.
 3. **Cobertura de OSM en la jurisdicción** (senderos, quebradas y caminos forestales): es desigual y hay que revisarla con el GTO. Inf.
 4. **ODbL:** los PMTiles son una base de datos derivada. Si se distribuyen fuera del cuerpo, rige el "compartir igual". Para uso interno basta la atribución, que ya se muestra. Inf.
-5. **PM en P7:** hoy se usa sola la posición del gateway. P7 debe implementar la marca manual (D76) y decidir cuál manda cuando existen las dos. Inf.
+5. ~~**PM en P7:** hoy se usa sola la posición del gateway. P7 debe implementar la marca manual (D76) y decidir cuál manda cuando existen las dos.~~ Resuelto el 02-12 con D86 (ver "Después del cierre").
 6. **En la tablet (P5b):** queda por medir el rendimiento de MapLibre (WebGL) y de las curvas en el hilo principal. Si hay tirones, las curvas pueden pasar a un worker (`worker: true` en maplibre-contour). PV.
 7. **Tamaño del paquete:** 1,44 MB de JS (418 kB con gzip) más el worker de MapLibre (556 kB). Se sirve desde `localhost` o desde la APK. Si la carga inicial en la tablet resulta lenta, se puede separar MapLibre con `import()`. Inf.
 8. **Pie del mapa:** sin posiciones, muestra "UTM 19S" (la zona con el hemisferio), no la banda de latitud. Viene de P4. Es un detalle visual y se resuelve cuando el GTO fije la zona y los dígitos (D36).
@@ -685,3 +685,58 @@ Ver.
    - SIS-UBI-03.
    - SW-UI-05, con datos simulados. El GNSS real depende del firmware (H.1).
    - SW-UI-11: la parte del terreno. El clima es de P7.
+
+**Después del cierre (02-12-2026, respuestas del autor).**
+- **WiFi apagado de verdad:** el autor lo probó y el sistema funciona sin problemas.
+- **D85:** el autor la concilia con la ERS viva.
+- **D86 (PM):** el PM aparece solo con el GNSS del gateway y se corrige con un solo diálogo al tocar su ícono. La corrección manda, el diálogo ofrece volver a la del gateway y cada cambio queda en la bitácora. Registrada en la ERS del repositorio, pendiente de conciliar. Se implementa en P7, con la pregunta 11 de la sección 9.
+- **Escenario del demo trasladado a Las Violetas, Padre Hurtado:**
+  - `escenario_maqueta.py` conserva las coordenadas de la maqueta y las traslada con `_aqui()`, así que distancias y rumbos al PM son los mismos.
+  - El PM queda en 19H 326400 E 6285950 N (−33,5520, −70,8700), al sur del Camino Las Violetas, con los cerros al norte. Se ubicó con los nombres de OpenStreetMap del mapa offline, sin consultar servicios externos. OSM no tiene un lugar llamado "Las Violetas Sur": el otro "Las Violetas" de la zona es un pasaje urbano en Peñaflor. Inf.
+  - El escenario cae ahora en el mapa `padre-hurtado`, y se borraron los archivos de `escenario-demo`. Captura de la aplicación con el demo: mapa listo, 0 peticiones externas. Ver.
+  - Ninguna prueba dependía de las coordenadas absolutas: 297 en pytest y 32 en Playwright. Ver.
+- **Corrección de una prueba:** en `test_sw_ui_04_sin_pmtiles_cae_a_la_grilla_sin_errores` faltaba un `await` en la última verificación del canvas. Fallaba a veces, según el tiempo de la corrida.
+- **Propuesta: capa satelital** (pregunta 10 de la sección 9; espera la aprobación del autor):
+  - *Para qué sirve en forestal:* muestra el tipo de vegetación (combustible), las cicatrices de incendios anteriores, los cortafuegos y las huellas que OSM no tiene. Se usa como capa opcional ("Mapa / Satélite"), atenuada bajo los marcadores para no perder el contraste de los colores de estado (D34).
+  - *Fuente con licencia para uso offline:* las imágenes Sentinel-2 de Copernicus, con licencia libre y atribución, como el relieve. Resolución de 10 m. Inf. (la licencia de los datos de Copernicus está por confirmar para las imágenes, como se hizo con el relieve)
+  - *Fuentes descartadas:*
+    - El mosaico armado de EOX (Sentinel-2 cloudless) es CC BY-NC-SA 4.0 solo para uso no comercial. Para uso comercial exige licencia pagada y prohíbe redistribuir los datos, lo que choca con la orientación a producto. Ver.
+    - Esri, Google y Bing no permiten guardar sus teselas para usarlas sin conexión fuera de sus productos. Inf.
+  - *Peso para la zona de Padre Hurtado (15 × 14 km),* con teselas de 256 px de unos 25 a 50 kB:
+
+    | Detalle | Zoom | Teselas | Peso |
+    |---|---|---|---|
+    | 10 m (Sentinel-2) | 14 | 108 | 3–5 MB |
+    | 2 m | 16 | 1 233 | 30–60 MB |
+    | 1 m | 17 | 4 655 | 120–230 MB |
+
+    Inf.
+  - *Fuentes de alta resolución:* sobre 10 m, las únicas opciones son comerciales o las ortofotos del Estado (IDE Chile o SAF), cuya licencia hay que verificar. PV.
+  - *Rendimiento:* la imagen de 10 m pesa poco en la interfaz, unas decenas de lecturas Range por vista, como el relieve. Inf.
+  - *Costo de armarla:* hay que elegir escenas sin nubes y armar el mosaico en el script. Eso agrega herramientas de SIG al generador (por ejemplo, GDAL), solo en desarrollo.
+
+**Capa satelital (D87, aprobada por el autor el 02-12 e implementada como complemento de P6).**
+- **Fuente y licencia:** Sentinel-2 L2A en color verdadero (activo `visual`, 10 m), de los COG públicos de AWS Open Data, buscados en el catálogo STAC Earth Search. El aviso legal de la Comisión Europea permite reproducir, distribuir y modificar, con el aviso "Contains modified Copernicus Sentinel data [año]", que se agrega a la atribución de la zona. Ver. (aviso legal leído el 02-12)
+- **Generador** (`scripts/generar_satelite.py`):
+  - Elige las escenas con menos nubes de los últimos 12 meses (`--desde`, `--hasta` y `--nubes` lo cambian). Si una escena no cubre toda la zona, completa con la siguiente.
+  - Reproyecta a Web Mercator y arma teselas WebP de 256 px, del zoom 8 al 14. Bajo el zoom 14 promedia pesando la transparencia, así el borde sin imagen no oscurece.
+  - Escribe con `geo/pmtiles.escribir`, que ahora rechaza un directorio que no cabe en los 16 KiB que exige la especificación. Por eso el recuadro se limita a 0,4° por lado.
+  - Agrega la capa y la atribución a `<zona>.json`.
+  - **Dependencias:** rasterio (con GDAL) y Pillow, solo para este script, con `uv run --with`. No entran al servidor ni a `pyproject.toml`. Ver.
+- **Padre Hurtado:** 1,2 MB, 100 teselas, una escena del 07-04-2026 con 0 % de nubes, generada en 42 s. Ver.
+- **Servidor:** `GET /api/mapas` informa la capa `satelite` (o `null`) y `/mapas/<zona>.satelite.pmtiles` se sirve con Range, como las otras.
+- **Interfaz:**
+  - Selector "Mapa / Satélite" de 44 px sobre los botones de zoom, solo si la zona trae la capa.
+  - La imagen reemplaza el suelo, el uso urbano, el agua y el sombreado. Encima siguen cauces, curvas, caminos, nombres, la grilla y los marcadores.
+  - La imagen va atenuada: saturación −25 % y brillo máximo 92 % en claro; −45 % y 60 % en oscuro.
+  - La vista se guarda en el equipo (`localStorage`), como el tema. Por defecto, el mapa.
+  - Capturas en claro y en oscuro sobre Las Violetas: los marcadores y los rótulos se leen; 0 peticiones externas y 0 errores. Ver.
+- **Pruebas nuevas:**
+  - pytest (2): la capa en la lista y el rechazo del directorio de más de 16 KiB.
+  - Playwright `test_d87_vista_satelite_offline_y_recordada`: con la red cortada, por defecto no se pide la imagen; al elegir "Satélite" se lee con Range; la vista se mantiene con el tema oscuro y al recargar.
+  - Sin mapa, el selector no aparece.
+  - El mapa sintético trae una capa satelital en damero.
+- **Hallazgos:**
+  1. A 10 m se distinguen campos, quebradas, caminos y manchas de vegetación, pero no a una persona ni un sendero angosto. Sobre el zoom 14 la imagen se amplía y se ve borrosa. Ver.
+  2. La escena elegida es la menos nublada del año, no la más reciente. Antes de una temporada conviene regenerarla con `--desde` para tener el estado actual de la vegetación y de los incendios del año. Inf.
+  3. Earth Search avisa que se pausó la carga del archivo histórico a pedido del proveedor. Las escenas recientes siguen llegando. Si el catálogo cambia, el script falla con un mensaje y no deja archivos a medias. PV.

@@ -8,7 +8,8 @@
   ```
 
 - `generar_mapa.py`: genera el mapa offline de una zona en `maps/` (P6, D85). Recorta OpenStreetMap (Protomaps) y el relieve (Mapterhorn) con la herramienta `pmtiles`. Uso y licencias en `maps/README.md`.
-- `mapa_sintetico.py`: escribe un mapa sintético (sin datos reales ni internet) alrededor del escenario simulado. Lo usan las pruebas de P6 (`web/tests/mapa.spec.ts`).
+- `generar_satelite.py`: agrega a una zona la imagen satelital Sentinel-2 de 10 m (D87). Necesita rasterio y Pillow solo para este script (`uv run --with`). Uso en `maps/README.md`.
+- `mapa_sintetico.py`: escribe un mapa sintético (sin datos reales ni internet, con capa satelital en damero) alrededor del escenario simulado. Lo usan las pruebas de P6 (`web/tests/mapa.spec.ts`).
 
 Pendientes:
 

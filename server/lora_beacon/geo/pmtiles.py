@@ -4,8 +4,9 @@ El servidor no lee teselas: sirve el archivo entero con peticiones Range y la in
 librería `pmtiles` (D39). Aquí solo se lee la cabecera, para que `GET /api/mapas` diga qué zona
 cubre cada archivo, su tipo de tesela y sus zooms, sin cargarlo.
 
-`escribir` arma un archivo mínimo (un solo directorio, sin comprimir). No se usa en operación: las
-pruebas y `scripts/mapa_sintetico.py` lo usan para tener un mapa sin descargar datos.
+`escribir` arma un archivo mínimo (un solo directorio, sin comprimir). No se usa en operación: lo usan
+las pruebas, `scripts/mapa_sintetico.py` (un mapa sin descargar datos) y `scripts/generar_satelite.py`
+(la capa satelital, D87: unos cientos de teselas por zona, que caben en el directorio raíz).
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ LARGO_CABECERA = 127
 _FORMATO = "<7sB11QBBBBBBiiiiBii"
 assert struct.calcsize(_FORMATO) == LARGO_CABECERA
 
+# La especificación exige que la cabecera y el directorio raíz quepan en los primeros 16 KiB.
+MAXIMO_RAIZ = 16_384
 TIPOS_TESELA = {0: "desconocido", 1: "mvt", 2: "png", 3: "jpeg", 4: "webp", 5: "avif"}
 _SIN_COMPRESION = 1
 
@@ -123,6 +126,8 @@ def escribir(
     for i, d in enumerate(desplazamientos):
         contigua = i > 0 and d == desplazamientos[i - 1] + largos[i - 1]
         directorio += _varint(0 if contigua else d + 1)
+    if LARGO_CABECERA + len(directorio) > MAXIMO_RAIZ:
+        raise ErrorPmtiles(f"{len(orden)} teselas no caben en un solo directorio: achica el recuadro o los zooms")
     meta = json.dumps(metadatos or {}).encode()
 
     zooms = [z for z, _, _ in teselas]

@@ -1,8 +1,8 @@
 """Mapa sintético para las pruebas de la interfaz (P6): una zona sin datos reales, sin internet.
 
 Escribe `<zona>.base.pmtiles` (teselas vectoriales mínimas: solo la tierra), `<zona>.terreno.pmtiles` (relieve
-terrarium de 512 px: una ladera que sube hacia el este, para que haya curvas de nivel y sombreado)
-y `<zona>.json`, alrededor del escenario simulado (puesto de mando de la maqueta, UTM 19H). Así las
+terrarium de 512 px: una ladera que sube hacia el este, para que haya curvas de nivel y sombreado),
+`<zona>.satelite.pmtiles` (D87: teselas PNG de 256 px en damero, en lugar de una imagen) y `<zona>.json`, alrededor del escenario simulado (puesto de mando de la maqueta, UTM 19H). Así las
 pruebas recorren el camino completo (lista de zonas, peticiones Range, MapLibre, curvas) sin
 depender de un mapa descargado. Para un mapa real, ver `generar_mapa.py`.
 
@@ -29,7 +29,11 @@ from lora_beacon.ingest import escenario_maqueta as esc
 MEDIO_LADO_M = 3000  # recuadro de 6 × 6 km alrededor del PM del escenario
 ZOOMS_BASE = range(0, 15)
 ZOOMS_TERRENO = range(0, 13)
+ZOOMS_SATELITE = range(8, 15)
 LADO_PX = 512
+LADO_SATELITE_PX = 256
+# Dos tonos de tierra para el damero de la capa satelital: se nota si la vista cambió.
+TONOS_SATELITE = (bytes((120, 98, 70)), bytes((88, 110, 72)))
 ALTURA_BASE_M = 400.0
 PENDIENTE_M_POR_GRADO = 20_000.0  # 200 m cada 0,01° de longitud (~930 m): una curva cada ~90 m a 20 m
 ALTURA_MAXIMA_M = 6000.0  # en zooms bajos la tesela cubre medio planeta: la ladera se recorta
@@ -77,12 +81,12 @@ def mvt_tierra(extension: int = 4096) -> bytes:
     return _campo(3, capa)
 
 
-def png(filas: list[bytes]) -> bytes:
+def png(filas: list[bytes], lado: int = LADO_PX) -> bytes:
     def trozo(tipo: bytes, datos: bytes) -> bytes:
         return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos))
 
     crudo = b"".join(b"\0" + f for f in filas)  # filtro 0 en cada fila
-    ihdr = struct.pack(">IIBBBBB", LADO_PX, LADO_PX, 8, 2, 0, 0, 0)  # RGB de 8 bits
+    ihdr = struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0)  # RGB de 8 bits
     return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", ihdr) + trozo(b"IDAT", zlib.compress(crudo, 9)) + trozo(b"IEND", b"")
 
 
@@ -116,6 +120,10 @@ def main() -> None:
     escribir(args.salida / f"{args.zona}.base.pmtiles", base, tipo_tesela="mvt", limites=limites)
     terreno = {t: relieve(t[0], t[1], lon_ref) for z in ZOOMS_TERRENO for t in teselas_del_recuadro(*limites, z)}
     escribir(args.salida / f"{args.zona}.terreno.pmtiles", terreno, tipo_tesela="png", limites=limites)
+    # Damero: dos contenidos por zoom (se guardan una vez cada uno).
+    tonos = [png([t * LADO_SATELITE_PX] * LADO_SATELITE_PX, LADO_SATELITE_PX) for t in TONOS_SATELITE]
+    satelite = {t: tonos[(t[1] + t[2]) % 2] for z in ZOOMS_SATELITE for t in teselas_del_recuadro(*limites, z)}
+    escribir(args.salida / f"{args.zona}.satelite.pmtiles", satelite, tipo_tesela="png", limites=limites)
     meta = {
         "zona": args.zona,
         "nombre": "Mapa sintético (pruebas)",
@@ -124,7 +132,7 @@ def main() -> None:
         "atribucion": ["Mapa sintético de prueba, sin datos reales"],
     }
     (args.salida / f"{args.zona}.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"listo: {args.zona} en {args.salida} ({len(base)} teselas base, {len(terreno)} de relieve)")
+    print(f"listo: {args.zona} en {args.salida} ({len(base)} teselas base, {len(terreno)} de relieve, {len(satelite)} satelitales)")
 
 
 if __name__ == "__main__":

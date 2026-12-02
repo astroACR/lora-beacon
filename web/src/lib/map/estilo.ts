@@ -7,6 +7,9 @@
 // * Capas del esquema v4 de Protomaps (OpenStreetMap): tierra, uso de suelo urbano, agua (polígonos
 //   y cauces, que en un forestal son las quebradas), caminos y senderos, edificios y nombres.
 // * Relieve: sombreado (hillshade) y curvas de nivel generadas en el navegador (maplibre-contour).
+// * Vista satélite (D87, opcional): la imagen Sentinel-2 reemplaza el suelo, el uso urbano, el agua y
+//   el sombreado; encima siguen cauces, curvas, caminos y nombres. Va atenuada (menos saturación y
+//   brillo, más en oscuro) para que los marcadores de estado conserven su contraste (D34).
 // * Nada se pide fuera del origen local: teselas por pmtiles:// (Range al servidor) y glifos desde
 //   /glifos (Noto Sans, OFL, incluidos en la compilación).
 
@@ -58,7 +61,17 @@ export interface FuentesEstilo {
     limites: [number, number, number, number]; // las curvas no se piden fuera de la zona
   } | null;
   curvas: string | null; // URL del protocolo de maplibre-contour
+  satelite: {
+    url: string; // pmtiles://…
+    minZoom: number;
+    maxZoom: number;
+    limites: [number, number, number, number];
+  } | null;
 }
+
+// Capas que la imagen satelital reemplaza: ella ya muestra el suelo, lo construido, el agua y las sombras.
+const BAJO_SATELITE = new Set(['urbano', 'agua', 'edificios', 'sombreado']);
+const TAMANO_TESELA_SATELITE = 256;
 
 const nombre: ExpressionSpecification = ['coalesce', ['get', 'name:es'], ['get', 'name']];
 const poligono: ExpressionSpecification = ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]];
@@ -200,7 +213,7 @@ function capasRelieve(c: Colores, f: FuentesEstilo, oscuro: boolean): LayerSpeci
   return capas;
 }
 
-export function armarEstilo(c: Colores, f: FuentesEstilo, oscuro: boolean, glifos: string): StyleSpecification {
+export function armarEstilo(c: Colores, f: FuentesEstilo, oscuro: boolean, glifos: string, satelite = false): StyleSpecification {
   const sources: Record<string, SourceSpecification> = {};
   if (f.base) sources.base = { type: 'vector', url: f.base };
   if (f.terreno) {
@@ -209,11 +222,32 @@ export function armarEstilo(c: Colores, f: FuentesEstilo, oscuro: boolean, glifo
   if (f.curvas && f.terreno) {
     sources.curvas = { type: 'vector', tiles: [f.curvas], maxzoom: f.terreno.maxZoom + 3, bounds: f.terreno.limites };
   }
-  const capas: LayerSpecification[] = [
+  let capas: LayerSpecification[] = [
     { id: 'fondo', type: 'background', paint: { 'background-color': c.fondo } },
     ...(f.base ? [...capasBase(c, oscuro), ...capasNombres(c)] : []),
     ...capasRelieve(c, f, oscuro),
   ];
+  if (satelite && f.satelite) {
+    sources.satelite = {
+      type: 'raster',
+      url: f.satelite.url,
+      tileSize: TAMANO_TESELA_SATELITE,
+      minzoom: f.satelite.minZoom,
+      maxzoom: f.satelite.maxZoom, // más cerca, MapLibre amplía la imagen del último zoom
+      bounds: f.satelite.limites,
+    };
+    capas = capas.filter((capa) => !BAJO_SATELITE.has(capa.id));
+    capas.push({
+      id: 'satelite',
+      type: 'raster',
+      source: 'satelite',
+      paint: {
+        'raster-saturation': oscuro ? -0.45 : -0.25,
+        'raster-brightness-max': oscuro ? 0.6 : 0.92,
+        'raster-fade-duration': 0,
+      },
+    });
+  }
   // El sombreado va sobre el suelo y bajo el agua y los caminos; las curvas, bajo los caminos; las
   // cotas y los nombres, arriba de todo.
   capas.sort((a, b) => ORDEN.indexOf(a.id) - ORDEN.indexOf(b.id));
@@ -223,6 +257,7 @@ export function armarEstilo(c: Colores, f: FuentesEstilo, oscuro: boolean, glifo
 const ORDEN = [
   'fondo',
   'tierra',
+  'satelite',
   'urbano',
   'sombreado',
   'agua',

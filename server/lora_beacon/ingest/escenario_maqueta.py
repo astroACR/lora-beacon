@@ -2,8 +2,9 @@
 historial de git) como datos para el simulador.
 
 Los nombres son ficticios (los de la maqueta). Las posiciones son las UTM de la maqueta (zona 19,
-hemisferio sur; PROVISORIO hasta fijar la zona con el GTO, D36) en el instante t0, la "hora de la
-foto": incidente abierto hace 3 h 12 (11:20 → 14:32), C3 pasó T_zona, J. Soto en mayday desde las
+hemisferio sur; PROVISORIO hasta fijar la zona con el GTO, D36), trasladadas para que el PM quede en
+Las Violetas, Padre Hurtado (la zona de prueba de SW-UI-04): se conserva la geometría de la maqueta y
+el escenario cae dentro del mapa `padre-hurtado`. Describen el instante t0, la "hora de la foto": incidente abierto hace 3 h 12 (11:20 → 14:32), C3 pasó T_zona, J. Soto en mayday desde las
 14:30, V. Morales inmóvil desde las 14:28, N. Silva sin reportar hace 240 s y C. Vera con batería
 baja. LB-21 (C. Mendoza) está registrado pero sin enlazar: llega tarde (SW-ASG-05).
 
@@ -24,7 +25,16 @@ T_ZONA_MIN = 180  # la maqueta alerta la rotación a las 3 h
 T_RASTRO = "30m"
 TRANSCURRIDO_S = 11_520  # 3 h 12 desde la apertura hasta t0
 ENLACE_TRAS_APERTURA_S = 120  # 11:22: enlace de los 20 wearables (A12: la llegada es el primer paquete)
-PM_UTM = (344_830.0, 6_312_255.0)  # puesto de mando
+# Puesto de mando: al sur del Camino Las Violetas, en el poniente de Padre Hurtado (-33,5520,
+# -70,8700), con los cerros al norte. Ubicado con los nombres de OpenStreetMap del mapa offline.
+PM_UTM = (326_400.0, 6_285_950.0)
+_PM_MAQUETA = (344_830.0, 6_312_255.0)
+
+
+def _aqui(e: float, n: float) -> tuple[float, float]:
+    """Coordenada de la maqueta trasladada junto con el PM (misma distancia y rumbo al PM)."""
+    return (e - _PM_MAQUETA[0] + PM_UTM[0], n - _PM_MAQUETA[1] + PM_UTM[1])
+
 
 # --- Movimiento simulado --------------------------------------------------------------------
 
@@ -34,7 +44,7 @@ DESCARGA_WEARABLE_PCT_H = 4.0
 DESCARGA_REPETIDOR_PCT_H = 2.0
 CANAL_PCT = 14.2  # uso del canal que muestra la maqueta (A16 lo reemplaza por el medido)
 AIRE_TX_PCT = 1.1
-ALTITUD_M = 420.0
+ALTITUD_M = 400.0  # el valle al sur del Camino Las Violetas
 
 
 @dataclass(frozen=True)
@@ -81,31 +91,31 @@ CUADRILLAS = (
 )
 
 BOMBEROS = (
-    BomberoSim("LB-01", "P. Rojas", "C1", (344_920, 6_312_690), 12, 88, 36, -84, 7.5, 1, 15),
-    BomberoSim("LB-02", "M. Díaz", "C1", (344_985, 6_312_660), 25, 85, 37, -86, 6.8, 1, 15),
-    BomberoSim("LB-03", "F. Muñoz", "C1", (345_040, 6_312_710), 40, 79, 38, -89, 5.2, 1, 15),
-    BomberoSim("LB-04", "C. Vera", "C1", (344_955, 6_312_625), 18, 16, 37, -85, 7.0, 1, 15),
-    BomberoSim("LB-05", "A. Pérez", "C1", (344_890, 6_312_640), 31, 82, 36, -87, 6.1, 1, 15),
-    BomberoSim("LB-06", "J. Soto", "C2", (345_210, 6_312_480), 20, 76, 44, -94, 3.5, 2, 15),
-    BomberoSim("LB-07", "D. Castro", "C2", (345_175, 6_312_455), 15, 81, 41, -91, 4.8, 2, 15),
-    BomberoSim("LB-08", "L. Torres", "C2", (345_245, 6_312_425), 22, 78, 40, -92, 4.2, 2, 15),
-    BomberoSim("LB-09", "R. Fuentes", "C2", (345_280, 6_312_515), 50, 74, 39, -96, 2.5, 2, 15),
-    BomberoSim("LB-10", "S. Reyes", "C3", (345_110, 6_312_140), 10, 68, 42, -88, 5.5, 1, 15),
-    BomberoSim("LB-11", "V. Morales", "C3", (345_165, 6_312_110), 28, 64, 43, -90, 4.9, 1, 15),
-    BomberoSim("LB-12", "N. Silva", "C3", (345_225, 6_312_080), 240, 61, 40, -104, -2.0, 2, 15),
-    BomberoSim("LB-13", "T. Contreras", "C3", (345_075, 6_312_090), 35, 70, 41, -87, 6.0, 1, 15),
-    BomberoSim("LB-14", "G. Sepúlveda", "C3", (345_135, 6_312_180), 19, 72, 39, -86, 6.4, 1, 15),
-    BomberoSim("LB-15", "B. Araya", "C4", (344_610, 6_312_410), 14, 92, 34, -79, 9.2, 1, 25),
-    BomberoSim("LB-16", "H. Rojas", "C4", (344_565, 6_312_350), 44, 90, 35, -82, 8.1, 1, 25),
-    BomberoSim("LB-17", "E. Gómez", "C4", (344_635, 6_312_310), 21, 91, 34, -80, 8.8, 1, 25),
-    BomberoSim("LB-18", "K. Flores", "C4", (344_585, 6_312_460), 33, 89, 35, -83, 7.9, 1, 25),
-    BomberoSim("LB-19", "I. Navarro", None, (344_810, 6_312_235), 9, 98, 29, -62, 12.0, 0, 0),
-    BomberoSim("LB-20", "O. Bravo", None, (344_850, 6_312_230), 11, 97, 29, -64, 11.5, 0, 0),
+    BomberoSim("LB-01", "P. Rojas", "C1", _aqui(344_920, 6_312_690), 12, 88, 36, -84, 7.5, 1, 15),
+    BomberoSim("LB-02", "M. Díaz", "C1", _aqui(344_985, 6_312_660), 25, 85, 37, -86, 6.8, 1, 15),
+    BomberoSim("LB-03", "F. Muñoz", "C1", _aqui(345_040, 6_312_710), 40, 79, 38, -89, 5.2, 1, 15),
+    BomberoSim("LB-04", "C. Vera", "C1", _aqui(344_955, 6_312_625), 18, 16, 37, -85, 7.0, 1, 15),
+    BomberoSim("LB-05", "A. Pérez", "C1", _aqui(344_890, 6_312_640), 31, 82, 36, -87, 6.1, 1, 15),
+    BomberoSim("LB-06", "J. Soto", "C2", _aqui(345_210, 6_312_480), 20, 76, 44, -94, 3.5, 2, 15),
+    BomberoSim("LB-07", "D. Castro", "C2", _aqui(345_175, 6_312_455), 15, 81, 41, -91, 4.8, 2, 15),
+    BomberoSim("LB-08", "L. Torres", "C2", _aqui(345_245, 6_312_425), 22, 78, 40, -92, 4.2, 2, 15),
+    BomberoSim("LB-09", "R. Fuentes", "C2", _aqui(345_280, 6_312_515), 50, 74, 39, -96, 2.5, 2, 15),
+    BomberoSim("LB-10", "S. Reyes", "C3", _aqui(345_110, 6_312_140), 10, 68, 42, -88, 5.5, 1, 15),
+    BomberoSim("LB-11", "V. Morales", "C3", _aqui(345_165, 6_312_110), 28, 64, 43, -90, 4.9, 1, 15),
+    BomberoSim("LB-12", "N. Silva", "C3", _aqui(345_225, 6_312_080), 240, 61, 40, -104, -2.0, 2, 15),
+    BomberoSim("LB-13", "T. Contreras", "C3", _aqui(345_075, 6_312_090), 35, 70, 41, -87, 6.0, 1, 15),
+    BomberoSim("LB-14", "G. Sepúlveda", "C3", _aqui(345_135, 6_312_180), 19, 72, 39, -86, 6.4, 1, 15),
+    BomberoSim("LB-15", "B. Araya", "C4", _aqui(344_610, 6_312_410), 14, 92, 34, -79, 9.2, 1, 25),
+    BomberoSim("LB-16", "H. Rojas", "C4", _aqui(344_565, 6_312_350), 44, 90, 35, -82, 8.1, 1, 25),
+    BomberoSim("LB-17", "E. Gómez", "C4", _aqui(344_635, 6_312_310), 21, 91, 34, -80, 8.8, 1, 25),
+    BomberoSim("LB-18", "K. Flores", "C4", _aqui(344_585, 6_312_460), 33, 89, 35, -83, 7.9, 1, 25),
+    BomberoSim("LB-19", "I. Navarro", None, _aqui(344_810, 6_312_235), 9, 98, 29, -62, 12.0, 0, 0),
+    BomberoSim("LB-20", "O. Bravo", None, _aqui(344_850, 6_312_230), 11, 97, 29, -64, 11.5, 0, 0),
 )
 
 INFRAESTRUCTURA = (
-    InfraSim("REP-01", "repetidor", "Repetidor Carro B-4", (344_820, 6_312_290), 7, 101, -68, 11.2, 0),
-    InfraSim("REP-02", "repetidor", "Repetidor Trípode Loma Alta", (345_060, 6_312_390), 33, 84, -79, 8.6, 0),
+    InfraSim("REP-01", "repetidor", "Repetidor Carro B-4", _aqui(344_820, 6_312_290), 7, 101, -68, 11.2, 0),
+    InfraSim("REP-02", "repetidor", "Repetidor Trípode Loma Alta", _aqui(345_060, 6_312_390), 33, 84, -79, 8.6, 0),
     InfraSim("GW-01", "gateway", "Gateway PM", PM_UTM, 5, 101, None, None, 0),
 )
 
@@ -115,11 +125,11 @@ INMOVIL = ("LB-11", 240)  # 14:28: aviso de inmovilidad (dejó de moverse T_inm�
 SIN_REPORTE = "LB-12"  # no envía nada después de su último latido
 
 # Llega tarde y sin enlazar (SW-ASG-05; maqueta: "+ Llega nodo 'Sin enlazar'").
-TARDIO = BomberoSim("LB-21", "C. Mendoza", None, (344_840, 6_312_245), 0, 14, 30, -65, 11.0, 0, 0)
+TARDIO = BomberoSim("LB-21", "C. Mendoza", None, _aqui(344_840, 6_312_245), 0, 14, 30, -65, 11.0, 0, 0)
 
 # Nodo que no está registrado (D47; docs/protocolo-nodo-no-identificado.md usa !0badcafe).
 NO_IDENTIFICADO_NODE_ID = 0x0BAD_CAFE
-NO_IDENTIFICADO_UTM = (345_190, 6_312_500)
+NO_IDENTIFICADO_UTM = _aqui(345_190, 6_312_500)
 
 
 def node_id_de(etiqueta: str) -> int:

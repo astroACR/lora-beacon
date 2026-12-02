@@ -120,6 +120,45 @@ test('test_sw_ui_04_d39_mapa_offline_con_range_sin_red_y_sin_errores', async ({ 
   expect(reg.errores, 'errores en la consola').toEqual([]);
 });
 
+test('test_d87_vista_satelite_offline_y_recordada', async ({ page, demoConMapa: demo }) => {
+  const reg = registrar(page, demo.url);
+  await sinRed(page, demo.url);
+  await entrar(page, demo.url);
+  await expect(page.getByTestId('mapa-topografico')).toHaveAttribute('data-listo', 'true', { timeout: 15_000 });
+
+  // Por defecto, el mapa: la imagen satelital no se pide.
+  await expect(mapa(page)).toHaveAttribute('data-vista', 'mapa');
+  await expect(page.getByTestId('vista-mapa')).toHaveAttribute('aria-pressed', 'true');
+  const satelite = () => reg.rangos.filter((r) => r.url.endsWith('/mapas/sintetica.satelite.pmtiles')).length;
+  expect(satelite()).toBe(0);
+
+  // Botones de 44 px (con guantes); la imagen sale del archivo de la zona con Range.
+  const boton = page.getByTestId('vista-satelite');
+  expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await boton.click();
+  await expect(mapa(page)).toHaveAttribute('data-vista', 'satelite');
+  await expect(boton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(satelite).toBeGreaterThan(0);
+  await expect(page.locator('[data-marcador^="bombero:"]')).toHaveCount(20);
+  await page.screenshot({ path: 'test-results/capturas/p6/operativa-satelite-claro.png' });
+
+  // El tema oscuro conserva la vista; al recargar, el equipo la recuerda.
+  await page.getByTestId('cambiar-tema').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(mapa(page)).toHaveAttribute('data-vista', 'satelite');
+  await page.reload();
+  await expect(page.getByTestId('mapa-topografico')).toHaveAttribute('data-listo', 'true', { timeout: 15_000 });
+  await expect(mapa(page)).toHaveAttribute('data-vista', 'satelite');
+
+  await page.getByTestId('vista-mapa').click();
+  await expect(mapa(page)).toHaveAttribute('data-vista', 'mapa');
+  expect(reg.rangos.every((r) => r.status === 206), JSON.stringify(reg.rangos)).toBe(true);
+  expect(reg.externas).toEqual([]);
+  // La recarga corta el SSE abierto (/api/eventos): es esperado y no es del mapa.
+  expect(reg.fallidas.filter((f) => !f.includes('/api/eventos'))).toEqual([]);
+  expect(reg.errores).toEqual([]);
+});
+
 test('test_sis_ui_01_con_mapa_sin_desplazamiento_1180x820', async ({ page, demoConMapa: demo }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await entrar(page, demo.url);
@@ -135,10 +174,11 @@ test('test_sw_ui_04_sin_pmtiles_cae_a_la_grilla_sin_errores', async ({ page, dem
   await expect(mapa(page)).toHaveAttribute('data-modo', 'grilla');
   await expect(page.locator('[data-marcador^="bombero:"]')).toHaveCount(20);
   await expect(page.getByTestId('mapa').locator('svg text', { hasText: /^\d{6}E$/ }).first()).toBeVisible();
+  await expect(page.getByTestId('vista-satelite')).toHaveCount(0);
   await page.waitForTimeout(1000);
   expect(await page.evaluate(() => fetch('/api/mapas').then((r) => r.json()))).toEqual({ zonas: [] });
   expect(reg.mapas, 'no se pide ningún .pmtiles').toEqual([]);
-  expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(0);
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(0);
   expect(reg.externas).toEqual([]);
   expect(reg.fallidas).toEqual([]);
   expect(reg.errores).toEqual([]);

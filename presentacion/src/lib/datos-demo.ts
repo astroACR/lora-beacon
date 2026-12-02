@@ -55,5 +55,3 @@ export const DATOS_TECNICOS = [
   'Servidor local',
   'Complementa SCI y PASS',
 ];
-
-export const INDICE = ['La idea', 'El dispositivo', 'Funcionamiento físico', 'Funcionamiento lógico', 'El software'];

@@ -1,10 +1,15 @@
 <script lang="ts">
   // Escena 3: portada. Distribución de la referencia (cinta superior, logo, índice, botón arriba a la
   // derecha, titular abajo a la izquierda), con el adelanto de la interfaz del CI en el lugar del globo
-  // y el esquema de la malla, al 80 % de transparencia, arriba a la izquierda.
+  // y el esquema de la malla en la mitad izquierda. El índice, "Comenzar" y las píldoras llevan a
+  // cada sección.
   import AdelantoCI from '../lib/AdelantoCI.svelte';
   import EsquemaMalla from '../lib/EsquemaMalla.svelte';
-  import { INDICE } from '../lib/datos-demo';
+  import { INDICE } from '../lib/secciones';
+
+  let { onir }: { onir: (seccion: number) => void } = $props();
+  const iSoftware = INDICE.indexOf('El software');
+  const iDispositivo = INDICE.indexOf('El dispositivo');
 
   let anchoAdelanto = $state(0);
   const escala = $derived(anchoAdelanto / 1280);
@@ -21,10 +26,10 @@
   <div class="logo">LoRa Beacon</div>
 
   <nav class="indice" aria-label="Índice">
-    {#each INDICE as s, i (s)}<span style:--i={i}>{s}</span>{/each}
+    {#each INDICE as s, i (s)}<button type="button" style:--i={i} onclick={() => onir(i)}>{s}</button>{/each}
   </nav>
 
-  <div class="cta">Comenzar</div>
+  <button type="button" class="cta" onclick={() => onir(0)}>Comenzar</button>
 
   <div class="adelanto" bind:clientWidth={anchoAdelanto} style:height="{800 * escala}px">
     <div class="lienzo" style:transform="scale({escala})"><AdelantoCI /></div>
@@ -40,8 +45,8 @@
       y con qué tarea. Sin internet.
     </p>
     <div class="botones">
-      <span class="pildora llena">El dispositivo</span>
-      <span class="pildora">El software</span>
+      <button type="button" class="pildora llena" onclick={() => onir(iDispositivo)}>El dispositivo</button>
+      <button type="button" class="pildora" onclick={() => onir(iSoftware)}>El software</button>
     </div>
   </div>
 </section>
@@ -125,8 +130,24 @@
     white-space: nowrap;
     color: #cfcfcf;
   }
-  .indice span {
+  .indice button {
     animation: entrar 0.6s ease calc(0.7s + var(--i) * 0.08s) both;
+    transition: color 0.2s ease;
+  }
+  .indice button:hover {
+    color: var(--azul-300);
+  }
+
+  /* Los botones heredan la tipografía de la portada */
+  button {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
   }
 
   .cta {
@@ -218,6 +239,11 @@
     border-radius: 999px;
     border: 1px solid #2a2a2a;
     color: #6a6a6a;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .pildora:hover {
+    border-color: #4a4a4a;
+    color: #b0b0b0;
   }
   .pildora.llena {
     background: #3a3a3a;

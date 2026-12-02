@@ -33,7 +33,7 @@ LIMITES = (-70.88, -33.63, -70.72, -33.50)
 
 def mapa(carpeta, zona: str, capa: str, teselas=None, **kw) -> bytes:
     teselas = teselas or {(0, 0, 0): b"cero", (1, 0, 1): b"uno", (2, 1, 2): b"dos"}
-    tipo = "mvt" if capa == "base" else "png"
+    tipo = {"base": "mvt", "terreno": "png", "satelite": "webp"}[capa]
     ruta = carpeta / f"{zona}.{capa}.pmtiles"
     escribir(ruta, teselas, tipo_tesela=tipo, limites=LIMITES, **kw)
     return ruta.read_bytes()
@@ -93,6 +93,28 @@ def test_sw_ui_04_zona_con_base_terreno_y_atribucion(tmp_path):
     assert ph["base"] == {"url": "/mapas/padre-hurtado.base.pmtiles", "tipo_tesela": "mvt", "min_zoom": 0, "max_zoom": 2, "limites": pytest.approx(list(LIMITES))}
     assert ph["terreno"]["tipo_tesela"] == "png" and ph["terreno"]["codificacion"] == "terrarium"
     assert ph["terreno"]["tamano_tesela"] == 512
+
+
+def test_d87_capa_satelital_opcional_en_la_lista(tmp_path):
+    mapa(tmp_path, "padre-hurtado", "base")
+    mapa(tmp_path, "padre-hurtado", "satelite", {(13, 2483, 4906): b"img", (14, 4966, 9813): b"img2"})
+    mapa(tmp_path, "sin-sat", "base")
+    zonas = {z["zona"]: z for z in listar(tmp_path)}
+    assert zonas["sin-sat"]["satelite"] is None
+    sat = zonas["padre-hurtado"]["satelite"]
+    assert sat == {
+        "url": "/mapas/padre-hurtado.satelite.pmtiles",
+        "tipo_tesela": "webp",
+        "min_zoom": 13,
+        "max_zoom": 14,
+        "limites": pytest.approx(list(LIMITES)),
+    }
+
+
+def test_d87_escribir_rechaza_un_directorio_que_no_cabe_en_16_kib(tmp_path):
+    muchas = {(14, x, y): f"{x}-{y}".encode() for x in range(100) for y in range(100)}
+    with pytest.raises(ErrorPmtiles, match="no caben"):
+        escribir(tmp_path / "z.satelite.pmtiles", muchas, tipo_tesela="webp", limites=LIMITES)
 
 
 def test_sw_ui_04_un_archivo_danado_se_omite_sin_romper_la_lista(tmp_path):

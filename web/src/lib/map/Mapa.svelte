@@ -28,6 +28,8 @@
   // * Con un mapa offline de la zona (maps/, GET /api/mapas): MapLibre dibuja el mapa topográfico
   //   (OpenStreetMap, sombreado y curvas de nivel) y encima va el mismo SVG de siempre, proyectado con
   //   el mapa: grilla UTM, rastros por T_rastro y marcadores por forma (nunca solo por color).
+  // * Si la zona trae imagen satelital (D87), el selector "Mapa / Satélite" la pone bajo caminos,
+  //   curvas y nombres. La elección queda guardada en el equipo, como el tema.
   // * Sin mapa de la zona (o si falla al cargar): la grilla UTM sola, ajustada a las posiciones, como
   //   desde P4. Ninguno de los dos pide algo fuera de la red local.
   // * El servidor calcula los estados; aquí solo se dibujan. Tocar un marcador abre su tarjeta.
@@ -35,7 +37,7 @@
   import { Map as MapaLibre, type ErrorEvent as ErrorMapa } from 'maplibre-gl';
   import { untrack, type Snippet } from 'svelte';
   import { url } from '../api/cliente';
-  import { elegirZona, limitesZona, mapas, type ZonaMapa } from '../stores/mapas.svelte';
+  import { cambiarVista, elegirZona, limitesZona, mapas, type VistaMapa, type ZonaMapa } from '../stores/mapas.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { armarEstilo, leerColores, type FuentesEstilo } from './estilo';
   import { calcularVista, pasoGrilla, textoPaso } from './geometria';
@@ -96,21 +98,30 @@
   }
 
   function armarFuentes(z: ZonaMapa): FuentesEstilo {
-    const base = z.base ? `pmtiles://${absoluta(url(z.base.url))}` : null;
-    if (z.base) archivo(absoluta(url(z.base.url)));
+    const pm = (u: string) => {
+      const abs = absoluta(url(u));
+      archivo(abs);
+      return abs;
+    };
+    const base = z.base ? `pmtiles://${pm(z.base.url)}` : null;
+    const s = z.satelite;
+    const satelite = s ? { url: `pmtiles://${pm(s.url)}`, minZoom: s.min_zoom, maxZoom: s.max_zoom, limites: s.limites } : null;
     const t = z.terreno;
-    if (!t) return { base, terreno: null, curvas: null };
-    const dem = absoluta(url(t.url));
-    archivo(dem);
+    if (!t) return { base, terreno: null, curvas: null, satelite };
+    const dem = pm(t.url);
     return {
       base,
       terreno: { url: `pmtiles://${dem}`, tamano: t.tamano_tesela, codificacion: t.codificacion, maxZoom: t.max_zoom, limites: t.limites },
       curvas: fuenteCurvas(`dem-${z.zona}`, dem, t),
+      satelite,
     };
   }
 
+  // Vista que se dibuja: satélite solo si la zona la trae.
+  const vista = $derived<VistaMapa>(mapas.vista === 'satelite' && zonaActiva?.satelite ? 'satelite' : 'mapa');
+
   function estilo(f: FuentesEstilo) {
-    return armarEstilo(leerColores(), f, sesion.tema === 'dark', `${window.location.origin}/glifos/{fontstack}/{range}.pbf`);
+    return armarEstilo(leerColores(), f, sesion.tema === 'dark', `${window.location.origin}/glifos/{fontstack}/{range}.pbf`, vista === 'satelite');
   }
 
   function encuadrar(animar: boolean): void {
@@ -187,10 +198,11 @@
     };
   });
 
-  // Tema claro u oscuro (D34): se vuelve a armar el estilo con los tokens nuevos. Espera un cuadro
-  // para que el atributo data-theme ya esté aplicado (lo pone App.svelte).
+  // Tema claro u oscuro (D34) o vista (D87): se vuelve a armar el estilo con los tokens nuevos. Espera
+  // un cuadro para que el atributo data-theme ya esté aplicado (lo pone App.svelte).
   $effect(() => {
     void sesion.tema;
+    void vista;
     if (!listo || !mapa || !zonaActiva) return;
     const m = mapa;
     const z = zonaActiva;
@@ -317,6 +329,7 @@
   data-testid="mapa"
   data-modo={modo}
   data-zona={zonaActiva?.zona ?? ''}
+  data-vista={modo === 'topografico' ? vista : ''}
 >
   <div class="relative flex-1 min-h-0" bind:clientWidth={ancho} bind:clientHeight={alto}>
     {#if modo === 'topografico'}
@@ -430,7 +443,22 @@
 
     {#if modo === 'topografico' && listo}
       <!-- Zoom y encuadre con botones de 44 px: con guantes, el gesto de pellizcar no siempre sirve. -->
-      <div class="absolute bottom-3 left-3 z-10 flex flex-col gap-1.5" data-testid="controles-mapa">
+      <div class="absolute bottom-3 left-3 z-10 flex flex-col items-start gap-1.5" data-testid="controles-mapa">
+        {#if zonaActiva?.satelite}
+          <div class="flex rounded-lg border border-suave bg-superficie/95 shadow p-0.5 gap-0.5 text-xs" role="group" aria-label="Vista del mapa">
+            {#each [['mapa', 'Mapa'], ['satelite', 'Satélite']] as [v, texto] (v)}
+              <button
+                type="button"
+                class="h-11 px-3 rounded-md font-semibold cursor-pointer {vista === v ? 'btn-primario' : 'text-secundario hover:text-primario'}"
+                aria-pressed={vista === v}
+                onclick={() => vista !== v && cambiarVista()}
+                data-testid="vista-{v}"
+              >
+                {texto}
+              </button>
+            {/each}
+          </div>
+        {/if}
         <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Acercar" onclick={() => mapa?.zoomIn()}>+</button>
         <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Alejar" onclick={() => mapa?.zoomOut()}>−</button>
         <button type="button" class="btn-base btn-secundario w-11 px-0 shadow" aria-label="Encuadrar a todos" title="Encuadrar a todos" onclick={() => encuadrar(true)} data-testid="encuadrar">

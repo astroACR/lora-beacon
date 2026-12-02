@@ -1,10 +1,13 @@
 """Mapas offline (SW-UI-04, D39): lista de zonas y archivos PMTiles servidos con peticiones Range.
 
-Cada zona son hasta tres archivos en maps/ (o la carpeta de `--mapas`), generados con
-scripts/generar_mapa.py antes del incidente (sección 3 de la ERS: los mapas se descargan antes):
+Cada zona son hasta cuatro archivos en maps/ (o la carpeta de `--mapas`), generados con
+scripts/generar_mapa.py y scripts/generar_satelite.py antes del incidente (sección 3 de la ERS: los
+mapas se descargan antes):
 
 * `<zona>.base.pmtiles`: teselas vectoriales de OpenStreetMap (caminos, agua, uso de suelo, nombres).
 * `<zona>.terreno.pmtiles`: relieve en teselas raster (curvas de nivel y sombreado, SW-UI-11).
+* `<zona>.satelite.pmtiles` (opcional, D87): imagen Sentinel-2 de 10 m, que la interfaz ofrece como
+  vista "Satélite".
 * `<zona>.json`: origen, licencia, atribución y fecha (los escribe el script).
 
 Nada de esto pide algo fuera de la red local: la interfaz lee las teselas de estos archivos con Range
@@ -30,9 +33,9 @@ log = logging.getLogger(__name__)
 
 router = APIRouter()
 
-CAPAS = ("base", "terreno")
+CAPAS = ("base", "terreno", "satelite")
 _ZONA = r"[a-z0-9][a-z0-9-]{0,62}"
-_ARCHIVO = re.compile(rf"^(?P<zona>{_ZONA})\.(?P<capa>base|terreno)\.pmtiles$")
+_ARCHIVO = re.compile(rf"^(?P<zona>{_ZONA})\.(?P<capa>base|terreno|satelite)\.pmtiles$")
 # Relieve si la zona no trae su .json: el de Mapterhorn (terrarium, teselas de 512 px).
 CODIFICACION_TERRENO = "terrarium"
 TAMANO_TESELA_TERRENO = 512
@@ -96,6 +99,7 @@ def listar(carpeta: Path) -> list[dict[str, Any]]:
                 "nombre": str(meta.get("nombre") or zona),
                 "base": c.get("base"),
                 "terreno": c.get("terreno"),
+                "satelite": c.get("satelite"),
                 "atribucion": [str(a) for a in atribucion] if isinstance(atribucion, list) else [],
                 "generado": meta.get("generado"),
             }
