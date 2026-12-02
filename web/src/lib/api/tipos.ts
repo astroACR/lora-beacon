@@ -15,6 +15,16 @@ export type EstadoBombero =
 
 export type EstadoAlarma = 'activa' | 'reconocida' | 'cancelada';
 
+export type ConfirmadoPor = 'radiofrecuencia' | 'visual' | 'companero' | 'otro'; // D31
+
+export type MotivoDesenlace = 'sale_del_incidente' | 'error_de_enlace'; // D63
+
+/** D80: la cuadrilla tiene menos de N_mín_cuadrilla integrantes (aviso, no bloquea). */
+export interface AvisoMinimo {
+  integrantes: number;
+  minimo: number;
+}
+
 export type AvisoEnlace = 'sin_reporte' | 'bateria_baja' | 'sin_clave_gateway' | 'clave_gateway_sin_informar';
 
 export interface Utm {
@@ -103,12 +113,22 @@ export interface Alarma {
   cancelado_por: string | null;
 }
 
+/** Pista automática de un nodo no identificado (D77): sugiere un cambio de node_id, no lo decide. */
+export interface Pista {
+  dispositivo_id: string;
+  nombre: string | null; // bombero enlazado al equipo, si lo hay
+  segundos_antes: number; // dejó de reportar esto antes del primer paquete del desconocido
+  distancia_m: number | null;
+}
+
 export interface Nodo extends EstadoNodo {
   tipo: 'sin_enlazar' | 'no_identificado' | 'infra';
   dispositivo_id: string | null;
   tipo_dispositivo: 'wearable' | 'rit' | 'repetidor' | 'gateway' | null;
   node_id: number | null;
   node_id_texto: string | null;
+  ajeno: boolean; // D77, solo no identificados: sección plegada; sus maydays nunca se ocultan
+  pistas: Pista[]; // D77, solo no identificados
 }
 
 export interface Incidente {
@@ -141,6 +161,7 @@ export interface Parametros {
   t_rastro_defecto: string;
   t_rastro_opciones: string[];
   t_zona_opciones_min: number[];
+  n_min_cuadrilla: number; // D74; bajo el mínimo, aviso sin bloqueo (D80)
   zona_utm: number;
   hemisferio: string;
   pulso_sse_s: number;

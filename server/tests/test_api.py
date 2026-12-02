@@ -109,6 +109,8 @@ ACCIONES = [
     ("post", "/api/alarmas/1/reconocer", None),
     ("post", "/api/alarmas/1/cerrar", {"confirmado_por": "visual"}),
     ("post", "/api/nodos/!0badcafe/identificar", {"dispositivo_id": "LB-09", "tipo": "wearable"}),
+    ("post", "/api/cuadrillas/1/disolver", None),  # P5
+    ("post", "/api/nodos/!0badcafe/ajeno", {"ajeno": True}),  # P5 (D77)
 ]
 
 

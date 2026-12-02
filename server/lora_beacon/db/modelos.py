@@ -88,6 +88,7 @@ class TipoBitacora(StrEnum):
     CUADRILLA_REPLEGADA = "cuadrilla_replegada"
     CUADRILLAS_ORDENADAS = "cuadrillas_ordenadas"
     EQUIPO_CAMBIADO = "equipo_cambiado"
+    NODO_AJENO = "nodo_ajeno"  # D77: marcar o desmarcar un nodo no identificado como ajeno
 
 
 TIPO_ALARMA_MAYDAY = "mayday"

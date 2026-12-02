@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
 from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, cuadrillas, incidentes, personal
-from ..db.cuadrillas import CuadrillasDesplegadas
+from ..db.cuadrillas import BajoMinimo, CuadrillasDesplegadas
 from ..db.modelos import ConfirmadoPor, MotivoDesenlace, Perfil, TipoDispositivo, TipoIncidente
 from ..engine.motor import Estado
 from ..geo.utm import a_utm, centroide
@@ -493,6 +493,8 @@ class NuevaCuadrilla(BaseModel):
     lider_bombero_id: int | None = None
     tarea: str | None = None
     unidad_sci: str | None = None
+    # Armar y desplegar en la misma transacción (nodo sin enlazar, SW-ASG-05: "Enlazar y desplegar").
+    desplegar: StrictBool = False
 
 
 class CambioCuadrilla(BaseModel):
@@ -506,15 +508,27 @@ class OrdenCuadrillas(BaseModel):
     cuadrillas: list[int]
 
 
+class Disolucion(BaseModel):
+    confirmar: StrictBool = False  # tras el aviso de cuadrilla desplegada (D59)
+
+
+def aviso_minimo(aviso: BajoMinimo | None) -> dict[str, int] | None:
+    """D80: menos de N_mín_cuadrilla integrantes. Se informa; no bloquea."""
+    return None if aviso is None else {"integrantes": aviso.integrantes, "minimo": aviso.minimo}
+
+
 @router.post("/cuadrillas", status_code=201)
 async def crear_cuadrilla(request: Request, cuerpo: NuevaCuadrilla, x_perfil: XPerfil = None) -> dict[str, Any]:
-    """Arma una cuadrilla (SW-ASG-01). Queda al final de la lista (D57) y replegada (D56)."""
+    """Arma una cuadrilla (SW-ASG-01). Queda al final de la lista (D57) y replegada (D56), salvo con
+    `desplegar`: entonces se despliega en la misma transacción. Con menos de N_mín_cuadrilla
+    integrantes se arma igual y la respuesta trae `aviso_minimo` (D74, D80)."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     inc = await _incidente_abierto(ctx.bd.lector)
     await _exigir_asignados(ctx.bd.lector, inc, [*cuerpo.miembros, *filter(None, [cuerpo.lider_bombero_id])])
-    cuadrilla_id = await accion(
-        ctx,
-        lambda tx, ts: cuadrillas.crear(
+    n_min = ctx.parametros.incidente.n_min_cuadrilla
+
+    async def crear_tx(tx: aiosqlite.Connection, ts: datetime) -> tuple[int, BajoMinimo | None]:
+        cuadrilla_id = await cuadrillas.crear(
             tx,
             incidente_id=inc,
             nombre=cuerpo.nombre,
@@ -524,9 +538,15 @@ async def crear_cuadrilla(request: Request, cuerpo: NuevaCuadrilla, x_perfil: XP
             unidad_sci=cuerpo.unidad_sci,
             ts=ts,
             perfil=perfil,
-        ),
-    )
-    return {"id": cuadrilla_id, "seq": ctx.difusor.seq}
+        )
+        if cuerpo.desplegar:
+            _, aviso = await cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil, n_min=n_min)
+            return cuadrilla_id, aviso
+        n = len(dict.fromkeys(cuerpo.miembros))
+        return cuadrilla_id, BajoMinimo(n, n_min) if n < n_min else None
+
+    cuadrilla_id, aviso = await accion(ctx, crear_tx)
+    return {"id": cuadrilla_id, "aviso_minimo": aviso_minimo(aviso), "seq": ctx.difusor.seq}
 
 
 # PUT /cuadrillas/orden va antes de las rutas con {cuadrilla_id} para que "orden" no se lea como id.
@@ -565,11 +585,16 @@ async def cambiar_cuadrilla(
 
 @router.post("/cuadrillas/{cuadrilla_id}/desplegar")
 async def desplegar(request: Request, cuadrilla_id: int, x_perfil: XPerfil = None) -> dict[str, Any]:
-    """Inicio del tiempo desplegado de la cuadrilla y de sus integrantes (D56); parte de cero (D58)."""
+    """Inicio del tiempo desplegado de la cuadrilla y de sus integrantes (D56); parte de cero (D58).
+    Bajo N_mín_cuadrilla se despliega igual: el aviso vuelve en `aviso_minimo` y queda en la bitácora
+    junto con el despliegue (D80)."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
-    despliegue_id = await accion(ctx, lambda tx, ts: cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil))
-    return {"despliegue_id": despliegue_id, "seq": ctx.difusor.seq}
+    n_min = ctx.parametros.incidente.n_min_cuadrilla
+    despliegue_id, aviso = await accion(
+        ctx, lambda tx, ts: cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil, n_min=n_min)
+    )
+    return {"despliegue_id": despliegue_id, "aviso_minimo": aviso_minimo(aviso), "seq": ctx.difusor.seq}
 
 
 @router.post("/cuadrillas/{cuadrilla_id}/replegar")
@@ -578,6 +603,26 @@ async def replegar(request: Request, cuadrilla_id: int, x_perfil: XPerfil = None
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
     await accion(ctx, lambda tx, ts: cuadrillas.replegar(tx, cuadrilla_id, ts=ts, perfil=perfil))
+    return {"seq": ctx.difusor.seq}
+
+
+@router.post("/cuadrillas/{cuadrilla_id}/disolver")
+async def disolver(
+    request: Request,
+    cuadrilla_id: int,
+    cuerpo: Annotated[Disolucion | None, Body()] = None,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Disuelve la cuadrilla (agregada en P5): sus integrantes quedan sin cuadrilla, en el PM. Si está
+    desplegada, 409 `cuadrillas_desplegadas` con el aviso de D59; al reenviar con `confirmar`, se
+    repliega a esta hora y se disuelve."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
+    confirmar = cuerpo is not None and cuerpo.confirmar
+    try:
+        await accion(ctx, lambda tx, ts: cuadrillas.disolver(tx, cuadrilla_id, ts=ts, perfil=perfil, replegar=confirmar))
+    except CuadrillasDesplegadas as e:
+        raise error(409, "cuadrillas_desplegadas", str(e), cuadrillas=aviso_cuadrillas(ctx, e.cuadrilla_ids)) from None
     return {"seq": ctx.difusor.seq}
 
 
@@ -630,6 +675,10 @@ async def cerrar_alarma(request: Request, alarma_id: int, cuerpo: CierreAlarma, 
 # --- Nodo no identificado (D47) -------------------------------------------------------------
 
 
+class MarcaAjeno(BaseModel):
+    ajeno: StrictBool  # true marca, false deshace (D77)
+
+
 class Identificacion(BaseModel):
     dispositivo_id: str  # etiqueta impresa: un equipo registrado o uno nuevo
     tipo: TipoDispositivo | None = None  # solo para un equipo nuevo
@@ -661,3 +710,16 @@ async def identificar(request: Request, node_id: str, cuerpo: Identificacion, x_
         ),
     )
     return {"seq": ctx.difusor.seq}
+
+
+@router.post("/nodos/{node_id}/ajeno")
+async def marcar_ajeno(request: Request, node_id: str, cuerpo: MarcaAjeno, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Marca o desmarca un nodo no identificado como "ajeno" (D77; agregada en P5). Pasa a una sección
+    plegada de la interfaz, pero sus maydays nunca se ocultan. Queda en la bitácora con hora y perfil
+    y vale hasta que alguien la deshaga."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    nid = leer_node_id(node_id)
+    if nid not in ctx.procesador.nodos:
+        raise error(404, "nodo_desconocido", f"no llegó ningún paquete de {node_id}")
+    cambio = await accion(ctx, lambda tx, ts: personal.marcar_ajeno(tx, nid, cuerpo.ajeno, ts=ts, perfil=perfil))
+    return {"cambio": cambio, "seq": ctx.difusor.seq}

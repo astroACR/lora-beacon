@@ -4,10 +4,10 @@ Svelte 5 + Vite + TypeScript + Tailwind v4, todo empaquetado localmente (sin CDN
 
 | Carpeta | Contenido |
 |---|---|
-| `src/lib/styles/` | Tokens de diseño U2 portados de `artifacts/maqueta-ci-referencia.html` (claro y oscuro) |
-| `src/lib/components/` | Barra superior, banner de mayday y su pila, panel de personal, encabezado de cuadrilla, fila de bombero, íconos e insignias por forma, aviso de modo sombra, tarjeta de inspección, toasts. Los modales llegan en P5 |
+| `src/lib/styles/` | Tokens de diseño U2 (claro y oscuro), portados de la maqueta (eliminada el 02-12; en el historial de git) |
+| `src/lib/components/` | Barra superior, banner de mayday y su pila, panel de personal, encabezado de cuadrilla, fila de bombero, íconos e insignias por forma, aviso de modo sombra, tarjetas de inspección y de cuadrilla, avisos de la columna del mapa, barra del simulador (`--demo`), modales de P5 (cierre de mayday, cuadrilla, nodo tardío, quitar, cambiar equipo, identificar, disolver) y toasts |
 | `src/lib/screens/` | Perfil, enlace previo y vista operativa (P4); vista técnica RF y cierre en P7 |
-| `src/lib/stores/` | `servidor.svelte.ts` (foto + SSE con seq, reloj del servidor, aviso de SIS-INT-04), `sesion.svelte.ts` (perfil, tema, pantalla) y toasts |
+| `src/lib/stores/` | `servidor.svelte.ts` (foto + SSE con seq, reloj del servidor, aviso de SIS-INT-04), `sesion.svelte.ts` (perfil, tema, pantalla), `modal.svelte.ts` (el modal abierto) y toasts |
 | `src/lib/api/` | Tipos del contrato B4 y cliente REST (cabecera `X-Perfil`) |
 | `src/lib/map/` | Mapa provisional: SVG con la grilla UTM y marcadores por forma (P4). MapLibre, teselas y rastros en P6 |
 | `src/lib/audio.svelte.ts` | Beep del mayday y de la cancelación (Web Audio), desbloqueado con un gesto (A20, D45) |
@@ -44,4 +44,4 @@ Tokens: `src/lib/styles/tokens.css` es copia textual de la maqueta; `src/app.css
 
 La URL base de la API es configurable (`src/lib/plataforma.ts`). Lo nativo (pantalla encendida, audio sin gesto, mDNS, QR) va detrás de esa capa, que en el navegador se degrada sin errores. La guía de instalación de la APK se escribe en P5b.
 
-Referencia visual: `artifacts/maqueta-ci-referencia.html`. Plan: `docs/plan-prototipo-ci.md`.
+Referencia visual: la propia interfaz (la maqueta se eliminó tras P5; sigue en el historial de git). Plan: `docs/plan-prototipo-ci.md`.

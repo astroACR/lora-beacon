@@ -103,6 +103,17 @@ export class ServidorDemo {
     return (await (await fetch(`${this.url}/api/estado`)).json()).entidades;
   }
 
+  /** Bitácora del incidente abierto: cada acción con hora y perfil (SIS-CON-09, SW-ASG-04). */
+  async bitacora(): Promise<{ tipo: string; perfil: string; ts: string; detalle: Record<string, unknown> | null }[]> {
+    return (await fetch(`${this.url}/api/bitacora`)).json();
+  }
+
+  async bomberoId(nombre: string): Promise<number> {
+    const b = Object.values(await this.entidades()).find((e) => e.tipo === 'bombero' && e.nombre === nombre);
+    if (!b) throw new Error(`no hay bombero ${nombre}`);
+    return b.bombero_id as number;
+  }
+
   async alarmaDe(nombre: string): Promise<number> {
     const a = Object.values(await this.entidades()).find((e) => e.tipo === 'alarma' && e.nombre === nombre);
     if (!a) throw new Error(`no hay alarma de ${nombre}`);

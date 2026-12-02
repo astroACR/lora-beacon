@@ -1,4 +1,5 @@
-"""Escenario de la maqueta (artifacts/maqueta-ci-referencia.html) como datos para el simulador.
+"""Escenario de la maqueta (artifacts/maqueta-ci-referencia.html, eliminada tras P5; sigue en el
+historial de git) como datos para el simulador.
 
 Los nombres son ficticios (los de la maqueta). Las posiciones son las UTM de la maqueta (zona 19,
 hemisferio sur; PROVISORIO hasta fijar la zona con el GTO, D36) en el instante t0, la "hora de la

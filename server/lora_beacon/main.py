@@ -111,6 +111,7 @@ def crear_app(
                     ParamsMotor.desde(parametros),
                     reloj,
                     periodo_evaluacion_s=parametros.servidor.periodo_evaluacion_s,
+                    ventana_pista_s=parametros.incidente.ventana_pista_s,
                 )
                 if demo:
                     sim = Simulador(parametros, reloj())

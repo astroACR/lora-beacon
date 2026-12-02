@@ -3,10 +3,16 @@
   // bombero (borde punteado). Muestra nombre, cuadrilla y última posición en UTM (SIS-CON-02,
   // SIS-UBI-07), con distancia y rumbo desde el PM y los compañeros más cercanos.
   // A7: "Reconocer" es la acción principal y "Cerrar mayday" la secundaria; un reconocido o cancelado
-  // solo ofrece "Cerrar mayday" (SIS-CON-11). Las acciones se habilitan en P5.
+  // solo ofrece "Cerrar mayday" (SIS-CON-11). Reconocer registra hora y perfil (SIS-CON-09) y no
+  // cierra: el cierre pide "Confirmado por" en su modal (D31). Sin perfil elegido (pantalla de perfil,
+  // D48) las acciones esperan a que se elija uno.
+  import { operar, textoError } from '../acciones';
   import type { Alarma, Bombero, Cuadrilla, Utm } from '../api/tipos';
   import { distancia, distanciaRumbo, edad, etiquetaPerfil, horaServidor, textoUtm } from '../formato';
+  import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
+  import { sesion } from '../stores/sesion.svelte';
+  import { avisar } from '../stores/toasts.svelte';
   import { bomberos, cuadrillas, gateway } from '../vista';
 
   interface Props {
@@ -59,6 +65,19 @@
   });
 
   const cancelada = $derived(a.estado === 'cancelada');
+  const sinPerfil = $derived(sesion.perfil === null);
+  let reconociendo = $state(false);
+
+  async function reconocer(): Promise<void> {
+    reconociendo = true;
+    try {
+      await operar('POST', `/api/alarmas/${a.id}/reconocer`);
+      avisar(`Alarma reconocida por ${etiquetaPerfil(sesion.perfil)}. Confirma en terreno antes de cerrar.`, 'warn');
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    }
+    reconociendo = false;
+  }
 </script>
 
 <section
@@ -100,8 +119,26 @@
 
   <div class="shrink-0 flex flex-col gap-2">
     {#if a.estado === 'activa'}
-      <button type="button" class="btn-base btn-alarma px-5 text-base shadow-sm" disabled title="Se habilita en P5">Reconocer</button>
+      <button
+        type="button"
+        class="btn-base btn-alarma px-5 text-base shadow-sm"
+        disabled={sinPerfil || reconociendo}
+        title={sinPerfil ? 'Elige un perfil para operar' : 'Registra hora y perfil; no cierra el mayday'}
+        onclick={reconocer}
+        data-testid="reconocer"
+      >
+        Reconocer
+      </button>
     {/if}
-    <button type="button" class="btn-base btn-secundario px-5 text-base shadow-sm" disabled title="Se habilita en P5">Cerrar mayday</button>
+    <button
+      type="button"
+      class="btn-base btn-secundario px-5 text-base shadow-sm"
+      disabled={sinPerfil}
+      title={sinPerfil ? 'Elige un perfil para operar' : 'Cerrar con "Confirmado por" (SIS-CON-11)'}
+      onclick={() => abrirModal({ tipo: 'cerrar_mayday', alarma_id: a.id })}
+      data-testid="cerrar-mayday"
+    >
+      Cerrar mayday
+    </button>
   </div>
 </section>

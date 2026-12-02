@@ -86,7 +86,7 @@ async def test_d57_el_orden_debe_traer_cada_cuadrilla_vigente_una_vez(bd, orden)
 async def test_d56_desplegar_y_replegar_quedan_con_hora_y_perfil(bd):
     ids = await preparar(bd)
     async with bd.escribir() as tx:
-        d = await cuadrillas.desplegar(tx, ids["C1"], ts=t(10), perfil="ci")
+        d, _ = await cuadrillas.desplegar(tx, ids["C1"], ts=t(10), perfil="ci")
     (v,) = await cuadrillas.vigentes(bd.lector, ids["inc"])
     assert v.despliegue is not None and (v.despliegue.id, v.despliegue.desde, v.despliegue.perfil_desde) == (d, t(10), "ci")
     async with bd.escribir() as tx:

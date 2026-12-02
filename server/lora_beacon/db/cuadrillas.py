@@ -260,8 +260,28 @@ async def despliegue_abierto(c: aiosqlite.Connection, cuadrilla_id: int) -> Desp
     return None if fila is None else desde_fila(Despliegue, fila)
 
 
-async def desplegar(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str) -> int:
-    """"Desplegar" (D56): abre un despliegue nuevo, que parte de cero (D58). Devuelve su id."""
+@dataclass(frozen=True)
+class BajoMinimo:
+    """D80: la cuadrilla se despliega con menos de N_mín_cuadrilla integrantes (aviso, sin bloqueo)."""
+
+    integrantes: int
+    minimo: int
+
+
+async def integrantes(c: aiosqlite.Connection, cuadrilla_id: int) -> int:
+    fila = await uno(c, "SELECT count(*) AS n FROM miembro_cuadrilla WHERE cuadrilla_id = ? AND hasta IS NULL", (cuadrilla_id,))
+    assert fila is not None
+    return int(fila["n"])
+
+
+async def desplegar(
+    tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str, n_min: int | None = None
+) -> tuple[int, BajoMinimo | None]:
+    """"Desplegar" (D56): abre un despliegue nuevo, que parte de cero (D58).
+
+    Con `n_min` (N_mín_cuadrilla, D74): si la cuadrilla tiene menos integrantes, se despliega igual y
+    el aviso queda en la bitácora junto con el despliegue (D80). Devuelve el id del despliegue y el
+    aviso, si lo hubo."""
     exigir_tx(tx)
     p = exigir_perfil(perfil)
     cu = await _exigir_vigente(tx, cuadrilla_id)
@@ -272,15 +292,20 @@ async def desplegar(tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime
         "INSERT INTO despliegue (cuadrilla_id, desde, perfil_desde) VALUES (?, ?, ?)",
         (cuadrilla_id, tiempo.a_texto(ts), p.value),
     )
+    n = await integrantes(tx, cuadrilla_id)
+    aviso = BajoMinimo(n, n_min) if n_min is not None and n < n_min else None
+    detalle: dict[str, object] = {
+        "cuadrilla_id": cuadrilla_id,
+        "despliegue_id": despliegue_id,
+        "nombre": cu.nombre,
+        "integrantes": n,
+    }
+    if aviso is not None:
+        detalle["bajo_minimo"] = {"integrantes": aviso.integrantes, "minimo": aviso.minimo}
     await bitacora.registrar(
-        tx,
-        incidente_id=cu.incidente_id,
-        ts=ts,
-        perfil=p,
-        tipo=TipoBitacora.CUADRILLA_DESPLEGADA,
-        detalle={"cuadrilla_id": cuadrilla_id, "despliegue_id": despliegue_id, "nombre": cu.nombre},
+        tx, incidente_id=cu.incidente_id, ts=ts, perfil=p, tipo=TipoBitacora.CUADRILLA_DESPLEGADA, detalle=detalle
     )
-    return despliegue_id
+    return despliegue_id, aviso
 
 
 async def _cerrar_despliegue(

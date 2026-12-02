@@ -2,13 +2,20 @@
   // Pantalla 3: vista operativa, tablero partido a 1280 × 800 (SIS-UI-01, D34). Columna izquierda:
   // banners de mayday (sobre el mapa, no a todo el ancho, para que la lista de 480 px quede entera)
   // y el mapa provisional con la grilla UTM. Columna derecha: la lista de personal.
-  // P4 es de lectura: las acciones llegan en P5; la vista RF y el cierre, en P7.
+  // P5: bajo los banners, los avisos de equipos sin enlazar y de nodos no identificados (D78); sobre
+  // el mapa, los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del bombero, nodo o
+  // cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el cierre, en P7.
+  import AvisosColumna from '../components/AvisosColumna.svelte';
+  import BarraSimulador from '../components/BarraSimulador.svelte';
   import PersonnelPanel from '../components/PersonnelPanel.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
+  import SelectorIncidente from '../components/SelectorIncidente.svelte';
+  import TarjetaCuadrilla from '../components/TarjetaCuadrilla.svelte';
   import TarjetaInspeccion from '../components/TarjetaInspeccion.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { edad } from '../formato';
   import MapaGrilla, { type Marcador } from '../map/MapaGrilla.svelte';
+  import { abrirModal } from '../stores/modal.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
   import { bomberos, nodos } from '../vista';
 
@@ -79,7 +86,9 @@
   <main class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
     <div class="flex-1 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto" data-testid="columna-mapa">
       <PilaMayday />
+      <AvisosColumna {enfocado} onenfocar={enfocar} />
       <MapaGrilla {marcadores} {zona} {enfocado} onenfocar={enfocar} {antiguos}>
+        {#snippet derecha()}<SelectorIncidente />{/snippet}
         {#snippet superpuesto()}
           <div class="flex flex-wrap gap-2">
             {#if servidor.demo}
@@ -95,9 +104,23 @@
           </div>
         {/snippet}
         {#snippet tarjeta()}
-          {#if enfocado}<TarjetaInspeccion clave={enfocado} oncerrar={() => (enfocado = null)} />{/if}
+          {#if enfocado?.startsWith('cuadrilla:')}
+            <TarjetaCuadrilla clave={enfocado} oncerrar={() => (enfocado = null)} />
+          {:else if enfocado}
+            <TarjetaInspeccion clave={enfocado} oncerrar={() => (enfocado = null)} />
+          {/if}
+          <!-- D78: "Armar cuadrilla" va en la columna del mapa y abre el modal de selección. -->
+          <button
+            type="button"
+            class="absolute bottom-3 right-3 z-10 btn-base btn-primario px-4 shadow-lg"
+            onclick={() => abrirModal({ tipo: 'cuadrilla', destino: 'nueva', preseleccion: [] })}
+            data-testid="armar-cuadrilla"
+          >
+            + Armar cuadrilla
+          </button>
         {/snippet}
       </MapaGrilla>
+      {#if servidor.demo}<BarraSimulador {enfocado} />{/if}
     </div>
     <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
   </main>

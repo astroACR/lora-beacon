@@ -12,19 +12,21 @@ Grupos:
   nodo no identificado (D47) o recibidas sin incidente (D48) van igual, sin nombre si no lo hay.
   El orden de los banners (D44) lo da la interfaz.
 * sin_enlazar: wearables registrados que reportan y no tienen asignación (SW-ASG-05).
-* no_identificados: node_id que reportan y no son de ningún equipo registrado (D47).
+* no_identificados: node_id que reportan y no son de ningún equipo registrado (D47), con la marca
+  "ajeno" y la pista automática (D77).
 * infraestructura: repetidores y gateway registrados (SIS-CON-08, vista RF).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
 from ..db.cuadrillas import CuadrillaVigente
+from ..geo.distancia import distancia_m
 from ..db.modelos import Alarma, Asignacion, Bombero, Cuadrilla, Dispositivo, Incidente, TipoDispositivo
-from .motor import EstadoAlarma, EstadoCalculado, EstadoNodo, ParamsMotor, Posicion, alarmas_de, calcular, estado_alarma
+from .motor import Estado, EstadoAlarma, EstadoCalculado, EstadoNodo, ParamsMotor, Posicion, alarmas_de, calcular, estado_alarma
 
 
 def etiqueta_node_id(node_id: int) -> str:
@@ -61,12 +63,25 @@ class VistaCuadrilla:
 
 
 @dataclass(frozen=True)
+class Pista:
+    """Pista automática de un nodo no identificado (D77): un equipo registrado que dejó de reportar
+    poco antes del primer paquete del desconocido. Sugiere un cambio de node_id; no lo decide."""
+
+    dispositivo_id: str
+    nombre: str | None  # el bombero enlazado al equipo, si lo hay
+    segundos_antes: float  # primer paquete del desconocido − último contacto del equipo
+    distancia_m: float | None  # entre sus últimas posiciones; None si falta alguna
+
+
+@dataclass(frozen=True)
 class FilaNodo:
     node_id: int | None
     dispositivo_id: str | None
     tipo: str | None
     calculado: EstadoCalculado
     nodo: EstadoNodo | None
+    ajeno: bool = False  # D77: solo para un nodo no identificado
+    pistas: tuple[Pista, ...] = ()  # D77: solo para un nodo no identificado
 
 
 @dataclass(frozen=True)
@@ -108,10 +123,13 @@ def componer(
     nodos: Mapping[int, EstadoNodo],
     node_ids_registrados: Iterable[int],
     asignaciones_cerradas: Iterable[Asignacion] = (),
+    ajenos: Iterable[int] = (),
+    ventana_pista_s: float | None = None,
 ) -> Foto:
     """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
     fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
-    (nodo_historial), para no confundir un node_id antiguo con uno ajeno."""
+    (nodo_historial), para no confundir un node_id antiguo con uno ajeno. `ajenos`: node_id marcados
+    como ajenos (D77). `ventana_pista_s`: la ventana de la pista automática (D77); None la apaga."""
     alarmas = [a for a in alarmas if a.abierta]
     cuadrillas = list(cuadrillas)
     t_zona_s = None if incidente is None else incidente.t_zona_min * 60
@@ -184,8 +202,20 @@ def componer(
             infraestructura.append(fila)
 
     registrados = set(node_ids_registrados) | {d.node_id for d in equipos.values() if d.node_id is not None}
+    marcados = set(ajenos)
+    nombre_de_equipo = {f.dispositivo_id: f.nombre for f in filas}
+    # "Dejó de reportar" = el equipo está SIN REPORTE (D42): uno que sigue latiendo no es candidato.
+    callados = {d.id for d in equipos.values() if Estado.SIN_REPORTE in estado_equipo(d)[1].condiciones}
     no_identificados = [
-        FilaNodo(nid, None, None, calcular(n, alarmas_de(alarmas, node_id=nid), p, ahora), n)
+        FilaNodo(
+            nid,
+            None,
+            None,
+            calcular(n, alarmas_de(alarmas, node_id=nid), p, ahora),
+            n,
+            ajeno=nid in marcados,
+            pistas=pistas(n, equipos.values(), nodos, nombre_de_equipo, callados, ventana_pista_s),
+        )
         for nid, n in sorted(nodos.items(), key=lambda kv: (kv[1].primer_contacto or ahora, kv[0]))
         if nid not in registrados
     ]
@@ -228,6 +258,39 @@ def componer(
         no_identificados=tuple(no_identificados),
         infraestructura=tuple(sorted(infraestructura, key=lambda f: f.dispositivo_id or "")),
     )
+
+
+def pistas(
+    desconocido: EstadoNodo,
+    equipos: Iterable[Dispositivo],
+    nodos: Mapping[int, EstadoNodo],
+    nombre_de_equipo: Mapping[str, str],
+    callados: Container[str],
+    ventana_s: float | None,
+) -> tuple[Pista, ...]:
+    """Pista automática (D77; protocolo de nodo no identificado, sección 3): los equipos registrados
+    que dejaron de reportar (están SIN REPORTE, `callados`) y cuyo último contacto fue a lo más
+    `ventana_s` antes del primer paquete del desconocido, del más cercano en el tiempo al más lejano.
+    Así se ve un cambio de node_id (D27): el número viejo se calla justo antes de que aparezca el
+    nuevo. Un equipo que sigue reportando no entra, aunque su último latido haya llegado antes: por
+    eso la pista aparece recién cuando el equipo viejo pasa a SIN REPORTE (135 s, D42)."""
+    primero = desconocido.primer_contacto
+    if ventana_s is None or primero is None:
+        return ()
+    r = []
+    for d in equipos:
+        if d.id not in callados:
+            continue
+        n = None if d.node_id is None else nodos.get(d.node_id)
+        if n is None or n.ultimo_contacto is None:
+            continue
+        antes = (primero - n.ultimo_contacto).total_seconds()
+        if not 0 <= antes <= ventana_s:
+            continue
+        a, b = desconocido.posicion, n.posicion
+        distancia = None if a is None or b is None else distancia_m(a.lat, a.lon, b.lat, b.lon)
+        r.append(Pista(d.id, nombre_de_equipo.get(d.id), antes, distancia))
+    return tuple(sorted(r, key=lambda x: (x.segundos_antes, x.dispositivo_id)))
 
 
 # --- Transiciones ---------------------------------------------------------------------------

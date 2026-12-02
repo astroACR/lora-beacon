@@ -1,6 +1,6 @@
 // Formatos de la maqueta y geometría para mostrar (no para calcular estados).
 
-import type { Perfil, Utm } from './api/tipos';
+import type { Perfil, Pista, Utm } from './api/tipos';
 import { ETIQUETA_PERFIL } from './stores/sesion.svelte';
 
 /** Tiempo desplegado o transcurrido: "3 h 05". */
@@ -51,4 +51,12 @@ export function horasMin(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
+}
+
+/** Pista automática de un nodo no identificado (D77), como en el protocolo: "LB-06 (N. Silva) dejó
+ *  de reportar 40 s antes de que apareciera !0badcafe, a 30 m". Sugiere; no decide. */
+export function textoPista(p: Pista, nodeId: string): string {
+  const quien = p.nombre ? `${p.dispositivo_id} (${p.nombre})` : p.dispositivo_id;
+  const donde = p.distancia_m === null ? '' : `, a ${p.distancia_m} m`;
+  return `${quien} dejó de reportar ${edad(p.segundos_antes)} antes de que apareciera ${nodeId}${donde}`;
 }

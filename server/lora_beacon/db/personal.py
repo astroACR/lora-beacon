@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -214,3 +215,44 @@ async def identificar_nodo(
             "alarmas": alarmas,
         },
     )
+
+
+# --- Nodos ajenos (D77) -------------------------------------------------------------------
+#
+# Un nodo no identificado se puede marcar como "ajeno" (de otra compañía): pasa a una sección plegada
+# de la interfaz, pero sus maydays nunca se ocultan. La marca vale hasta que alguien la deshaga,
+# también en incidentes siguientes (decisión del autor, P5). Se guarda solo en la bitácora, que es
+# de solo inserción: cada entrada `nodo_ajeno` marca o desmarca, y manda la última de cada node_id.
+# Así no cambia el esquema (B3) y la historia de la marca queda completa.
+
+
+async def nodos_ajenos(c: aiosqlite.Connection) -> set[int]:
+    """node_id marcados hoy como ajenos (la última entrada de cada uno manda)."""
+    marcados: set[int] = set()
+    for f in await todos(c, "SELECT detalle FROM bitacora WHERE tipo = ? ORDER BY id", (TipoBitacora.NODO_AJENO.value,)):
+        d = json.loads(f["detalle"])
+        if d["ajeno"]:
+            marcados.add(int(d["node_id"]))
+        else:
+            marcados.discard(int(d["node_id"]))
+    return marcados
+
+
+async def marcar_ajeno(tx: aiosqlite.Connection, node_id: int, ajeno: bool, *, ts: datetime, perfil: str) -> bool:
+    """Marca (o desmarca) un nodo no identificado como ajeno, con hora y perfil (D77). Solo un nodo
+    que no es de ningún equipo registrado. Devuelve False si la marca ya estaba así (no registra)."""
+    exigir_tx(tx)
+    if await equipo_de(tx, node_id) is not None or node_id in await node_ids_registrados(tx):
+        raise ErrorDatos(f"el node_id {node_id} corresponde a un equipo registrado: no es un nodo no identificado")
+    if (node_id in await nodos_ajenos(tx)) == ajeno:
+        return False
+    abierto = await uno(tx, "SELECT id FROM incidente WHERE fin IS NULL")
+    await bitacora.registrar(
+        tx,
+        incidente_id=None if abierto is None else abierto["id"],
+        ts=ts,
+        perfil=perfil,
+        tipo=TipoBitacora.NODO_AJENO,
+        detalle={"node_id": node_id, "ajeno": ajeno},
+    )
+    return True

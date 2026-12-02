@@ -7,7 +7,8 @@
   // * A22: batería, reporte y clave del gateway son avisos que calcula el servidor (SIS-CON-07,
   //   SW-INT-03). No impiden el enlace ni el inicio de la operación (D32).
   // * Reasignar un equipo ya enlazado exige confirmación: es un desenlace por error de enlace (D68).
-  // * Quitar y Cambiar equipo (D63) llegan en P5. A26: los maydays se ven también aquí.
+  // * P5: "Quitar" (desenlazar con motivo, D63, D68), "Cambiar equipo" (D63) y "Armar cuadrilla"
+  //   (el mismo modal de la vista operativa). A26: los maydays se ven también aquí.
   import { accion, ErrorApi } from '../api/cliente';
   import type { AvisoEnlace, Bombero } from '../api/tipos';
   import { desbloquear, sonido } from '../audio.svelte';
@@ -16,6 +17,7 @@
   import { edad, etiquetaPerfil, horaServidor, horasMin } from '../formato';
   import { plataforma } from '../plataforma';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
+  import { abrirModal } from '../stores/modal.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
   import { bomberos, cuadrillas, incidente, salud } from '../vista';
@@ -216,11 +218,22 @@
 
     <!-- 2. Enlace -->
     <section class="bg-superficie border border-suave rounded-xl p-4 sm:p-5 {inc ? '' : 'opacity-60'}">
-      <div class="mb-3">
-        <h2 class="text-base font-bold text-primario">2. Enlace de Wearables por Código de Equipo</h2>
-        <p class="text-xs text-secundario">
-          Se enlazan solo los equipos que se activarán. Verifica batería (&gt; {servidor.parametros?.b_baja_pct ?? ''}%) y clave del gateway antes de desplegar.
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold text-primario">2. Enlace de Wearables por Código de Equipo</h2>
+          <p class="text-xs text-secundario">
+            Se enlazan solo los equipos que se activarán. Verifica batería (&gt; {servidor.parametros?.b_baja_pct ?? ''}%) y clave del gateway antes de desplegar.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-base btn-secundario text-sm"
+          disabled={enlazados.length === 0}
+          onclick={() => abrirModal({ tipo: 'cuadrilla', destino: 'nueva', preseleccion: [] })}
+          data-testid="armar-cuadrilla-enlace"
+        >
+          Armar cuadrilla
+        </button>
       </div>
 
       <form
@@ -295,7 +308,25 @@
                   {#each b.avisos_enlace as a (a)}
                     <span class="px-2.5 py-1 rounded text-xs font-semibold bg-alerta-fondo text-alerta-texto border border-alerta" data-aviso={a}>⚠ {textoAviso(a, b)}</span>
                   {/each}
+                  <button
+                    type="button"
+                    class="btn-base btn-secundario px-3 text-xs"
+                    onclick={() => abrirModal({ tipo: 'cambiar_equipo', dispositivo_id: b.dispositivo_id })}
+                    data-testid="cambiar-equipo"
+                  >
+                    Cambiar equipo
+                  </button>
                 {/if}
+                <button
+                  type="button"
+                  class="w-11 h-11 rounded-lg text-secundario hover:text-primario font-bold cursor-pointer"
+                  title="Quitar"
+                  aria-label="Quitar {b.nombre} ({b.dispositivo_id})"
+                  onclick={() => abrirModal({ tipo: 'quitar', dispositivo_id: b.dispositivo_id })}
+                  data-testid="quitar"
+                >
+                  ✕
+                </button>
               </div>
             </div>
           {/each}

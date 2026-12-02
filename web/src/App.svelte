@@ -8,6 +8,7 @@
   import { onMount } from 'svelte';
   import type { EstadoAlarma } from './lib/api/tipos';
   import { beepCancelacion, desbloquear, detenerBucle, enBucle, iniciarBucle, sonido } from './lib/audio.svelte';
+  import ModalActivo from './lib/components/ModalActivo.svelte';
   import Toasts from './lib/components/Toasts.svelte';
   import { plataforma } from './lib/plataforma';
   import Operational from './lib/screens/Operational.svelte';
@@ -15,7 +16,8 @@
   import Profile from './lib/screens/Profile.svelte';
   import { conectar, servidor } from './lib/stores/servidor.svelte';
   import { sesion } from './lib/stores/sesion.svelte';
-  import { alarmasOrdenadas, incidente } from './lib/vista';
+  import { avisar } from './lib/stores/toasts.svelte';
+  import { alarmasOrdenadas, incidente, salud } from './lib/vista';
 
   $effect(() => {
     document.documentElement.dataset.theme = sesion.tema;
@@ -57,6 +59,19 @@
     previos = new Map(alarmas.map((a) => [a.id, a.estado]));
   });
 
+  // SIS-INT-03: toast al perder y al recuperar el enlace con el gateway (como la maqueta), además
+  // del aviso fijo de la barra y de la columna del mapa. Solo en los cambios, no al cargar.
+  let gatewayPrevio: boolean | null = null;
+  $effect(() => {
+    const e = salud(servidor.entidades);
+    const conectado = e && e.fuente !== null ? e.conectado : null;
+    if (gatewayPrevio !== null && conectado !== null && conectado !== gatewayPrevio) {
+      if (conectado) avisar('Enlace USB con el gateway restablecido.', 'ok');
+      else avisar('Pérdida de conexión USB con el gateway detectada.', 'warn');
+    }
+    gatewayPrevio = conectado;
+  });
+
   // D45: "hasta el primer toque". Cualquier toque o tecla con un perfil elegido habilita el audio.
   function primerToque(): void {
     if (sesion.perfil && !sonido.desbloqueado && !plataforma.audioSinGesto) desbloquear();
@@ -84,4 +99,5 @@
   <Operational oncambiarperfil={cambiarPerfil} />
 {/if}
 
+<ModalActivo />
 <Toasts />

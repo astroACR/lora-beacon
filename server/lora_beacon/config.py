@@ -65,6 +65,8 @@ class Incidente:
     t_rastro_defecto: str
     t_rastro_opciones: list[str]
     t_zona_opciones_min: list[int]
+    n_min_cuadrilla: int  # D74; bajo el mínimo, aviso sin bloqueo (D80)
+    ventana_pista_s: int  # pista automática de un nodo no identificado (D77); fuera de la tabla 4.1
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,10 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
     zonas = p.incidente.t_zona_opciones_min
     if not zonas or any(isinstance(m, bool) or not isinstance(m, int) or m <= 0 for m in zonas) or len(set(zonas)) != len(zonas):
         raise ErrorConfig("t_zona_opciones_min debe ser una lista de minutos enteros, mayores que 0 y sin repetir")
+    if p.incidente.n_min_cuadrilla < 1:
+        raise ErrorConfig("n_min_cuadrilla debe ser al menos 1 (D74)")
+    if p.incidente.ventana_pista_s <= 0:
+        raise ErrorConfig("ventana_pista_s debe ser mayor que 0 (D77)")
     if p.geo.hemisferio not in ("N", "S"):
         raise ErrorConfig('hemisferio debe ser "N" o "S"')
     if not 1 <= p.geo.zona_utm <= 60:

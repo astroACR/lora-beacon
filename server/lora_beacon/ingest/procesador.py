@@ -51,11 +51,13 @@ class Procesador:
         *,
         periodo_evaluacion_s: float,
         al_cambiar: AlCambiar | None = None,
+        ventana_pista_s: float | None = None,
     ) -> None:
         self._bd = bd
         self._p = p
         self._reloj = reloj
         self._periodo = periodo_evaluacion_s
+        self._ventana_pista = ventana_pista_s  # pista automática de un nodo no identificado (D77)
         self.al_cambiar = al_cambiar
         self.observadores: list[Observador] = []
         self.ultimo_paquete: datetime | None = None  # ts_rx del último paquete guardado (SIS-INT-03)
@@ -68,6 +70,7 @@ class Procesador:
         self._cerradas: list[Asignacion] = []
         self._cuadrillas: list[CuadrillaVigente] = []
         self._registrados: set[int] = set()
+        self._ajenos: set[int] = set()
         self._foto: Foto | None = None
 
     @property
@@ -105,7 +108,9 @@ class Procesador:
             cerradas = [a for a in todas if a.hasta is not None]  # último usuario de un equipo (D63)
             vigentes = await cuadrillas.vigentes(c, incidente.id)
         abiertas = await alarmas.abiertas(c)
+        ajenos = await personal.nodos_ajenos(c)
         self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
+        self._ajenos = ajenos
         self._asignaciones, self._cerradas, self._cuadrillas, self._alarmas = asignaciones, cerradas, vigentes, abiertas
         return self.evaluar()
 
@@ -123,6 +128,8 @@ class Procesador:
             nodos=self._nodos,
             node_ids_registrados=self._registrados,
             asignaciones_cerradas=self._cerradas,
+            ajenos=self._ajenos,
+            ventana_pista_s=self._ventana_pista,
         )
         cambios = transiciones(self._foto, foto)
         self._foto = foto

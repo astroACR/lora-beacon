@@ -152,18 +152,18 @@ test('test_sis_con_02_banner_con_nombre_cuadrilla_y_posicion_utm', async ({ page
   await expect(banner).toContainText(/19H \d{6} E \d{7} N · posición hace \d+ (s|min)/);
   await expect(banner).not.toContainText('del PM');
   await expect(banner).toContainText(/Más cercanos: D\. Castro \d+ m · /);
-  // A7: Reconocer como principal y Cerrar mayday como secundaria (se habilitan en P5).
+  // A7: Reconocer como principal y Cerrar mayday como secundaria (el flujo, en acciones.spec.ts).
   await expect(banner.getByRole('button', { name: 'Reconocer' })).toBeVisible();
   await expect(banner.getByRole('button', { name: 'Cerrar mayday' })).toBeVisible();
 });
 
-test('test_a25_no_identificado_en_la_lista_el_mapa_y_el_banner', async ({ page, demo }) => {
+test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banner', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('no-identificado');
   const seccion = page.getByTestId('no-identificados');
   await expect(seccion).toBeVisible();
   await expect(seccion.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
-  await expect(seccion.locator('[data-icono="no_identificado"]')).toBeVisible(); // forma "?"
+  await expect(seccion.getByTestId('fila-no-identificado').locator('[data-icono="no_identificado"]')).toBeVisible(); // forma "?"
   // Sin posición todavía (sus primeros paquetes son latido y telemetría): no hay marcador.
   await expect(page.locator('[data-marcador^="no_identificado:"]')).toHaveCount(0);
 
@@ -177,13 +177,14 @@ test('test_a25_no_identificado_en_la_lista_el_mapa_y_el_banner', async ({ page, 
   // En mayday manda la forma del mayday; el "?" va en el rótulo.
   await expect(marcador).toHaveAttribute('data-forma', 'mayday');
   await expect(marcador).toContainText('? !0badcafe');
-  // La sección queda arriba de la lista y entera a la vista. Hallazgo de P4 (plan, sección 10): con
-  // ella, 20 bomberos + 5 encabezados ya no caben en 744 px y la lista se desplaza ~46 px; la
-  // distribución se decide en P5, junto con la barra "Armar cuadrilla".
-  const lista = (await page.getByTestId('lista-personal').boundingBox())!;
-  const caja = (await seccion.boundingBox())!;
-  expect(caja.y).toBeGreaterThanOrEqual(lista.y);
-  expect(caja.y + caja.height).toBeLessThanOrEqual(lista.y + lista.height);
+  // D78: el aviso va en la columna del mapa, bajo los banners, y la lista no cambia de alto: los 20
+  // bomberos siguen sin desplazamiento (SIS-UI-01). En P4 estaba arriba de la lista y la desplazaba.
+  await expect(page.getByTestId('columna-mapa').getByTestId('no-identificados')).toBeVisible();
+  await expect(page.getByTestId('lista-personal').getByTestId('no-identificados')).toHaveCount(0);
+  const ultimoBanner = (await page.getByTestId('banner-mayday').last().boundingBox())!;
+  expect((await seccion.boundingBox())!.y).toBeGreaterThan(ultimoBanner.y);
+  const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
+  expect(lista.alto).toBeLessThanOrEqual(lista.visible);
 });
 
 test('test_a8_a9_tarjeta_con_contacto_y_posicion_separados_y_t_zona', async ({ page, demo }) => {

@@ -160,6 +160,17 @@ class Serializador:
             "tipo_dispositivo": n.tipo,
             "node_id": n.node_id,
             "node_id_texto": None if n.node_id is None else etiqueta_node_id(n.node_id),
+            # D77, solo para un nodo no identificado: la marca "ajeno" y la pista automática.
+            "ajeno": n.ajeno,
+            "pistas": [
+                {
+                    "dispositivo_id": x.dispositivo_id,
+                    "nombre": x.nombre,
+                    "segundos_antes": round(x.segundos_antes),
+                    "distancia_m": None if x.distancia_m is None else round(x.distancia_m),
+                }
+                for x in n.pistas
+            ],
             **self._estado(n.calculado, n.nodo),
         }
 
@@ -205,6 +216,7 @@ def parametros_interfaz(p: Parametros) -> Entidad:
         "t_rastro_defecto": p.incidente.t_rastro_defecto,
         "t_rastro_opciones": list(p.incidente.t_rastro_opciones),
         "t_zona_opciones_min": list(p.incidente.t_zona_opciones_min),
+        "n_min_cuadrilla": p.incidente.n_min_cuadrilla,  # D74, D80
         "zona_utm": p.geo.zona_utm,
         "hemisferio": p.geo.hemisferio,
         "pulso_sse_s": p.servidor.pulso_sse_s,

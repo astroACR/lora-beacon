@@ -41,6 +41,12 @@ t_rastro_opciones = ["30m", "1h", "3h", "todo"] # Opciones que elige el CI.
 # No es de la tabla 4.1: las opciones que ofrece la interfaz al abrir el incidente, en minutos. Son
 # las de la maqueta (2, 3 y 4 h), sin ninguna marcada por defecto. PV con el GTO.
 t_zona_opciones_min = [120, 180, 240]
+n_min_cuadrilla = 5                             # N_mín_cuadrilla, integrantes mínimos de una cuadrilla. Autor (D74); por validar con el CI (GTO). PV.
+                                                # Bajo el mínimo, la interfaz avisa sin bloquear (D80).
+# No es de la tabla 4.1: la pista automática de un nodo no identificado (D77) sugiere los equipos
+# registrados que dejaron de reportar hasta esta cantidad de segundos antes de su primer paquete.
+# La sugerencia no decide nada: la identificación la hace una persona. Inf.
+ventana_pista_s = 600
 
 [v3]
 r_uwb_m = 15                # R_uwb, alcance UWB a través de 1 muro (≥). Plan. PV.

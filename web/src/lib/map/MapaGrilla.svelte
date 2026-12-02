@@ -13,7 +13,7 @@
 <script lang="ts">
   // Mapa provisional de P4 (SW-UI-04, D36): solo la grilla UTM WGS-84, sin teselas. Marcadores por
   // forma, como los íconos de la lista: nunca solo por color. El PM es la posición del gateway
-  // (D46). MapLibre + PMTiles, rastros (T_rastro) y la selección desde el mapa llegan en P5 y P6.
+  // (D46). MapLibre + PMTiles y los rastros (T_rastro) llegan en P6. Tocar un marcador abre su tarjeta.
   import type { Snippet } from 'svelte';
   import { calcularVista, textoPaso } from './geometria';
 
@@ -24,13 +24,18 @@
     onenfocar: (clave: string | null) => void;
     antiguos: boolean;
     superpuesto?: Snippet; // rótulos sobre el mapa (DATOS SIMULADOS)
+    derecha?: Snippet; // controles arriba a la derecha (rastro y rotación)
     tarjeta?: Snippet; // tarjeta de inspección
   }
-  let { marcadores, zona, enfocado, onenfocar, antiguos, superpuesto, tarjeta }: Props = $props();
+  let { marcadores, zona, enfocado, onenfocar, antiguos, superpuesto, derecha, tarjeta }: Props = $props();
 
   let ancho = $state(0);
   let alto = $state(0);
   const vista = $derived(calcularVista(marcadores.map((m) => m.utm), ancho, alto));
+
+  // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
+  // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
+  const RADIO_TOQUE = 14;
 
   // Orden de dibujo: infraestructura abajo, el mayday arriba de todo.
   const PESO: Record<Marcador['estado'], number> = {
@@ -86,6 +91,7 @@
             data-marcador={m.clave}
             data-forma={m.clase === 'repetidor' || m.clase === 'gateway' ? m.clase : m.estado}
           >
+            <circle r={RADIO_TOQUE} fill="transparent" />
             {#if enfocado === m.clave}
               <circle r="13" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
             {/if}
@@ -123,6 +129,7 @@
               stroke="var(--mapa-fondo)"
               stroke-width="3"
               paint-order="stroke"
+              pointer-events="none"
             >
               {m.etiqueta}
             </text>
@@ -137,6 +144,7 @@
 
     <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
       <div class="pointer-events-auto">{@render superpuesto?.()}</div>
+      <div class="pointer-events-auto">{@render derecha?.()}</div>
     </div>
 
     {#if antiguos}

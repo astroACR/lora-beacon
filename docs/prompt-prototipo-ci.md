@@ -23,8 +23,9 @@ de edición de archivos.
    Para P8, además: proto/lorabeacon.proto (formato 1, D60–D62) y docs/handoff-firmware.md.
 4. docs/handoff-ui.md (decisiones D31–D38 de la interfaz y brechas). Donde diga "PWA", léelo
    como "interfaz web": D40 lo reemplaza (navegador en la laptop y app Android en la tablet).
-5. artifacts/maqueta-ci-referencia.html: la REFERENCIA VISUAL. Léela entera la primera vez que
-   toques la interfaz.
+5. La REFERENCIA VISUAL es la interfaz ya implementada en web/ (aprobada por el autor en P5) y sus
+   tokens en web/src/lib/styles/tokens.css. La maqueta se eliminó el 02-12; si hace falta, sigue en
+   el historial de git (git show 056d5ff:artifacts/maqueta-ci-referencia.html).
 6. La sección 10 del plan (desviaciones de sesiones anteriores) y `git log -10`.
 
 ## 2. Reglas no negociables
@@ -53,25 +54,24 @@ de edición de archivos.
   es ambiguo, está marcado PV o está en la sección 9 del plan sin resolver, DETENTE Y PREGUNTA.
   No inventes formatos oficiales (SCI 211/204). El latido y los demás mensajes propios están
   fijados en proto/lorabeacon.proto (D62): no los cambies sin una decisión nueva.
-- No adelantes fases. No edites artifacts/ (es histórico). En docs/especificacion-requerimientos.md
+- No adelantes fases. En docs/especificacion-requerimientos.md
   solo registras lo que el autor aprueba: fila nueva en el Anexo F (nunca edites una existente),
   los cambios que arrastra y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con
   la ERS viva".
 
-## 3. Cómo portar el diseño de la maqueta
-- Copia los tokens tal cual (primitivos y semánticos, claro y [data-theme="dark"]) a
-  web/src/lib/styles/tokens.css y exponlos a Tailwind con @theme. No inventes colores.
+## 3. Cómo mantener el diseño (la maqueta ya está portada)
+- Solo los tokens de web/src/lib/styles/tokens.css, expuestos a Tailwind con @theme; la paleta por
+  defecto de Tailwind está desactivada. No inventes colores.
 - Respeta las medidas: barra superior de 56 px, panel derecho de 480 px, encabezado de cuadrilla de
-  32 px, fila de bombero de 28 px, botones de 44 px de alto como mínimo, radios y pesos de fuente
-  de la maqueta.
-- Un componente Svelte por pieza de la maqueta: TopBar, MaydayBanner, PersonnelPanel, CrewHeader,
-  FirefighterRow, StatusIcon, StatusBadge, ModalCloseMayday, ModalBuildCrew, ModalLateNode,
-  ModalCloseIncident, Toasts; y una pantalla por screen: Profile, Prelink, Operational, RF, Closed.
-- Conserva los textos de la maqueta salvo donde la tabla de ajustes indique otra cosa.
+  32 px, fila de bombero de 28 px, botones de 44 px de alto como mínimo, filas de selección de
+  48 px o más en los modales (D78), radios y pesos de fuente de los componentes existentes.
+- Reutiliza los componentes existentes (Modal, TopBar, MaydayBanner, tarjetas, StatusIcon,
+  StatusBadge, Toasts…); una pantalla por screen: Profile, Prelink, Operational y, en P7, RF y Closed.
+- Conserva los textos de la interfaz salvo donde la tabla de ajustes indique otra cosa.
 - Aplica los ajustes de la sección 4 del plan (A1–A29) que la sección 8 asigna a la fase en curso.
 - Escape siempre: nada de {@html} con datos del usuario o de la radio.
-- Al terminar una pantalla, compárala lado a lado con la maqueta (captura de Playwright a
-  1280 × 800, tema claro y oscuro) y anota en la sección 10 cualquier diferencia intencional.
+- Al terminar una pantalla, captúrala con Playwright a 1280 × 800 en tema claro y oscuro, revísala
+  junto a las pantallas existentes y anota en la sección 10 cualquier decisión visual nueva.
 
 ## 4. Arquitectura que debes respetar
 - Fuentes de eventos (ingest/): el adaptador serie Meshtastic y el simulador implementan la misma
@@ -121,8 +121,7 @@ de edición de archivos.
 
 ## Notas para el autor
 
-- Al 01-12 están terminadas P0–P4 (sección 10 del plan). Sigue P5, en una sesión nueva; el alto de la lista ya está decidido (D78). Después, P5b, P6 y P7. El software avanza en paralelo con el firmware.
+- Al 02-12 están terminadas P0–P5 (sección 10 del plan); el autor aprobó la paridad visual y eliminó `artifacts/`. Siguen P5b, P6 y P7. El software avanza en paralelo con el firmware.
 - P8 ya no espera el formato del latido ni el puerto (D60–D62, `proto/lorabeacon.proto`). Espera los vectores de prueba del chat de firmware (H.1), T1.1 terminada y nodos reales.
-- Las decisiones D47–D80 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. D74–D80 (cierre de P4) fijan el alto de la lista, el protocolo de nodo no identificado, los contadores, el mínimo de integrantes, la posición del PM y la división de P8 en P8a (gateway virtual, sin hardware) y P8b (nodos reales).
+- Las decisiones D47–D84 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. D81–D84 (P5) fijan la tarjeta de cuadrilla, el nodo sin enlazar con "armar" o "desplegar", la marca "ajeno" hasta deshacerla y "Disolver cuadrilla". D74–D80 (cierre de P4) fijan el alto de la lista, el protocolo de nodo no identificado, los contadores, el mínimo de integrantes, la posición del PM y la división de P8 en P8a (gateway virtual, sin hardware) y P8b (nodos reales).
 - Pide al chat de firmware: los vectores de prueba (E3), si el nodo en modo infraestructura emite su posición GNSS (D46; no bloquea P7, porque existe el respaldo manual), la verificación del sensor de temperatura del nRF52840 (H.1) y un plan de implementación del firmware.
-- Cuando apruebes P5, puedes borrar `artifacts/`. Desde P6 el prompt ya no necesita la maqueta, pero conviene llevar los tokens a la ERS o a Figma antes de borrarla.

@@ -66,11 +66,14 @@
         <span class="xl:hidden">GW OK</span>
       </div>
     {:else if enlace}
+      <!-- SIS-INT-03. Fijo y sólido (en P5 se quitó el desvanecimiento de la maqueta: en la prueba del
+           autor el aviso pálido no se notaba). Forma ▲ distinta de la ✕ de SIS-INT-04. -->
       <div
-        class="px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 animate-pulse bg-alerta-fondo text-alerta-texto border border-alerta"
+        class="px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1.5 bg-alerta text-sobre-alerta border-2 border-alerta-texto"
+        role="alert"
         data-testid="enlace-gateway"
       >
-        <span class="w-2 h-2 rounded-full bg-alerta"></span>
+        <span aria-hidden="true">▲</span>
         Sin enlace con el gateway{#if enlace.desde}&nbsp;· hace {segundosDesde(enlace.desde)} s{/if}
       </div>
     {/if}

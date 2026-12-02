@@ -46,7 +46,7 @@
 - Desglose diario (tarea programada): https://claude.ai/artifact/4ePVj2b55Yt8X5bRhdonUL
 - Los documentos se trabajan en el proyecto "LoRa Beacon" de claude.ai y se copian a esta carpeta. Si una copia difiere del proyecto, manda el proyecto (y sobre todo la ERS viva).
 
-**Estado del prototipo del CI (al 01-12-2026).** P0 (andamiaje), P1 (datos), P2 (motor de estados y simulador), P3 (API REST + SSE) y P4 (interfaz de lectura: perfil, enlace previo y vista operativa) terminadas; sigue P5 (acciones). El software avanza en paralelo con el firmware: P8 se divide en P8a (ingesta con un gateway virtual, sin hardware, D79) y P8b (nodos reales, espera T1.1). Detalle en la sección 10 del plan del prototipo.
+**Estado del prototipo del CI (al 02-12-2026).** P0 (andamiaje), P1 (datos), P2 (motor de estados y simulador), P3 (API REST + SSE), P4 (interfaz de lectura: perfil, enlace previo y vista operativa) y P5 (acciones: mayday, cuadrillas, nodo sin enlazar, desenlace, nodo no identificado; D81–D84) terminadas; el autor revisa la paridad visual con la maqueta y sigue P5b (app de la tablet). El software avanza en paralelo con el firmware: P8 se divide en P8a (ingesta con un gateway virtual, sin hardware, D79) y P8b (nodos reales, espera T1.1). Detalle en la sección 10 del plan del prototipo.
 
 **Pendientes al 01-12-2026.**
 - Presupuesto: saldo ~+20.000 antes de lo por cotizar, que ya no cabe; la Etapa 2 supera el fondo universidad en ~48.000. Si el laboratorio tiene analizador de espectro, VNA y medidor de consumo (preguntar en diciembre), se liberan ~628.000.
