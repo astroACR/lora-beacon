@@ -5,6 +5,7 @@
   // P5: bajo los banners, los avisos de equipos sin enlazar y de nodos no identificados (D78); sobre
   // el mapa, los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del bombero, nodo o
   // cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el cierre, en P7.
+  // P6: el mapa offline de la zona (si existe) con los rastros por T_rastro, los repetidores y el PM.
   import AvisosColumna from '../components/AvisosColumna.svelte';
   import BarraSimulador from '../components/BarraSimulador.svelte';
   import PersonnelPanel from '../components/PersonnelPanel.svelte';
@@ -14,10 +15,12 @@
   import TarjetaInspeccion from '../components/TarjetaInspeccion.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { edad } from '../formato';
-  import MapaGrilla, { type Marcador } from '../map/MapaGrilla.svelte';
+  import Mapa, { type Marcador, type Rastro } from '../map/Mapa.svelte';
+  import { cargarMapas } from '../stores/mapas.svelte';
   import { abrirModal } from '../stores/modal.svelte';
+  import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { bomberos, nodos } from '../vista';
+  import { bomberos, incidente, nodos } from '../vista';
 
   interface Props {
     oncambiarperfil: () => void;
@@ -38,17 +41,19 @@
         clase: gw ? 'gateway' : 'repetidor',
         estado: n.estado,
         etiqueta: gw ? 'Puesto de Mando' : `${n.dispositivo_id} (${energia})`,
+        lat: n.posicion.lat,
+        lon: n.posicion.lon,
         utm: n.posicion.utm,
       });
     }
     for (const b of bomberos(servidor.entidades)) {
       if (!b.posicion) continue;
       const sufijo = b.estado === 'sin_reporte' ? ` (${edad(segundosDesde(b.ultimo_contacto))})` : '';
-      r.push({ clave: `bombero:${b.bombero_id}`, clase: 'bombero', estado: b.estado, etiqueta: b.nombre + sufijo, utm: b.posicion.utm });
+      r.push({ clave: `bombero:${b.bombero_id}`, clase: 'bombero', estado: b.estado, etiqueta: b.nombre + sufijo, ...b.posicion });
     }
     for (const n of nodos(servidor.entidades, 'sin_enlazar')) {
       if (!n.posicion) continue;
-      r.push({ clave: `sin_enlazar:${n.dispositivo_id}`, clase: 'sin_enlazar', estado: n.estado, etiqueta: `${n.dispositivo_id} (sin enlazar)`, utm: n.posicion.utm });
+      r.push({ clave: `sin_enlazar:${n.dispositivo_id}`, clase: 'sin_enlazar', estado: n.estado, etiqueta: `${n.dispositivo_id} (sin enlazar)`, ...n.posicion });
     }
     for (const n of nodos(servidor.entidades, 'no_identificado')) {
       if (!n.posicion) continue;
@@ -59,8 +64,34 @@
         clase: 'no_identificado',
         estado: alarma ? n.estado : 'no_identificado',
         etiqueta: `? ${n.node_id_texto}`,
+        lat: n.posicion.lat,
+        lon: n.posicion.lon,
         utm: n.posicion.utm,
       });
+    }
+    return r;
+  });
+
+  // Mapas offline (una vez por instancia del servidor) y recorridos por T_rastro (SIS-UBI-03): se
+  // vuelven a pedir al cambiar de incidente o de T_rastro y al reconectar (lo que pasó mientras no
+  // había conexión no llega por SSE).
+  $effect(() => {
+    void cargarMapas(servidor.instancia);
+  });
+  const inc = $derived(incidente(servidor.entidades));
+  $effect(() => {
+    const p = servidor.parametros;
+    if (!inc || !p || servidor.conexion !== 'conectado') return;
+    void cargarRastros(`${servidor.instancia}|${inc.id}|${inc.t_rastro}`, p.zona_utm, p.hemisferio);
+  });
+  $effect(() => {
+    agregarPosiciones(bomberos(servidor.entidades));
+  });
+  const lineas = $derived.by(() => {
+    const r: Rastro[] = [];
+    for (const b of bomberos(servidor.entidades)) {
+      const puntos = rastros.porBombero[b.bombero_id];
+      if (puntos?.length) r.push({ clave: `bombero:${b.bombero_id}`, estado: b.estado, puntos: visibles(puntos, reloj.ahora) });
     }
     return r;
   });
@@ -87,7 +118,16 @@
     <div class="flex-1 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto" data-testid="columna-mapa">
       <PilaMayday />
       <AvisosColumna {enfocado} onenfocar={enfocar} />
-      <MapaGrilla {marcadores} {zona} {enfocado} onenfocar={enfocar} {antiguos}>
+      <Mapa
+        {marcadores}
+        rastros={lineas}
+        {zona}
+        zonaUtm={servidor.parametros?.zona_utm ?? 19}
+        hemisferio={servidor.parametros?.hemisferio ?? 'S'}
+        {enfocado}
+        onenfocar={enfocar}
+        {antiguos}
+      >
         {#snippet derecha()}<SelectorIncidente />{/snippet}
         {#snippet superpuesto()}
           <div class="flex flex-wrap gap-2">
@@ -119,7 +159,7 @@
             + Armar cuadrilla
           </button>
         {/snippet}
-      </MapaGrilla>
+      </Mapa>
       {#if servidor.demo}<BarraSimulador {enfocado} />{/if}
     </div>
     <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />

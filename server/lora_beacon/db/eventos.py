@@ -6,7 +6,8 @@ retención (SIS-DAT-01, P7) borra.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import datetime
 
 import aiosqlite
 
@@ -128,3 +129,49 @@ async def desde_ultimo_cierre(c: aiosqlite.Connection) -> list[Evento]:
     )
     assert fila is not None
     return await listar(c, desde_id=fila["ultimo"])
+
+
+async def recorridos(
+    c: aiosqlite.Connection,
+    incidente_id: int,
+    desde: datetime | None,
+    hora: Callable[[Evento], datetime | None],
+) -> dict[int, list[tuple[datetime, float, float]]]:
+    """Recorrido de cada bombero del incidente (SIS-UBI-03): sus posiciones ordenadas por hora, desde
+    `desde` (None = todo el incidente).
+
+    `hora(evento)` da la hora de cada posición en el reloj del servidor, o None si no se sabe: la
+    del paquete de posición es su recepción; la del mayday y la cancelación, la de su fix (E7, D67;
+    la calcula el motor). Sin hora no entra: no se sabe dónde va en el recorrido.
+
+    Va por bombero y no por equipo: cada posición se atribuye a quien tenía enlazado el equipo cuando
+    llegó, así que un cambio de equipo (D63) no corta el recorrido y un equipo que pasa a otra
+    persona no le hereda el anterior. Las horas se comparan ya leídas, no como texto, porque el
+    desfase cambia con el horario de verano.
+    """
+    asignaciones: dict[str, list[tuple[int, datetime, datetime | None]]] = {}
+    for f in await todos(c, "SELECT bombero_id, dispositivo_id, desde, hasta FROM asignacion WHERE incidente_id = ?", (incidente_id,)):
+        asignaciones.setdefault(f["dispositivo_id"], []).append(
+            (f["bombero_id"], tiempo.desde_texto(f["desde"]), tiempo.opcional(f["hasta"]))
+        )
+    tipos = (TipoEvento.POS.value, TipoEvento.MAYDAY.value, TipoEvento.CANCELACION.value)
+    filas = await todos(
+        c,
+        "SELECT * FROM evento WHERE incidente_id = ? AND tipo IN (?, ?, ?) "
+        "AND dispositivo_id IS NOT NULL AND lat IS NOT NULL ORDER BY id",
+        (incidente_id, *tipos),
+    )
+    r: dict[int, list[tuple[datetime, float, float]]] = {}
+    for f in filas:
+        e = desde_fila(Evento, f)
+        ts = hora(e)
+        if ts is None or (desde is not None and ts < desde):
+            continue
+        assert e.dispositivo_id is not None and e.lat is not None and e.lon is not None
+        for bombero_id, inicio, fin in asignaciones.get(e.dispositivo_id, ()):
+            if inicio <= e.ts_rx and (fin is None or e.ts_rx < fin):
+                r.setdefault(bombero_id, []).append((ts, e.lat, e.lon))
+                break
+    for puntos in r.values():
+        puntos.sort(key=lambda p: p[0])  # una posición del mayday puede ser anterior a la última recibida
+    return r

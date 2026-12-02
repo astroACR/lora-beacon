@@ -1,0 +1,474 @@
+<script lang="ts" module>
+  import type { EstadoBombero, Utm } from '../api/tipos';
+  import type { PuntoRastro } from '../stores/rastros.svelte';
+
+  export interface Marcador {
+    clave: string;
+    clase: 'bombero' | 'no_identificado' | 'sin_enlazar' | 'repetidor' | 'gateway';
+    estado: EstadoBombero | 'no_identificado';
+    etiqueta: string;
+    lat: number;
+    lon: number;
+    utm: Utm;
+  }
+
+  export interface Rastro {
+    clave: string;
+    estado: EstadoBombero;
+    puntos: PuntoRastro[];
+  }
+
+  // Fuentes de cada zona, armadas una vez: el generador de curvas guarda su caché de relieve.
+  const fuentesPorZona = new Map<string, import('./estilo').FuentesEstilo>();
+</script>
+
+<script lang="ts">
+  // Mapa de la vista operativa (SW-UI-04, SW-UI-05, SIS-UBI-03, D36, D39).
+  //
+  // * Con un mapa offline de la zona (maps/, GET /api/mapas): MapLibre dibuja el mapa topográfico
+  //   (OpenStreetMap, sombreado y curvas de nivel) y encima va el mismo SVG de siempre, proyectado con
+  //   el mapa: grilla UTM, rastros por T_rastro y marcadores por forma (nunca solo por color).
+  // * Sin mapa de la zona (o si falla al cargar): la grilla UTM sola, ajustada a las posiciones, como
+  //   desde P4. Ninguno de los dos pide algo fuera de la red local.
+  // * El servidor calcula los estados; aquí solo se dibujan. Tocar un marcador abre su tarjeta.
+  import 'maplibre-gl/dist/maplibre-gl.css';
+  import { Map as MapaLibre, type ErrorEvent as ErrorMapa } from 'maplibre-gl';
+  import { untrack, type Snippet } from 'svelte';
+  import { url } from '../api/cliente';
+  import { elegirZona, limitesZona, mapas, type ZonaMapa } from '../stores/mapas.svelte';
+  import { sesion } from '../stores/sesion.svelte';
+  import { armarEstilo, leerColores, type FuentesEstilo } from './estilo';
+  import { calcularVista, pasoGrilla, textoPaso } from './geometria';
+  import { absoluta, archivo, fuenteCurvas } from './relieve';
+  import { aUtm, desdeUtm } from './utm';
+
+  interface Props {
+    marcadores: Marcador[];
+    rastros: Rastro[];
+    zona: string; // "19H"
+    zonaUtm: number;
+    hemisferio: string;
+    enfocado: string | null;
+    onenfocar: (clave: string | null) => void;
+    antiguos: boolean;
+    superpuesto?: Snippet; // rótulos sobre el mapa (DATOS SIMULADOS)
+    derecha?: Snippet; // controles arriba a la derecha (rastro y rotación)
+    tarjeta?: Snippet; // tarjeta de inspección
+  }
+  let { marcadores, rastros, zona, zonaUtm, hemisferio, enfocado, onenfocar, antiguos, superpuesto, derecha, tarjeta }: Props = $props();
+
+  let ancho = $state(0);
+  let alto = $state(0);
+
+  // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
+  // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
+  const RADIO_TOQUE = 14;
+  // Zoom máximo al encuadrar y margen alrededor de las posiciones (px): arriba quedan los rótulos y
+  // los selectores; a la izquierda, los botones del mapa; abajo, "Armar cuadrilla".
+  const ZOOM_ENCUADRE = 16;
+  const MARGEN_ENCUADRE_PX = { top: 72, bottom: 40, left: 72, right: 48 };
+  const ZOOM_MAXIMO = 18;
+  // Puntos por línea de la grilla sobre el mapa: en Mercator una línea UTM es casi recta.
+  const TRAMOS_GRILLA = 8;
+
+  // --- Zona y modo ------------------------------------------------------------------------------
+
+  // Zona que falló al cargar (archivo borrado, WebGL no disponible): esa zona cae a la grilla.
+  let zonaFallida = $state<string | null>(null);
+  const zonaElegida = $derived(elegirZona(mapas.zonas, marcadores));
+  const zonaActiva = $derived(zonaElegida && zonaElegida.zona !== zonaFallida ? zonaElegida : null);
+  const modo = $derived(zonaActiva ? 'topografico' : 'grilla');
+
+  let contenedor = $state<HTMLDivElement | null>(null);
+  let mapa: MapaLibre | null = null;
+  let listo = $state(false);
+  // Sube con cada movimiento del mapa: lo que se proyecta depende de él.
+  let version = $state(0);
+  let encuadrado = false;
+
+  function fuentes(z: ZonaMapa): FuentesEstilo {
+    let f = fuentesPorZona.get(z.zona);
+    if (!f) {
+      f = armarFuentes(z);
+      fuentesPorZona.set(z.zona, f);
+    }
+    return f;
+  }
+
+  function armarFuentes(z: ZonaMapa): FuentesEstilo {
+    const base = z.base ? `pmtiles://${absoluta(url(z.base.url))}` : null;
+    if (z.base) archivo(absoluta(url(z.base.url)));
+    const t = z.terreno;
+    if (!t) return { base, terreno: null, curvas: null };
+    const dem = absoluta(url(t.url));
+    archivo(dem);
+    return {
+      base,
+      terreno: { url: `pmtiles://${dem}`, tamano: t.tamano_tesela, codificacion: t.codificacion, maxZoom: t.max_zoom, limites: t.limites },
+      curvas: fuenteCurvas(`dem-${z.zona}`, dem, t),
+    };
+  }
+
+  function estilo(f: FuentesEstilo) {
+    return armarEstilo(leerColores(), f, sesion.tema === 'dark', `${window.location.origin}/glifos/{fontstack}/{range}.pbf`);
+  }
+
+  function encuadrar(animar: boolean): void {
+    if (!mapa || !zonaActiva) return;
+    const pts = marcadores.map((m) => [m.lon, m.lat] as [number, number]);
+    const [o, s, e, n] = limitesZona(zonaActiva);
+    const caja: [[number, number], [number, number]] = pts.length
+      ? [
+          [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))],
+          [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))],
+        ]
+      : [
+          [o, s],
+          [e, n],
+        ];
+    mapa.fitBounds(caja, { padding: MARGEN_ENCUADRE_PX, maxZoom: ZOOM_ENCUADRE, animate: animar });
+  }
+
+  $effect(() => {
+    const z = zonaActiva;
+    const div = contenedor;
+    if (!z || !div) return;
+    let m: MapaLibre;
+    let cargado = false;
+    try {
+      // untrack: el mapa se crea al cambiar de zona, no de tema (el tema lo cambia setStyle, abajo,
+      // sin perder el zoom ni el encuadre del operador).
+      const inicial = untrack(() => estilo(fuentes(z)));
+      m = new MapaLibre({
+        container: div,
+        style: inicial,
+        attributionControl: false, // la atribución va en el pie del mapa
+        dragRotate: false, // norte arriba: la grilla UTM se lee así
+        pitchWithRotate: false,
+        touchPitch: false,
+        renderWorldCopies: false,
+        maxZoom: ZOOM_MAXIMO,
+        bounds: limitesZona(z),
+      });
+      m.touchZoomRotate.disableRotation();
+    } catch (e) {
+      console.warn('mapa: no se pudo iniciar MapLibre; se usa la grilla UTM', e);
+      zonaFallida = z.zona;
+      return;
+    }
+    mapa = m;
+    const mover = () => version++;
+    m.on('move', mover);
+    m.on('resize', mover);
+    m.on('load', () => {
+      cargado = true;
+      listo = true;
+      version++;
+      if (!encuadrado) {
+        encuadrado = true;
+        encuadrar(false);
+      }
+    });
+    m.on('error', (e: ErrorMapa) => {
+      // Antes de cargar, un error del mapa base o del relieve (archivo borrado o dañado) deja la zona
+      // en la grilla. Después, una tesela que falla no cambia de modo (las curvas fuera de la zona se
+      // omiten solas).
+      const fuente = (e as { sourceId?: string }).sourceId;
+      if (!cargado && (fuente === 'base' || fuente === 'terreno' || fuente === undefined)) {
+        console.warn('mapa: no se pudo cargar la zona; se usa la grilla UTM', e.error);
+        zonaFallida = z.zona;
+      }
+    });
+    return () => {
+      m.remove();
+      if (mapa === m) mapa = null;
+      listo = false;
+      encuadrado = false;
+    };
+  });
+
+  // Tema claro u oscuro (D34): se vuelve a armar el estilo con los tokens nuevos. Espera un cuadro
+  // para que el atributo data-theme ya esté aplicado (lo pone App.svelte).
+  $effect(() => {
+    void sesion.tema;
+    if (!listo || !mapa || !zonaActiva) return;
+    const m = mapa;
+    const z = zonaActiva;
+    const id = requestAnimationFrame(() => m.setStyle(estilo(fuentes(z))));
+    return () => cancelAnimationFrame(id);
+  });
+
+  // --- Proyección ------------------------------------------------------------------------------
+
+  type Px = [number, number];
+  interface Linea {
+    clave: string;
+    puntos: string;
+    rotulo: string;
+    x: number;
+    y: number;
+  }
+  interface Proyeccion {
+    marcador: (m: Marcador) => Px;
+    punto: (p: PuntoRastro) => Px;
+    verticales: Linea[];
+    horizontales: Linea[];
+    paso: number;
+    pasoPx: number;
+  }
+
+  const vistaGrilla = $derived(modo === 'grilla' ? calcularVista(marcadores.map((m) => m.utm), ancho, alto) : null);
+
+  function proyeccionTopo(m: MapaLibre): Proyeccion | null {
+    if (ancho < 40 || alto < 40) return null;
+    const px = (lon: number, lat: number): Px => {
+      const p = m.project([lon, lat]);
+      return [p.x, p.y];
+    };
+    const utmDe = (x: number, y: number) => {
+      const ll = m.unproject([x, y]);
+      return aUtm(ll.lat, ll.lng, zonaUtm, hemisferio);
+    };
+    const esquinas = [utmDe(0, 0), utmDe(ancho, 0), utmDe(0, alto), utmDe(ancho, alto)];
+    const es = esquinas.map((c) => c[0]);
+    const ns = esquinas.map((c) => c[1]);
+    const [eMin, eMax, nMin, nMax] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)];
+    const escala = ancho / (eMax - eMin); // px por metro, aproximado en la ventana
+    const paso = pasoGrilla(escala);
+    const abajo = utmDe(ancho / 2, alto)[1];
+    const izquierda = utmDe(0, alto / 2)[0];
+    const linea = (valores: [number, number][]) => valores.map(([e, n]) => px(...desdeUtm(e, n, zonaUtm, hemisferio)).join(',')).join(' ');
+    const tramos = (desde: number, hasta: number) => Array.from({ length: TRAMOS_GRILLA + 1 }, (_, i) => desde + ((hasta - desde) * i) / TRAMOS_GRILLA);
+    const verticales: Linea[] = [];
+    for (let e = Math.ceil(eMin / paso) * paso; e <= eMax; e += paso) {
+      const [x] = px(...desdeUtm(e, abajo, zonaUtm, hemisferio));
+      verticales.push({ clave: `e${e}`, puntos: linea(tramos(nMin, nMax).map((n) => [e, n])), rotulo: `${e}E`, x: x + 4, y: alto - 6 });
+    }
+    const horizontales: Linea[] = [];
+    for (let n = Math.ceil(nMin / paso) * paso; n <= nMax; n += paso) {
+      const [, y] = px(...desdeUtm(izquierda, n, zonaUtm, hemisferio));
+      horizontales.push({ clave: `n${n}`, puntos: linea(tramos(eMin, eMax).map((e) => [e, n])), rotulo: `${n}N`, x: 6, y: y - 4 });
+    }
+    return {
+      marcador: (mk) => px(mk.lon, mk.lat),
+      punto: (p) => px(p.lon, p.lat),
+      verticales,
+      horizontales,
+      paso,
+      pasoPx: paso * escala,
+    };
+  }
+
+  const proyeccion = $derived.by((): Proyeccion | null => {
+    void version;
+    if (modo === 'topografico') return listo && mapa ? proyeccionTopo(mapa) : null;
+    const v = vistaGrilla;
+    if (!v) return null;
+    return {
+      marcador: (m) => [v.x(m.utm.este), v.y(m.utm.norte)],
+      punto: (p) => [v.x(p.e), v.y(p.n)],
+      verticales: v.lineasE.map((e) => ({ clave: `e${e}`, puntos: `${v.x(e)},0 ${v.x(e)},${alto}`, rotulo: `${e}E`, x: v.x(e) + 4, y: alto - 6 })),
+      horizontales: v.lineasN.map((n) => ({ clave: `n${n}`, puntos: `0,${v.y(n)} ${ancho},${v.y(n)}`, rotulo: `${n}N`, x: 6, y: v.y(n) - 4 })),
+      paso: v.paso,
+      pasoPx: v.pasoPx,
+    };
+  });
+
+  // --- Marcadores y rastros --------------------------------------------------------------------
+
+  // Orden de dibujo: infraestructura abajo, el mayday arriba de todo.
+  const PESO: Record<Marcador['estado'], number> = {
+    ok: 1,
+    bateria_baja: 2,
+    sin_reporte: 2,
+    no_identificado: 2,
+    termica: 3,
+    inmovil: 3,
+    cancelado_bombero: 4,
+    mayday: 5,
+  };
+  const esInfra = (m: Marcador) => m.clase === 'repetidor' || m.clase === 'gateway';
+  const ordenados = $derived([...marcadores].sort((a, b) => (esInfra(a) ? 0 : PESO[a.estado]) - (esInfra(b) ? 0 : PESO[b.estado])));
+
+  function destacado(m: Marcador): boolean {
+    return m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.estado === 'inmovil' || m.estado === 'termica' || m.estado === 'bateria_baja';
+  }
+
+  // Color del rastro según el estado actual del bombero (como en la maqueta): mayday, alerta u OK.
+  function colorRastro(estado: EstadoBombero): string {
+    if (estado === 'mayday' || estado === 'cancelado_bombero') return 'var(--color-estado-mayday-relleno)';
+    if (estado === 'inmovil' || estado === 'termica' || estado === 'bateria_baja') return 'var(--color-estado-alerta-relleno)';
+    if (estado === 'sin_reporte') return 'var(--color-estado-sin-reporte-trazo)';
+    return 'var(--color-estado-ok-relleno)';
+  }
+
+  function tecla(e: KeyboardEvent, clave: string): void {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onenfocar(clave);
+    }
+  }
+
+  const atribucion = $derived(zonaActiva?.atribucion.join(' · ') ?? '');
+</script>
+
+<div
+  class="relative flex-1 min-h-[240px] m-2.5 rounded-xl border border-suave overflow-hidden flex flex-col bg-mapa-fondo"
+  data-testid="mapa"
+  data-modo={modo}
+  data-zona={zonaActiva?.zona ?? ''}
+>
+  <div class="relative flex-1 min-h-0" bind:clientWidth={ancho} bind:clientHeight={alto}>
+    {#if modo === 'topografico'}
+      <!-- La hoja de MapLibre (sin @layer) pone position: relative en su contenedor y le gana a las
+           utilidades de Tailwind: el contenedor va dentro de un envoltorio absoluto. -->
+      <div class="absolute inset-0">
+        <div class="w-full h-full" bind:this={contenedor} data-testid="mapa-topografico" data-listo={listo}></div>
+      </div>
+    {/if}
+    <svg
+      class="absolute inset-0 pointer-events-none"
+      width={ancho}
+      height={alto}
+      role="img"
+      aria-label={modo === 'topografico' ? `Mapa topográfico ${zonaActiva?.nombre ?? ''} con grilla UTM` : 'Mapa con grilla UTM'}
+    >
+      {#if proyeccion}
+        {#each proyeccion.verticales as l (l.clave)}
+          <polyline points={l.puntos} fill="none" stroke="var(--mapa-grilla)" stroke-width="1" />
+          <text x={l.x} y={l.y} fill="var(--color-texto-secundario)" font-size="9" font-weight="600" stroke="var(--mapa-fondo)" stroke-width="2.5" paint-order="stroke">{l.rotulo}</text>
+        {/each}
+        {#each proyeccion.horizontales as l (l.clave)}
+          <polyline points={l.puntos} fill="none" stroke="var(--mapa-grilla)" stroke-width="1" />
+          <text x={l.x} y={l.y} fill="var(--color-texto-secundario)" font-size="9" font-weight="600" stroke="var(--mapa-fondo)" stroke-width="2.5" paint-order="stroke">{l.rotulo}</text>
+        {/each}
+
+        <!-- SIS-UBI-03: recorrido de cada bombero durante T_rastro, bajo los marcadores. -->
+        {#each rastros as r (r.clave)}
+          {#if r.puntos.length > 1}
+            <polyline
+              points={r.puntos.map((p) => proyeccion.punto(p).join(',')).join(' ')}
+              fill="none"
+              stroke={colorRastro(r.estado)}
+              stroke-width="2"
+              stroke-opacity="0.6"
+              stroke-dasharray="4 3"
+              stroke-linejoin="round"
+              data-rastro={r.clave}
+            />
+          {/if}
+        {/each}
+
+        {#each ordenados as m (m.clave)}
+          {@const [x, y] = proyeccion.marcador(m)}
+          <g
+            transform="translate({x}, {y})"
+            class="cursor-pointer outline-none pointer-events-auto"
+            role="button"
+            tabindex="0"
+            aria-label={m.etiqueta}
+            onclick={() => onenfocar(m.clave)}
+            onkeydown={(e) => tecla(e, m.clave)}
+            data-marcador={m.clave}
+            data-forma={esInfra(m) ? m.clase : m.estado}
+          >
+            <circle r={RADIO_TOQUE} fill="transparent" />
+            {#if enfocado === m.clave}
+              <circle r="13" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
+            {/if}
+            {#if m.clase === 'gateway'}
+              <polygon points="0,-13 13,0 0,13 -13,0" fill="var(--color-accion-primaria)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-sobre-primaria)">PM</text>
+            {:else if m.clase === 'repetidor'}
+              <rect x="-11" y="-11" width="22" height="22" rx="4" fill="var(--color-fondo-superficie)" stroke="var(--color-accion-primaria)" stroke-width="2" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-primaria)">RF</text>
+            {:else if m.estado === 'mayday'}
+              <circle r="15" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.28" />
+              <circle r="8" fill="var(--color-estado-mayday-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
+            {:else if m.estado === 'cancelado_bombero'}
+              <circle r="8" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-mayday-relleno)" stroke-width="2.5" stroke-dasharray="3 2" />
+            {:else if m.estado === 'sin_reporte'}
+              <circle r="7" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-sin-reporte-trazo)" stroke-width="2" stroke-dasharray="3 2" />
+            {:else if m.estado === 'inmovil'}
+              <polygon points="0,-9 8,6 -8,6" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
+            {:else if m.estado === 'termica'}
+              <polygon points="0,-8 8,0 0,8 -8,0" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
+            {:else if m.estado === 'bateria_baja'}
+              <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-estado-alerta-relleno)" stroke-width="3" />
+            {:else if m.estado === 'no_identificado'}
+              <rect x="-8" y="-8" width="16" height="16" rx="3" fill="var(--color-fondo-superficie)" stroke="var(--color-borde-fuerte)" stroke-width="2" />
+              <text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="var(--color-texto-primario)">?</text>
+            {:else}
+              <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="1.5" />
+            {/if}
+            <text
+              y={esInfra(m) ? 24 : -12}
+              text-anchor="middle"
+              font-size="10"
+              font-weight={destacado(m) ? 700 : 600}
+              fill={m.estado === 'mayday' || m.estado === 'cancelado_bombero' ? 'var(--color-estado-mayday-texto)' : 'var(--color-texto-primario)'}
+              stroke="var(--mapa-fondo)"
+              stroke-width="3"
+              paint-order="stroke"
+              pointer-events="none"
+            >
+              {m.etiqueta}
+            </text>
+          </g>
+        {/each}
+      {/if}
+    </svg>
+
+    {#if modo === 'grilla' && !vistaGrilla && ancho > 0}
+      <div class="absolute inset-0 flex items-center justify-center text-sm text-secundario">Sin posiciones recibidas todavía</div>
+    {/if}
+
+    <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto">{@render superpuesto?.()}</div>
+      <div class="pointer-events-auto">{@render derecha?.()}</div>
+    </div>
+
+    {#if modo === 'topografico' && listo}
+      <!-- Zoom y encuadre con botones de 44 px: con guantes, el gesto de pellizcar no siempre sirve. -->
+      <div class="absolute bottom-3 left-3 z-10 flex flex-col gap-1.5" data-testid="controles-mapa">
+        <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Acercar" onclick={() => mapa?.zoomIn()}>+</button>
+        <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Alejar" onclick={() => mapa?.zoomOut()}>−</button>
+        <button type="button" class="btn-base btn-secundario w-11 px-0 shadow" aria-label="Encuadrar a todos" title="Encuadrar a todos" onclick={() => encuadrar(true)} data-testid="encuadrar">
+          <svg class="w-5 h-5" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
+          </svg>
+        </button>
+      </div>
+    {/if}
+
+    {#if antiguos}
+      <div class="datos-antiguos absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+    {/if}
+
+    {@render tarjeta?.()}
+  </div>
+
+  <div class="bg-superficie/95 border-t border-suave px-3 py-1.5 flex items-center justify-between gap-3 text-[11px] text-secundario whitespace-nowrap overflow-hidden">
+    <div class="flex items-center gap-3 min-w-0 overflow-hidden">
+      <span class="font-semibold text-primario" title={modo === 'topografico' ? 'Grilla UTM sobre el mapa offline de la zona' : 'Sin mapa de la zona: solo la grilla UTM'}>UTM {zona} · WGS-84</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block bg-ok"></span> OK</span>
+      <span class="flex items-center gap-1">
+        <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 15,14 1,14" fill="var(--color-estado-alerta-relleno)" /></svg> Inmóvil
+      </span>
+      <span class="flex items-center gap-1">
+        <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" transform="rotate(45 8 8)" fill="var(--color-estado-alerta-relleno)" /></svg> Térmica
+      </span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block border-2 bg-ok border-alerta"></span> Batería</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block border border-dashed border-sin-reporte"></span> Sin reporte</span>
+      {#if atribucion}
+        <span class="truncate min-w-0" title={atribucion} data-testid="atribucion-mapa">{atribucion}</span>
+      {/if}
+    </div>
+    {#if proyeccion}
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="inline-block h-1.5 border-x border-b border-fuerte" style="width: {proyeccion.pasoPx}px"></span>
+        <span>{textoPaso(proyeccion.paso)}</span>
+      </div>
+    {/if}
+  </div>
+</div>

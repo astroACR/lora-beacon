@@ -147,10 +147,9 @@ test('test_sis_con_02_banner_con_nombre_cuadrilla_y_posicion_utm', async ({ page
   await entrar(page, demo.url);
   const banner = page.getByTestId('banner-mayday');
   await expect(banner.getByTestId('banner-titulo')).toHaveText('J. Soto · C2 · Liquidación quebrada este');
-  // Distancia y rumbo desde el PM solo si el PM tiene posición: en el demo el gateway no la emite
-  // (D46: GNSS en modo infraestructura por confirmar; la marca manual llega en P7).
-  await expect(banner).toContainText(/19H \d{6} E \d{7} N · posición hace \d+ (s|min)/);
-  await expect(banner).not.toContainText('del PM');
+  // Distancia y rumbo desde el PM, que es la posición del gateway: desde P6 el demo emite el GNSS de la
+  // infraestructura (D46; decisión del autor del 02-12). La marca manual del PM llega en P7 (D76).
+  await expect(banner).toContainText(/19H \d{6} E \d{7} N · \d+ m al [NSEO]{1,2} del PM · posición hace \d+ (s|min)/);
   await expect(banner).toContainText(/Más cercanos: D\. Castro \d+ m · /);
   // A7: Reconocer como principal y Cerrar mayday como secundaria (el flujo, en acciones.spec.ts).
   await expect(banner.getByRole('button', { name: 'Reconocer' })).toBeVisible();

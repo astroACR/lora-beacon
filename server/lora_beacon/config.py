@@ -19,6 +19,9 @@ RUTA_WEB_DIST = RAIZ_REPO / "web" / "dist"
 RUTA_BD = RAIZ_REPO / "data" / "lora_beacon.db"
 # BD del modo demo (--demo): se vuelve a crear en cada arranque con el escenario simulado.
 RUTA_BD_DEMO = RAIZ_REPO / "data" / "demo.db"
+# Mapas offline (SW-UI-04): <zona>.base.pmtiles, <zona>.terreno.pmtiles y <zona>.json, generados con
+# scripts/generar_mapa.py. Los .pmtiles no se versionan (pesan); ver maps/README.md.
+RUTA_MAPAS = RAIZ_REPO / "maps"
 
 # SIS-CON-01: SIN REPORTE debe verse "dentro de 5 s". Es un plazo del requisito, no un parámetro
 # de la tabla 4.1: acota cada cuánto el motor vuelve a evaluar ([servidor].periodo_evaluacion_s).
@@ -31,6 +34,21 @@ PULSO_SSE_MAXIMO_S = 2
 
 class ErrorConfig(ValueError):
     """El archivo de parámetros no calza con lo esperado."""
+
+
+# T_rastro (tabla 4.1): "30m", "1h", "3h" o "todo". Unidades que acepta el texto de una opción.
+_UNIDADES_T_RASTRO = {"m": 60, "h": 3600}
+T_RASTRO_TODO = "todo"
+
+
+def segundos_t_rastro(valor: str) -> int | None:
+    """Ventana del recorrido visible (SIS-UBI-03) en segundos; None = todo el incidente."""
+    if valor == T_RASTRO_TODO:
+        return None
+    numero, unidad = valor[:-1], valor[-1:]
+    if unidad not in _UNIDADES_T_RASTRO or not numero.isdigit() or int(numero) <= 0:
+        raise ErrorConfig(f'T_rastro {valor!r} no es válido: se espera "<n>m", "<n>h" o "{T_RASTRO_TODO}"')
+    return int(numero) * _UNIDADES_T_RASTRO[unidad]
 
 
 @dataclass(frozen=True)
@@ -137,6 +155,8 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
 
     if p.incidente.t_rastro_defecto not in p.incidente.t_rastro_opciones:
         raise ErrorConfig("t_rastro_defecto debe estar entre t_rastro_opciones")
+    for opcion in p.incidente.t_rastro_opciones:
+        segundos_t_rastro(opcion)  # falla al arrancar si una opción no se entiende (SIS-UBI-03)
     zonas = p.incidente.t_zona_opciones_min
     if not zonas or any(isinstance(m, bool) or not isinstance(m, int) or m <= 0 for m in zonas) or len(set(zonas)) != len(zonas):
         raise ErrorConfig("t_zona_opciones_min debe ser una lista de minutos enteros, mayores que 0 y sin repetir")

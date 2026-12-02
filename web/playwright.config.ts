@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // * webServer: el servidor SIN --demo, en un puerto propio, con una BD de prueba (data/ui-prueba.db)
 //   que scripts/sembrar_equipos.py recrea con wearables ficticios (no hay ingesta real hasta P8).
 // * Las pruebas en modo demo levantan su propio servidor (tests/servidor.ts), cada uno con su BD.
+// * Mapas: los servidores de prueba usan una carpeta de mapas que no existe (grilla UTM), salvo las
+//   pruebas de P6 (mapa.spec.ts), que generan un mapa sintético en data/.
 const PUERTO = 8765;
 const BD = '../data/ui-prueba.db';
 
@@ -21,7 +23,7 @@ export default defineConfig({
   webServer: {
     command:
       `npm run build && uv run --project ../server python ../scripts/sembrar_equipos.py --bd ${BD} --recrear` +
-      ` && uv run --project ../server lora-beacon --puerto ${PUERTO} --bd ${BD}`,
+      ` && uv run --project ../server lora-beacon --puerto ${PUERTO} --bd ${BD} --mapas ../data/sin-mapas`,
     url: `http://127.0.0.1:${PUERTO}/`,
     reuseExistingServer: false,
     timeout: 180_000,

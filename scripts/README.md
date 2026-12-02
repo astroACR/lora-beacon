@@ -7,8 +7,10 @@
   uv run --project server python scripts/sembrar_equipos.py --bd data/ui-prueba.db --recrear
   ```
 
+- `generar_mapa.py`: genera el mapa offline de una zona en `maps/` (P6, D85). Recorta OpenStreetMap (Protomaps) y el relieve (Mapterhorn) con la herramienta `pmtiles`. Uso y licencias en `maps/README.md`.
+- `mapa_sintetico.py`: escribe un mapa sintético (sin datos reales ni internet) alrededor del escenario simulado. Lo usan las pruebas de P6 (`web/tests/mapa.spec.ts`).
+
 Pendientes:
 
-- Generación de mapas offline (PMTiles) para `maps/` (P6).
 - Escenarios de simulación (20 bomberos, maydays en serie, cortes del gateway) para el banco G1.
 - Medición de latencia de mayday del lado del servidor (recepción → interfaz).

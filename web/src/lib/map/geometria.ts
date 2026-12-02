@@ -1,5 +1,6 @@
-// Geometría del mapa provisional (P4): las posiciones ya vienen en UTM desde el servidor (D36), así
-// que la grilla es un plano en metros, sin proyección. MapLibre + PMTiles llegan en P6.
+// Geometría del mapa de grilla (sin mapa de la zona, SW-UI-04): las posiciones ya vienen en UTM desde
+// el servidor (D36), así que la grilla es un plano en metros, sin proyección. Sobre el mapa
+// topográfico (P6), la grilla usa los mismos pasos (Mapa.svelte).
 
 import type { Utm } from '../api/tipos';
 
@@ -10,6 +11,11 @@ const MARGEN = 0.12;
 // Pasos de grilla posibles (m) y separación mínima entre líneas (px).
 const PASOS_M = [10, 20, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const SEPARACION_MINIMA_PX = 80;
+
+/** Paso de la grilla (m) para una escala dada (px por metro). */
+export function pasoGrilla(escala: number): number {
+  return PASOS_M.find((p) => p * escala >= SEPARACION_MINIMA_PX) ?? PASOS_M[PASOS_M.length - 1];
+}
 // Espacio libre (px) arriba para los rótulos superpuestos y a los lados para los nombres.
 const RESERVA = { arriba: 44, abajo: 18, lados: 36 };
 
@@ -38,7 +44,7 @@ export function calcularVista(puntos: Utm[], ancho: number, alto: number): Vista
   const x = (e: number) => cx + (e - cE) * escala;
   const y = (n: number) => cy - (n - cN) * escala;
 
-  const paso = PASOS_M.find((p) => p * escala >= SEPARACION_MINIMA_PX) ?? PASOS_M[PASOS_M.length - 1];
+  const paso = pasoGrilla(escala);
   const eMin = cE - cx / escala;
   const eMax = cE + (ancho - cx) / escala;
   const nMax = cN + cy / escala;

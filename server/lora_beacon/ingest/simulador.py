@@ -6,7 +6,7 @@ config/parametros.toml: latido cada T_latido, telemetría cada T_tel, posición 
 (al moverse más de D_mov con al menos T_mín entre posiciones, o cada T_reposo) e inmovilidad tras
 T_inmóvil sin moverse. Los campos siguen el formato 1 de los mensajes propios (D62): la
 temperatura interna va en el latido de todo nodo (D61), el contador parte en 0, la infraestructura
-informa el estado local "sin dato", el mayday y la cancelación llevan el número de envío y la hora
+informa el estado local "sin dato" y su posición GNSS (D46; desde P6), el mayday y la cancelación llevan el número de envío y la hora
 del fix de su última posición, y la inmovilidad, los segundos sin movimiento. El reloj de cada nodo
 coincide con el del simulador (en la realidad puede estar desfasado; el motor no depende de eso).
 
@@ -193,8 +193,11 @@ class Simulador:
             primero = ultimo - self._s(vueltas * t_latido)
         self._programar(primero, n, "latido")
         self._programar(desde + self._s(self._rng.uniform(0, n.t_tel_s)), n, "tel")
-        if n.modo is Modo.WEARABLE:
-            self._programar(desde + self._s(self._rng.uniform(0, self._e.t_min_s)), n, "pos")
+        # Posición según SIS-UBI-01. La infraestructura también emite su GNSS (D46, rama "si el
+        # firmware la emite"; decisión del autor en P6 para probar SW-UI-05 en el demo): como no se
+        # mueve, solo cada T_reposo. El mapa usa la del gateway como PM mientras no se marque a mano
+        # (D76, P7).
+        self._programar(desde + self._s(self._rng.uniform(0, self._e.t_min_s)), n, "pos")
 
     def _programar(self, ts: datetime, n: _Nodo, accion: str, carga: EventoRadio | None = None) -> None:
         heapq.heappush(self._cola, (ts, next(self._seq), n.node_id, accion, carga))

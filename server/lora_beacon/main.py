@@ -6,6 +6,7 @@ Uso:
     uv run lora-beacon --config ruta.toml --bd ruta.db
     uv run lora-beacon --demo         # escenario simulado de la maqueta en data/demo.db (A18)
     uv run lora-beacon --demo --bd data/demo-pw1.db   # otra BD demo (pruebas de la interfaz en paralelo)
+    uv run lora-beacon --mapas otra/carpeta            # mapas offline de otra carpeta (por defecto, maps/)
 
 Sin --demo todavía no hay fuente de eventos: el adaptador serie llega en P8.
 """
@@ -28,7 +29,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db
 from .api import demo as api_demo
-from .api import rutas
+from .api import mapas, rutas
 from .api.difusion import Difusor, MonitorEnlace
 from .api.entidades import Serializador
 from .engine.foto import Foto, Transicion, transiciones
@@ -83,8 +84,11 @@ def crear_app(
     *,
     demo: bool = False,
     reloj: Callable[[], datetime] = ahora,
+    ruta_mapas: Path = config.RUTA_MAPAS,
 ) -> FastAPI:
     """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0).
+
+    ruta_mapas: carpeta de los mapas offline (SW-UI-04); si no existe, la interfaz usa la grilla UTM.
 
     demo: siembra el escenario de la maqueta en `ruta_bd` (que debe estar vacía) y deja corriendo el
     simulador como fuente de eventos (A18)."""
@@ -164,8 +168,10 @@ def crear_app(
 
     app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
+    app.state.ruta_mapas = ruta_mapas
     rutas.instalar_errores(app)
     app.include_router(rutas.router)
+    app.include_router(mapas.router)
     if demo:
         app.include_router(api_demo.router)  # A18: sin --demo, /api/demo/* no existe
 
@@ -204,6 +210,7 @@ def cli() -> None:
         "(o en --bd data/demo-<nombre>.db); se recrea al arrancar",
     )
     parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
+    parser.add_argument("--mapas", type=Path, default=config.RUTA_MAPAS, help="carpeta de los mapas offline (por defecto, maps/)")
     parser.add_argument(
         "--recargar",
         action="store_true",
@@ -231,9 +238,9 @@ def cli() -> None:
         if args.demo:
             ruta_demo = args.bd or config.RUTA_BD_DEMO
             borrar_bd(ruta_demo)
-            app = crear_app(parametros, args.web_dist, ruta_demo, demo=True)
+            app = crear_app(parametros, args.web_dist, ruta_demo, demo=True, ruta_mapas=args.mapas)
         else:
-            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD)
+            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD, ruta_mapas=args.mapas)
         uvicorn.run(app, host=host, port=puerto)
 
 

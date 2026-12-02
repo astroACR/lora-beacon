@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.5, 02-12-2026 (0.4 del 01-12). Estado: **en ejecución; P0–P5 terminadas**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D80 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. Al cerrar P4, el autor resolvió el alto de la lista (D78), el protocolo de nodo no identificado (D77), los contadores (D75), el mínimo de integrantes (D74), la posición del PM (D76) y la división de P8 con un gateway virtual (D79). En P5 resolvió la tarjeta de cuadrilla (D81), el nodo sin enlazar con "armar" o "desplegar" (D82), la duración de la marca "ajeno" (D83) y "Disolver cuadrilla" (D84).
+Versión 0.6, 02-12-2026 (0.5 del mismo día). Estado: **en ejecución; P0–P5 y P6 terminadas; P5b pendiente** (el autor pidió P6 antes). Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41) y las preguntas 3 a 7 de la sección 9 (D42–D46, registradas en la ERS viva, revisión 235). El formato del latido (pregunta 8) quedó fijado el 01-12 por el chat de firmware (D60–D62, `proto/lorabeacon.proto`); P8 espera los vectores de prueba, T1.1 y nodos reales. Las decisiones D47–D80 están en la copia de la ERS del repositorio, pendientes de conciliar con la ERS viva. Al cerrar P4, el autor resolvió el alto de la lista (D78), el protocolo de nodo no identificado (D77), los contadores (D75), el mínimo de integrantes (D74), la posición del PM (D76) y la división de P8 con un gateway virtual (D79). En P5 resolvió la tarjeta de cuadrilla (D81), el nodo sin enlazar con "armar" o "desplegar" (D82), la duración de la marca "ajeno" (D83) y "Disolver cuadrilla" (D84). En P6, la fuente del mapa offline (D85).
 Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`, con las decisiones recientes aún por conciliar). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -159,6 +159,8 @@ Cada acción que cambia datos lleva el perfil en la cabecera `X-Perfil` (CI, ayu
 | `PUT /api/clima` · `PUT /api/pm` · `PUT /api/infra/{id}/posicion` | Datos manuales |
 | `GET /api/export/{sci211,sci204,registro,despliegues}.csv` | Exportación; despliegues: cuadrilla, integrantes, salida, regreso y tiempo total (D58) |
 | `GET /api/incidentes/{id}/reproduccion` | Posiciones y estados por tiempo |
+| `GET /api/mapas` · `GET /mapas/{zona}.{base,terreno}.pmtiles` | Zonas con mapa offline (límites, zooms, atribución) y sus archivos, servidos con peticiones Range (D39, D85; agregadas en P6) |
+| `GET /api/rastros` | Recorrido de cada bombero durante T_rastro del incidente abierto, por bombero (SIS-UBI-03, D63; agregada en P6) |
 | `POST /api/demo/*` | Solo con `--demo`: inyectar mayday, cancelación, inmovilidad, térmica, nodo tardío y corte del gateway |
 
 ## 8. Fases
@@ -179,7 +181,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   *Acepta:* el flujo completo de la maqueta funciona contra el servidor en modo `--demo`; cada acción queda en la bitácora con hora y perfil. **El autor revisa la paridad visual con la maqueta → decide si se borra `artifacts/`.**
 - [ ] **P5b. App de la tablet (D40).** Capacitor en `web/` (`androidScheme: 'http'`, `cleartext: true`), CORS para `http://localhost` en FastAPI, anuncio mDNS con `zeroconf`, `GET /api/version`, búsqueda del servidor por NSD con respaldo por QR (el código se muestra en la vista RF de la laptop) y dirección manual, keep-awake, audio sin gesto (A20) y pantalla "Actualiza la app" si la versión no es compatible. Llave de firma fuera del repositorio. Guía de instalación manual en `web/README.md`. Prerrequisito: Android Studio con el SDK (`ANDROID_HOME` está vacío al 30-11) y un JDK compatible con la versión de Gradle que use Capacitor. La laptop tiene Java 26, que probablemente Gradle no admita todavía; lo usual es JDK 21 (PV: revisar la documentación de Capacitor y Gradle al instalar).
   *Acepta:* la APK, instalada a mano en una tablet Android con los datos móviles apagados y en un WiFi sin internet: encuentra la laptop sin escribir la dirección; muestra los 20 bomberos sin desplazamiento; la pantalla sigue encendida 30 min con la app abierta; el beep suena en el primer mayday sin tocar la pantalla (si no se logra, queda anotado y se usa el chip de A20); al apagar el servidor aparece "Sin conexión con el servidor" en ≤ 5 s y se recupera sola al volver; con una versión de API distinta muestra "Actualiza la app".
-- [ ] **P6. Mapa offline.** MapLibre + PMTiles servido con `Range`, estilos claro y oscuro, grilla UTM, marcadores por forma, rastros por T_rastro, repetidores con batería y alimentación, y el PM. Script en `scripts/` para generar el PMTiles de la zona de prueba. Fuente de datos topográficos con licencia que permita uso offline (PV: revisa la política de descarga de cada fuente antes de bajar teselas).
+- [x] **P6. Mapa offline.** (02-12-2026; ver la sección 10) MapLibre + PMTiles servido con `Range`, estilos claro y oscuro, grilla UTM, marcadores por forma, rastros por T_rastro, repetidores con batería y alimentación, y el PM. Script en `scripts/` para generar el PMTiles de la zona de prueba. Fuente de datos topográficos con licencia que permita uso offline (PV: revisa la política de descarga de cada fuente antes de bajar teselas).
   *Acepta:* con la red apagada el mapa se ve; sin el archivo `.pmtiles` cae a la grilla UTM sin errores.
 - [ ] **P7. Vista RF, cierre y exportación.** Vista técnica (A16, A17, A23), clima manual (A15), cierre de incidente, SCI 211, SCI 204, registro completo y registro de despliegues (D58) en CSV (A12, A13), y reproducción (A21).
   *Acepta:* los cuatro CSV se abren en una planilla con acentos correctos (UTF-8 con BOM) y las coordenadas en UTM; la reproducción recorre el incidente simulado completo.
@@ -548,3 +550,138 @@ Decisiones del autor en la sesión, registradas en el Anexo F de la ERS del repo
 - **Nodo tardío:** el autor mantiene los dos botones (D82) y pidió que el bombero recién enlazado pueda ser el líder. El modal muestra una fila fija para él, con "Hacer líder". Es coherente con SW-ASG-01 y D82, así que no hay decisión nueva. Prueba: `test_sw_asg_05_a11_d78_*`. Ver.
 - `npx playwright test --repeat-each=3`: 78 de 78. `npm run check`: 0 y 0.
 - **Hallazgo:** a 1366 × 768, una resolución común en laptops, la lista de 20 ya no cabe: O. Bravo queda cortado, y el navegador, con sus barras, deja aún menos alto. SIS-UI-01 y D34 se fijaron para la tablet (1280 × 800 y 1180 × 820), así que no es un incumplimiento, pero la laptop del PM también muestra la operativa. Queda como pregunta para el autor: ¿qué resolución tiene la laptop del PM, y debe caber ahí también? Inf.
+
+### P6. Mapa offline (02-12-2026)
+
+Decisiones del autor en la sesión:
+- **D85**, fuente del mapa: OpenStreetMap (Protomaps) más el relieve de Mapterhorn, con las curvas de nivel generadas en la interfaz. Registrada en el Anexo F de la ERS del repositorio, pendiente de conciliar con la ERS viva.
+- **Zona de prueba:** la comuna de Padre Hurtado.
+- **Simulador:** emite la posición GNSS de los repetidores y del gateway (la rama GNSS de D46). El mapa usa la del gateway como PM mientras no exista la marca manual de P7 (D76).
+- **Orden de fases:** P5b sigue pendiente. El autor pidió P6 antes, y P6 no depende de P5b.
+
+**Criterio de aceptación.** Ver.
+
+| Criterio | Evidencia | Prueba |
+|---|---|---|
+| Con la red apagada, el mapa se ve | La prueba corta toda petición fuera del origen local. MapLibre carga y lee el mapa base y el relieve con Range (todas las respuestas son 206). También funciona en modo oscuro, con 0 peticiones externas, 0 fallidas y 0 errores de consola | `test_sw_ui_04_d39_mapa_offline_con_range_sin_red_y_sin_errores` |
+| Sin el archivo `.pmtiles`, cae a la grilla UTM sin errores | Sin archivos, `/api/mapas` responde vacío, no se pide ningún `.pmtiles` y la grilla muestra a los 20, con 0 errores. Si la lista anuncia un mapa y el archivo responde 404, la interfaz también cae a la grilla, sin errores de la página. En ese caso el navegador sí registra el 404 en la consola | `test_sw_ui_04_sin_pmtiles_cae_a_la_grilla_sin_errores`, `test_sw_ui_04_archivo_que_no_carga_cae_a_la_grilla` |
+| Rastros por T_rastro (SIS-UBI-03) | Por defecto se ven los últimos 30 min. Con "Todo", el recorrido crece desde la apertura y, al volver a 30 min, se recorta otra vez. Ambos cambios quedan en la bitácora. Una posición nueva que llega por SSE alarga el rastro sin pedir la foto de nuevo | `test_sis_ubi_03_rastros_segun_t_rastro` |
+| Repetidores con batería y alimentación, y el PM (SW-UI-05) | REP-01 "(ext.)", REP-02 "(84%)" y "Puesto de Mando". Con el PM ubicado, el banner del mayday muestra la distancia y el rumbo | `test_sw_ui_05_d46_*` |
+| SIS-UI-01 con el mapa | La lista de 20 cabe sin desplazamiento a 1280 × 800 y a 1180 × 820 | `test_sw_ui_04_d39_*`, `test_sis_ui_01_con_mapa_*` |
+| Servidor | Formato PMTiles: ids de tesela según la especificación v3 y lectura de la cabecera. Lista de zonas y omisión de archivos dañados. Range con respuesta 206 y bytes exactos. Solo se sirven archivos de la carpeta. T_rastro en segundos. Recorrido por bombero tras un cambio de equipo, con la posición del mayday según E7. La infraestructura simulada emite su posición | `server/tests/test_p6_mapa.py` (19) |
+
+- `uv run pytest`: 297 pruebas (278 + 19).
+- `npx playwright test`: 32 pruebas (26 + 6); con `--repeat-each=3`, 96 de 96 (corrida intermedia) y, con la versión final, `--repeat-each=2`: 64 de 64.
+- `npm run check`: 0 errores y 0 advertencias.
+- `npm run build`: pasa. Avisa de un trozo mayor que 500 kB (hallazgo 7).
+
+Ver.
+
+- **La aplicación, corrida de verdad** con los mapas reales y Chromium a 1280 × 800:
+  - Demo sobre el recuadro del escenario: el mapa queda listo en menos de 1 s, con 27 lecturas Range y 0 peticiones externas.
+  - Zona de Padre Hurtado, sin `--demo`, con un incidente abierto y sin posiciones: muestra la zona más grande, con los nombres en español y los acentos correctos.
+  - Capturas en claro, en oscuro y con zoom. Verificado que el cambio de tema conserva el zoom.
+
+  Ver.
+- **Pendiente del autor:**
+  - Probar con el WiFi apagado de verdad.
+  - Revisar en el mapa que Las Violetas quede dentro del recuadro (hallazgo 1).
+
+**Diseño y decisiones menores.**
+- **Dos archivos por zona, no uno** (el plan decía "un archivo por zona"):
+  - `<zona>.base.pmtiles`: teselas vectoriales MVT con zoom máximo 15.
+  - `<zona>.terreno.pmtiles`: teselas raster WebP de 512 px en codificación terrarium, con zoom máximo 12.
+  - `<zona>.json`: origen, licencia, atribución, codificación y tamaño de tesela.
+
+  Son dos fuentes con tipos de tesela distintos, y unirlas exigiría recodificar con otras herramientas. Para Padre Hurtado pesan 4,4 MB y 2,3 MB (recuadro de 15 × 14 km). Los tres archivos se ignoran en git. Ver.
+- **Generador** (`scripts/generar_mapa.py`):
+  - Recorta los mapas con la herramienta `pmtiles` (go-pmtiles 1.31.2, BSD-3). Es una herramienta de desarrollo que se baja una vez, como el Chromium de Playwright, y no se versiona.
+  - Busca el build de Protomaps más reciente de los últimos 8 días (Protomaps guarda una semana).
+  - Escribe a un archivo `.parcial` y lo renombra al final, así una descarga cortada no deja un mapa a medias.
+  - Verifica la cabecera de lo que escribe.
+  - Usa un User-Agent genérico, sin datos del proyecto: el servidor de builds rechaza (403) el agente por defecto de Python.
+
+  Ver.
+- **Atribución:**
+  - Mapterhorn no tiene una fuente chilena en su catálogo, así que en Chile usa Copernicus GLO-30 (30 m). Verificado en `attribution.json` el 02-12.
+  - La atribución de OpenStreetMap y de Copernicus va en el pie del mapa. El texto completo se ve en el `title`.
+
+  Ver.
+- **Zona que se muestra** (`stores/mapas.svelte.ts`):
+  - Con posiciones, la zona que contiene su centro; si hay varias, la más chica.
+  - Sin posiciones, la más grande (la jurisdicción).
+  - Si ninguna contiene las posiciones, la grilla.
+
+  El escenario del demo está en la zona norte de Santiago, fuera de Padre Hurtado. Para verlo sobre un relieve real, se generó también la zona `escenario-demo` (6 × 6 km). Inf.
+- **Un solo SVG para los dos modos** (`map/Mapa.svelte`, que reemplaza a `MapaGrilla.svelte`):
+  - Los marcadores, sus formas, el área de toque de 14 px, `data-marcador` y las tarjetas son los de P4 y P5. Ahora se proyectan con `map.project` o con la grilla.
+  - Sobre el mapa, cada línea de la grilla UTM es una polilínea calculada con proj4 y se ve la convergencia de meridianos.
+  - Norte arriba: sin rotación ni inclinación.
+  - Botones de 44 px: "+", "−" y "Encuadrar a todos".
+  - El encuadre inicial reserva el espacio de los superpuestos.
+
+  Inf.
+- **Estilo propio** (`map/estilo.ts`), sin el paquete de estilos de Protomaps:
+  - Solo usa tokens, leídos en tiempo de ejecución.
+  - Sin verde de vegetación, porque el verde es "OK" (D34). Solo se rellena el uso de suelo urbano.
+  - En modo oscuro, los caminos van en gris medio con borde oscuro, para mantener el contraste.
+  - Al cambiar de tema se rearma el estilo con `setStyle`, sin volver a crear el mapa. Así se conservan el zoom y el encuadre del operador.
+
+  Inf.
+- **Glifos:** `web/public/glifos/` trae Noto Sans Regular e Italic de `protomaps/basemaps-assets`, con licencia OFL incluida.
+  - Rangos 0–767 y 8192–8447: Latin-1, Latin Extended y puntuación. Unos 730 kB, versionados.
+  - MapLibre necesita glifos PBF para dibujar nombres, e Inter no los tiene.
+  - Un nombre con un carácter fuera de esos rangos pediría un rango que no existe (404). PV para los nombres de OSM en Chile.
+- **Curvas de nivel** (`map/relieve.ts`):
+  - maplibre-contour genera las curvas en el hilo principal.
+  - Su gestor lee el relieve del PMTiles con un `getTile` propio, porque su lector por defecto hace `fetch` por URL.
+  - Separación de 25/100 m en z12 y de 10/50 m en z14. No baja de 10 m, porque el dato es de 30 m.
+
+  Inf.
+- **Hallazgos técnicos de MapLibre 6:**
+  - **Worker.** MapLibre 6 calcula en tiempo de ejecución la URL de su worker, junto a su `.mjs`, y Vite no lo copia. Se empaqueta con `?worker&url` y `setWorkerUrl`. Ver.
+  - **CSS.** Su hoja de estilos va sin `@layer` y le gana a las utilidades de Tailwind v4: dejaba el contenedor en `position: relative`, con alto 0. Se resolvió con un envoltorio. Ver.
+  - **Expresiones.** El `interpolate` por zoom tiene que ir arriba, con el `match` adentro. Ver.
+- **Escritor PMTiles mínimo** (`geo/pmtiles.py`, solo para pruebas):
+  - Lo verifica `pmtiles verify`.
+  - Deduplica los contenidos iguales.
+  - Una tesela de 0 bytes rompe la lectura: la librería pide un rango vacío y el servidor responde 416. Por eso el mapa sintético usa una tesela MVT mínima (la capa `earth`).
+
+  Ver.
+- **Rastros:**
+  - `GET /api/rastros` usa la ventana de T_rastro contada desde la hora del servidor.
+  - Atribuye cada posición a quien tenía el equipo cuando llegó (D63).
+  - Incluye la posición del mayday y de la cancelación cuando se conoce la hora del fix, en esa hora, igual que el motor (E7, D67).
+  - La interfaz agrega las posiciones que llegan por SSE y vuelve a pedir la foto al cambiar de incidente o de T_rastro, o al reconectar.
+  - El color sigue el estado actual del bombero, como en la maqueta. Se agrega el gris de "sin reporte".
+  - `config.segundos_t_rastro` valida al arrancar las opciones de T_rastro.
+
+  Ver. (pruebas)
+- **Servidor:**
+  - `api/mapas.py` no usa la BD ni el perfil.
+  - El nombre del archivo se valida con una expresión regular y debe estar dentro de la carpeta.
+  - El Range lo atiende el `FileResponse` de Starlette 1.10.
+  - Nueva opción `--mapas <carpeta>` (por defecto, `maps/`).
+  - Las pruebas de la interfaz usan una carpeta inexistente: grilla, como en P4 y P5. Las de P6 generan un mapa sintético con `scripts/mapa_sintetico.py`.
+
+  Ver.
+- **PM:** el PM es la posición del gateway desde P4. Con el GNSS simulado, el banner muestra la distancia y el rumbo desde el PM, y se ajustó la prueba de P4 que afirmaba lo contrario. Ver.
+- **Dependencias nuevas (npm):**
+  - `maplibre-gl` 6.20.0, `pmtiles` 4.5.0 y `proj4` 2.23.0. Las tres ya estaban en D39.
+  - `maplibre-contour` 0.2.0 (BSD-3). Es nueva y la justifica D85: genera las curvas desde el relieve sin otro archivo ni herramientas de SIG.
+  - Ninguna nueva en Python.
+
+**Hallazgos y preguntas abiertas.**
+1. **Recuadro de Padre Hurtado** (`--bbox=-70.88,-33.63,-70.72,-33.50`, la comuna con margen). No geocodifiqué Las Violetas para no enviar la ubicación a un servicio externo. Revísalo en el mapa y, si queda fuera, vuelve a correr el script con otro recuadro. PV.
+2. **Resolución del relieve:** 30 m (GLO-30). Las quebradas angostas pueden no verse en las curvas. Hay que validarlo con el GTO en terreno. Inf.
+3. **Cobertura de OSM en la jurisdicción** (senderos, quebradas y caminos forestales): es desigual y hay que revisarla con el GTO. Inf.
+4. **ODbL:** los PMTiles son una base de datos derivada. Si se distribuyen fuera del cuerpo, rige el "compartir igual". Para uso interno basta la atribución, que ya se muestra. Inf.
+5. **PM en P7:** hoy se usa sola la posición del gateway. P7 debe implementar la marca manual (D76) y decidir cuál manda cuando existen las dos. Inf.
+6. **En la tablet (P5b):** queda por medir el rendimiento de MapLibre (WebGL) y de las curvas en el hilo principal. Si hay tirones, las curvas pueden pasar a un worker (`worker: true` en maplibre-contour). PV.
+7. **Tamaño del paquete:** 1,44 MB de JS (418 kB con gzip) más el worker de MapLibre (556 kB). Se sirve desde `localhost` o desde la APK. Si la carga inicial en la tablet resulta lenta, se puede separar MapLibre con `import()`. Inf.
+8. **Pie del mapa:** sin posiciones, muestra "UTM 19S" (la zona con el hemisferio), no la banda de latitud. Viene de P4. Es un detalle visual y se resuelve cuando el GTO fije la zona y los dígitos (D36).
+9. **Requisitos con P6 implementado** (el autor decide si pasan a "Implementado"):
+   - SW-UI-04, con la zona de prueba.
+   - SIS-UBI-03.
+   - SW-UI-05, con datos simulados. El GNSS real depende del firmware (H.1).
+   - SW-UI-11: la parte del terreno. El clima es de P7.

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 
 import aiosqlite
@@ -25,10 +25,12 @@ from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
 from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, cuadrillas, incidentes, personal
+from ..db import eventos as repo_eventos  # `eventos` es la ruta del SSE
 from ..db.cuadrillas import BajoMinimo, CuadrillasDesplegadas
-from ..db.modelos import ConfirmadoPor, MotivoDesenlace, Perfil, TipoDispositivo, TipoIncidente
-from ..engine.motor import Estado
+from ..db.modelos import ConfirmadoPor, Evento, MotivoDesenlace, Perfil, TipoDispositivo, TipoEvento, TipoIncidente
+from ..engine.motor import Estado, hora_del_fix
 from ..geo.utm import a_utm, centroide
+from ..ingest.modelo import EventoRadio
 from ..ingest.procesador import Procesador
 from . import entidades
 from .difusion import Difusor, MonitorEnlace
@@ -192,6 +194,39 @@ async def ver_bitacora(request: Request, incidente_id: int | None = None) -> lis
         {"id": e.id, "incidente_id": e.incidente_id, "ts": hora(e.ts), "perfil": e.perfil, "tipo": e.tipo, "detalle": e.detalle}
         for e in await bitacora.listar(ctx.bd.lector, incidente_id)
     ]
+
+
+def _hora_posicion(e: Evento) -> datetime | None:
+    """Hora de una posición del recorrido, como la usa el motor: la recepción del paquete de posición
+    o, en el mayday y la cancelación, la hora de su fix (E7, D67)."""
+    if e.tipo == TipoEvento.POS.value:
+        return e.ts_rx
+    return hora_del_fix(EventoRadio.desde_evento(e))
+
+
+@router.get("/rastros")
+async def ver_rastros(request: Request) -> dict[str, Any]:
+    """Recorrido de cada bombero durante T_rastro del incidente abierto (SIS-UBI-03).
+
+    La ventana se cuenta hacia atrás desde la hora del servidor (`ahora`); con "todo", desde la
+    apertura. Solo limita lo dibujado: el registro guarda todo el incidente (SIS-DAT-03). Después de
+    esta foto, la interfaz agrega las posiciones nuevas que llegan por SSE en cada bombero. Cada
+    punto: [hora, lat, lon], en orden de hora; la interfaz los proyecta (UTM al mostrar, D36)."""
+    ctx = contexto(request)
+    c = ctx.bd.lector
+    incidente_id = await _incidente_abierto(c)
+    inc = await incidentes.obtener(c, incidente_id)
+    assert inc is not None
+    ahora_ = ctx.reloj()
+    ventana = config.segundos_t_rastro(inc.t_rastro)
+    desde = None if ventana is None else ahora_ - timedelta(seconds=ventana)
+    recorridos = await repo_eventos.recorridos(c, incidente_id, desde, _hora_posicion)
+    return {
+        "ahora": hora(ahora_),
+        "t_rastro": inc.t_rastro,
+        "desde": None if desde is None else hora(desde),
+        "rastros": {str(b): [[hora(ts), lat, lon] for ts, lat, lon in puntos] for b, puntos in recorridos.items()},
+    }
 
 
 # --- Incidente ------------------------------------------------------------------------------

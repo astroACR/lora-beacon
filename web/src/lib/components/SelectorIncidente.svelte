@@ -1,8 +1,8 @@
 <script lang="ts">
   // Selectores de T_rastro y T_zona sobre el mapa (maqueta: "Rastro" y "Rotación"). Los cambia
   // cualquier perfil durante el incidente y quedan en la bitácora con hora y perfil (PATCH). El
-  // servidor recalcula la alerta de T_zona (D56); los rastros se dibujan en P6, así que T_rastro aún
-  // no cambia lo que se ve.
+  // servidor recalcula la alerta de T_zona (D56) y el mapa vuelve a pedir los rastros de la ventana
+  // nueva (SIS-UBI-03).
   import { operar, textoError } from '../acciones';
   import { horasMin } from '../formato';
   import { servidor } from '../stores/servidor.svelte';
@@ -37,7 +37,7 @@
 
 {#if inc}
   <div class="bg-superficie/95 px-2.5 py-1 rounded-lg border border-suave shadow-sm flex items-center gap-2 text-xs" data-testid="selector-incidente">
-    <span class="font-semibold text-secundario" title="Recorrido visible (T_rastro); los rastros se dibujan en P6">Rastro:</span>
+    <span class="font-semibold text-secundario" title="Recorrido visible en el mapa (T_rastro)">Rastro:</span>
     {#each rastros as r (r)}
       <button
         type="button"

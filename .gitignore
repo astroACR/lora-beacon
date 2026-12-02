@@ -21,6 +21,8 @@ data/*
 # Mapas offline (pesados; se generan con scripts/)
 maps/*.pmtiles
 maps/*.mbtiles
+maps/*.json
+maps/*.parcial
 
 # Secretos locales (clave del canal privado, etc.)
 *.local.*
@@ -40,3 +42,6 @@ desktop.ini
 # Llave de firma de la APK (nunca al repositorio)
 *.jks
 *.keystore
+
+# Referencias visuales de terceros para la presentación (no se versionan)
+referencias/

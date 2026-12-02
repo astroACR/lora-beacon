@@ -12,6 +12,10 @@ import { expect, type Page, test as base } from '@playwright/test';
 const WEB = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SERVER = path.resolve(WEB, '../server');
 const DATA = path.resolve(WEB, '../data');
+// Sin --mapas, el servidor usaría maps/ (los mapas reales de la máquina, si hay): las pruebas usan una
+// carpeta que no existe, así el mapa queda en la grilla UTM salvo en las pruebas de P6, que piden la
+// suya (mapa sintético de scripts/mapa_sintetico.py).
+export const SIN_MAPAS = path.join(DATA, 'sin-mapas');
 const ESPERA_ARRANQUE_MS = 60_000;
 
 export async function puertoLibre(): Promise<number> {
@@ -43,14 +47,17 @@ export class ServidorDemo {
   private proc: ChildProcess | null = null;
   private readonly bd: string;
 
-  constructor(readonly puerto: number) {
+  constructor(
+    readonly puerto: number,
+    private readonly mapas = SIN_MAPAS,
+  ) {
     this.url = `http://127.0.0.1:${puerto}`;
     this.bd = path.join(DATA, `demo-pw-${puerto}.db`);
   }
 
   async arrancar(): Promise<void> {
     // --no-sync: el entorno ya lo sincronizó el webServer de playwright.config.ts.
-    const args = ['run', '--no-sync', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto)];
+    const args = ['run', '--no-sync', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
     this.proc = spawn('uv', args, { cwd: WEB, stdio: 'ignore', detached: process.platform !== 'win32' });
     await esperarListo(this.url);
   }
