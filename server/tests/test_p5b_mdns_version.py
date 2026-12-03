@@ -143,3 +143,27 @@ async def test_anunciador_mdns_sin_ips_no_falla(caplog: pytest.LogCaptureFixture
     assert ok is False
     assert not anunciador.activo
     await anunciador.cerrar()
+
+
+def test_crear_app_con_lan_inicia_y_cierra_anunciador_mdns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import lora_beacon.main as main_mod
+
+    eventos: list[str] = []
+
+    class _AnunciadorFalso:
+        def __init__(self, puerto: int) -> None:
+            eventos.append(f"init:{puerto}")
+
+        async def iniciar(self) -> bool:
+            eventos.append("iniciar")
+            return True
+
+        async def cerrar(self) -> None:
+            eventos.append("cerrar")
+
+    monkeypatch.setattr(main_mod, "AnunciadorMDNS", _AnunciadorFalso)
+    app = crear_app(config.cargar(), tmp_path, lan=True, puerto_aviso=8123)
+    with TestClient(app) as cliente:
+        assert cliente.app.state.anunciador is not None
+        assert eventos == ["init:8123", "iniciar"]
+    assert eventos == ["init:8123", "iniciar", "cerrar"]

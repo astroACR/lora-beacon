@@ -39,6 +39,7 @@ export type Conexion = 'conectando' | 'conectado' | 'sin_conexion';
 export const servidor = $state({
   cargado: false,
   demo: false,
+  datosSimulados: false,
   parametros: null as Parametros | null,
   instancia: '',
   seq: 0,
@@ -138,6 +139,7 @@ async function cargarEstado(): Promise<boolean> {
   try {
     const e = await obtener<RespuestaEstado>('/api/estado');
     servidor.demo = e.demo;
+    servidor.datosSimulados = Boolean(e.datos_simulados ?? e.demo);
     servidor.parametros = e.parametros;
     servidor.pantallasSecundarias = e.pantallas_secundarias ?? 0;
     aplicarFoto(e);

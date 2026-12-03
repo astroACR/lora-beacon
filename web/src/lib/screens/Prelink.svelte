@@ -142,6 +142,14 @@
       <span class="text-suave">|</span>
       <span class="font-bold text-primario truncate">Apertura de Incidente y Enlace Previo Obligatorio</span>
       {#if inc?.modo_sombra}<AvisoModoSombra />{/if}
+      {#if servidor.datosSimulados || servidor.demo}
+        <span
+          class="px-2 py-0.5 rounded text-[11px] font-bold tracking-wide bg-alerta-fondo border border-alerta text-alerta-texto whitespace-nowrap shrink-0"
+          data-testid="datos-simulados"
+        >
+          DATOS SIMULADOS
+        </span>
+      {/if}
     </div>
     <div class="flex items-center gap-2 shrink-0">
       {#if pedirSonido}

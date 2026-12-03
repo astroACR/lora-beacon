@@ -43,6 +43,7 @@ from .ingest.modelo import EventoRadio
 from .ingest.procesador import LOTE_MAXIMO, Procesador
 from .ingest.serial_meshtastic import PUERTO_TCP_DEFECTO, AdaptadorMeshtastic
 from .ingest.simulador import Simulador
+from .mdns import AnunciadorMDNS
 
 log = logging.getLogger("lora_beacon")
 
@@ -178,11 +179,12 @@ def crear_app(
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         app.state.bd = None if ruta_bd is None else await db.abrir(ruta_bd)
-        app.state.procesador = app.state.fuente = app.state.api = None
+        app.state.procesador = app.state.fuente = app.state.api = app.state.anunciador = None
         app.state.cola = cola = asyncio.Queue[EventoRadio]()
         tareas: list[asyncio.Task[None]] = []
         tarea_fuente: asyncio.Task[None] | None = None
         aviso_lan: asyncio.TimerHandle | None = None
+        anunciador: AnunciadorMDNS | None = None
 
         def fuente_conectada() -> bool:
             # SIS-INT-03: sin enlace si la fuente se desconectó del gateway o si su tarea terminó.
@@ -259,11 +261,16 @@ def crear_app(
                 tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
             if lan:
                 puerto_lan = puerto_aviso or parametros.servidor.puerto
+                anunciador = AnunciadorMDNS(puerto_lan)
+                await anunciador.iniciar()
+                app.state.anunciador = anunciador
                 aviso_lan = asyncio.get_running_loop().call_later(0.2, _log_urls_lan, puerto_lan)
             yield
         finally:
             if aviso_lan is not None:
                 aviso_lan.cancel()
+            if anunciador is not None:
+                await anunciador.cerrar()
             for t in tareas:
                 t.cancel()
             for t in tareas:

@@ -297,6 +297,7 @@ export interface Foto {
 
 export interface RespuestaEstado extends Foto {
   demo: boolean;
+  datos_simulados?: boolean;
   parametros: Parametros;
   pantallas_secundarias?: number;
 }

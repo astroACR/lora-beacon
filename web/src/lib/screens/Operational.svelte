@@ -178,7 +178,7 @@
         {#snippet derecha()}<SelectorIncidente />{/snippet}
         {#snippet superpuesto()}
           <div class="flex flex-wrap items-center gap-2">
-            {#if servidor.demo}
+            {#if servidor.demo || servidor.datosSimulados}
               <span class="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide bg-superficie border-2 border-fuerte text-primario" data-testid="datos-simulados">
                 DATOS SIMULADOS
               </span>

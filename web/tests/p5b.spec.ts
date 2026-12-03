@@ -147,3 +147,29 @@ test('test_p5b_bloquea_operacion_si_contrato_b4_es_incompatible', async ({ page,
     fullPage: true,
   });
 });
+
+test('test_p8a_datos_simulados_sin_demo_muestra_chip_sin_barra_simulador', async ({ page, demo }) => {
+  await page.route('**/api/estado', async (route) => {
+    const resp = await route.fetch();
+    const data = (await resp.json()) as Record<string, unknown>;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...data, demo: false, datos_simulados: true }),
+    });
+  });
+
+  await entrar(page, demo.url, 'ci');
+  await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+  await expect(page.getByTestId('datos-simulados')).toBeVisible();
+  await expect(page.getByTestId('datos-simulados-barra')).toBeVisible();
+  await expect(page.getByTestId('barra-simulador')).toHaveCount(0);
+
+  await page.getByTestId('nav-cuadrillas').click();
+  await expect(page.getByTestId('pantalla-cuadrillas')).toBeVisible();
+  await expect(page.getByTestId('datos-simulados-barra')).toBeVisible();
+
+  await page.getByTestId('nav-rf').click();
+  await expect(page.getByTestId('pantalla-rf')).toBeVisible();
+  await expect(page.getByTestId('datos-simulados-barra')).toBeVisible();
+});

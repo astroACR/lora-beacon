@@ -45,6 +45,14 @@
         <span class="text-xs lg:text-sm font-medium text-secundario shrink-0 tabular-nums" title="Tiempo desde la apertura">{duracion(segundosDesde(inc.inicio))}</span>
         {#if inc.modo_sombra}<AvisoModoSombra />{/if}
       {/if}
+      {#if servidor.datosSimulados && !servidor.demo}
+        <span
+          class="px-2 py-0.5 rounded text-[11px] font-bold tracking-wide bg-alerta-fondo border border-alerta text-alerta-texto whitespace-nowrap shrink-0"
+          data-testid="datos-simulados-barra"
+        >
+          DATOS SIMULADOS
+        </span>
+      {/if}
     </div>
   </div>
 
