@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LoRa Beacon CI</string>
+    <string name="title_activity_main">LoRa Beacon CI</string>
+    <string name="package_name">cl.lorabeacon.tablet</string>
+    <string name="custom_url_scheme">cl.lorabeacon.tablet</string>
+</resources>

@@ -1,16 +1,19 @@
 <script lang="ts">
-  // Raíz de la interfaz del CI: conecta con el servidor (GET /api/estado + SSE), elige la pantalla y
-  // maneja el sonido del mayday.
+  // Raíz de la interfaz del CI: conecta con el servidor (GET /api/version + /api/estado + SSE),
+  // elige la pantalla y maneja el sonido del mayday y la capa de tablet (D40).
   //
   // Pantallas (A4, SW-UI-07, SW-UI-08): sin perfil, la de perfil. Con perfil, el servidor decide:
   // con un incidente abierto, la operativa; sin él, el enlace previo, hasta que el operador pasa a
   // la operativa. Al recargar con un incidente abierto, directo a la operativa.
+  // Si GET /api/version informa otro contrato B4, bloquea la operación con ActualizarApp (D40).
   import { onMount } from 'svelte';
   import type { EstadoAlarma } from './lib/api/tipos';
   import { beepCancelacion, desbloquear, detenerBucle, enBucle, iniciarBucle, sonido } from './lib/audio.svelte';
   import ModalActivo from './lib/components/ModalActivo.svelte';
+  import PantallaConexionTablet from './lib/components/PantallaConexionTablet.svelte';
   import Toasts from './lib/components/Toasts.svelte';
   import { plataforma } from './lib/plataforma';
+  import ActualizarApp from './lib/screens/ActualizarApp.svelte';
   import Closed from './lib/screens/Closed.svelte';
   import Cuadrillas from './lib/screens/Cuadrillas.svelte';
   import Operational from './lib/screens/Operational.svelte';
@@ -18,25 +21,84 @@
   import Profile from './lib/screens/Profile.svelte';
   import RF from './lib/screens/RF.svelte';
   import Secundaria from './lib/screens/Secundaria.svelte';
-  import { conectar, servidor, sincronizarRolSSE } from './lib/stores/servidor.svelte';
+  import {
+    conectar,
+    limpiarIncompatibilidad,
+    reconectar,
+    servidor,
+    sincronizarRolSSE,
+  } from './lib/stores/servidor.svelte';
   import { limpiarCerrado, sesion } from './lib/stores/sesion.svelte';
   import { avisar } from './lib/stores/toasts.svelte';
   import { alarmasOrdenadas, incidente, salud } from './lib/vista';
+
+  let mostrarConexionTablet = $state(plataforma.nombre === 'app' && !plataforma.urlGuardada());
+  let mensajeConexionTablet = $state('');
 
   $effect(() => {
     document.documentElement.dataset.theme = sesion.tema;
   });
 
+  async function iniciarTablet(): Promise<void> {
+    void plataforma.mantenerPantallaEncendida(true);
+    if (plataforma.audioSinGesto) desbloquear();
+
+    const guardada = plataforma.urlGuardada();
+    if (!guardada) {
+      mostrarConexionTablet = true;
+      return;
+    }
+
+    const ok = await conectar(sesion.rolPantalla);
+    if (ok || servidor.versionIncompatible) return;
+
+    // Si la última URL no respondió en el arranque, intentamos descubrimiento automático en la red.
+    const descubierta = await plataforma.descubrirServidor(3500);
+    if (descubierta && descubierta !== guardada) {
+      plataforma.fijarUrlServidor(descubierta);
+      const okNueva = await reconectar(sesion.rolPantalla);
+      if (okNueva || servidor.versionIncompatible) return;
+    }
+
+    if (!servidor.cargado && !servidor.versionIncompatible) {
+      mensajeConexionTablet = `No respondió el último servidor guardado (${guardada}).`;
+      mostrarConexionTablet = true;
+    }
+  }
+
   onMount(() => {
-    void conectar(sesion.rolPantalla);
+    if (plataforma.nombre === 'app') {
+      void iniciarTablet();
+    } else {
+      void conectar(sesion.rolPantalla);
+    }
   });
 
   $effect(() => {
     sincronizarRolSSE(sesion.rolPantalla);
   });
 
+  async function alConectarTablet(urlServidor: string): Promise<void> {
+    plataforma.fijarUrlServidor(urlServidor);
+    mensajeConexionTablet = '';
+    mostrarConexionTablet = false;
+    const ok = await reconectar(sesion.rolPantalla);
+    if (!ok && !servidor.versionIncompatible) {
+      mensajeConexionTablet = `No se pudo completar la conexión con ${urlServidor}.`;
+      mostrarConexionTablet = true;
+    }
+  }
+
+  function cambiarServidorDesdeBloqueo(): void {
+    limpiarIncompatibilidad();
+    mensajeConexionTablet = '';
+    mostrarConexionTablet = true;
+  }
+
   const inc = $derived(incidente(servidor.entidades));
   const pantalla = $derived.by(() => {
+    if (servidor.versionIncompatible) return 'actualizar_app';
+    if (plataforma.nombre === 'app' && !servidor.cargado && mostrarConexionTablet) return 'conexion_tablet';
     if (!sesion.perfil || sesion.pantalla === 'perfil') return 'perfil';
     if (!servidor.cargado) return 'cargando';
     if (sesion.pantalla === 'cerrado' && !inc && sesion.incidenteCerradoId !== null) return 'cerrado';
@@ -106,7 +168,14 @@
 
 <svelte:window onpointerdown={primerToque} onkeydown={primerToque} />
 
-{#if pantalla === 'perfil'}
+{#if pantalla === 'actualizar_app'}
+  <ActualizarApp
+    onreintentar={() => void reconectar(sesion.rolPantalla)}
+    oncambiarservidor={plataforma.nombre === 'app' ? cambiarServidorDesdeBloqueo : undefined}
+  />
+{:else if pantalla === 'conexion_tablet'}
+  <PantallaConexionTablet mensajeInicial={mensajeConexionTablet} onconectado={(u) => void alConectarTablet(u)} />
+{:else if pantalla === 'perfil'}
   <Profile />
 {:else if pantalla === 'cargando'}
   <div class="min-h-screen flex flex-col bg-lienzo">

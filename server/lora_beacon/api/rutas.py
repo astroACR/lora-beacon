@@ -982,3 +982,8 @@ async def reproduccion_incidente(request: Request, incidente_id: int) -> dict[st
     if inc is None:
         raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
     return await construir_reproduccion(ctx.bd.lector, inc, ctx.parametros)
+
+
+from . import version as api_version  # noqa: E402
+
+router.include_router(api_version.router)

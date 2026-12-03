@@ -39,9 +39,15 @@ desktop.ini
 .vscode/
 .idea/
 
-# Llave de firma de la APK (nunca al repositorio)
+# Llave de firma y artefactos Android / Capacitor (nunca al repositorio)
 *.jks
 *.keystore
+keystore.properties
+*.apk
+*.aab
+web/android/.gradle/
+web/android/app/build/
+web/android/local.properties
 
 # Referencias visuales de terceros para la presentación (no se versionan)
 referencias/
