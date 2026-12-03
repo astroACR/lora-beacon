@@ -7,9 +7,11 @@
   import ModalClima from './ModalClima.svelte';
   import ModalCloseIncident from './ModalCloseIncident.svelte';
   import ModalCloseMayday from './ModalCloseMayday.svelte';
+  import ModalConfirmarMovimiento from './ModalConfirmarMovimiento.svelte';
   import ModalDissolveCrew from './ModalDissolveCrew.svelte';
   import ModalIdentifyNode from './ModalIdentifyNode.svelte';
   import ModalLateNode from './ModalLateNode.svelte';
+  import ModalMoverBombero from './ModalMoverBombero.svelte';
   import ModalPosicionInfra from './ModalPosicionInfra.svelte';
   import ModalPosicionPM from './ModalPosicionPM.svelte';
   import ModalUnlink from './ModalUnlink.svelte';
@@ -40,6 +42,10 @@
       <ModalPosicionInfra dispositivo_id={m.dispositivo_id} lat={m.lat} lon={m.lon} />
     {:else if m.tipo === 'cerrar_incidente'}
       <ModalCloseIncident />
+    {:else if m.tipo === 'mover_bombero'}
+      <ModalMoverBombero bombero_id={m.bombero_id} />
+    {:else if m.tipo === 'confirmar_movimiento'}
+      <ModalConfirmarMovimiento bombero_id={m.bombero_id} destino_cuadrilla_id={m.destino_cuadrilla_id} />
     {/if}
   {/key}
 {/if}

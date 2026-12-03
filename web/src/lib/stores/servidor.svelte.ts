@@ -9,7 +9,7 @@
 //   antiguos. Al volver, el SSE retoma con Last-Event-ID (o ?desde=) y trae lo pendiente o la foto.
 
 import { obtener, url } from '../api/cliente';
-import type { Cambios, Entidad, Foto, Parametros, Pulso, RespuestaEstado } from '../api/tipos';
+import type { Cambios, Entidad, EventoPantallas, Foto, Parametros, Pulso, RespuestaEstado, RolPantalla } from '../api/tipos';
 
 // Pulsos que se toleran sin mensajes antes de avisar. Con pulso_sse_s ≤ 2 s (config.py), el aviso
 // sale en ≤ 4 s más un tick, dentro de los 5 s de SIS-INT-04.
@@ -28,6 +28,7 @@ export const servidor = $state({
   instancia: '',
   seq: 0,
   entidades: {} as Record<string, Entidad>,
+  pantallasSecundarias: 0,
   conexion: 'conectando' as Conexion,
   // Hora del servidor (ms) del último mensaje recibido: "hace X s" del aviso de SIS-INT-04.
   ultimoMensaje: 0,
@@ -42,6 +43,7 @@ let fuente: EventSource | null = null;
 let reintento: ReturnType<typeof setTimeout> | null = null;
 let tick: ReturnType<typeof setInterval> | null = null;
 let recargando = false;
+let rolFlujo: RolPantalla = 'principal';
 
 function ahoraEstimado(): number {
   return base.servidorMs + (performance.now() - base.localMs);
@@ -78,6 +80,7 @@ async function cargarEstado(): Promise<boolean> {
     const e = await obtener<RespuestaEstado>('/api/estado');
     servidor.demo = e.demo;
     servidor.parametros = e.parametros;
+    servidor.pantallasSecundarias = e.pantallas_secundarias ?? 0;
     aplicarFoto(e);
     servidor.cargado = true;
     return true;
@@ -101,7 +104,7 @@ function abrirFlujo(): void {
   fuente?.close();
   // Un EventSource nuevo no manda Last-Event-ID: el último id va en ?desde=. Los reintentos
   // automáticos del navegador sí lo mandan, y el servidor lo prefiere.
-  const es = new EventSource(url(`/api/eventos?desde=${encodeURIComponent(ultimoId())}`));
+  const es = new EventSource(url(`/api/eventos?desde=${encodeURIComponent(ultimoId())}&pantalla=${rolFlujo}`));
   fuente = es;
   es.addEventListener('foto', (m) => {
     const f = JSON.parse((m as MessageEvent).data) as Foto;
@@ -122,8 +125,15 @@ function abrirFlujo(): void {
     servidor.seq = c.seq;
     sincronizar(c.ahora);
   });
+  es.addEventListener('pantallas', (m) => {
+    const ev = JSON.parse((m as MessageEvent).data) as EventoPantallas;
+    servidor.pantallasSecundarias = ev.pantallas_secundarias;
+  });
   es.addEventListener('pulso', (m) => {
     const p = JSON.parse((m as MessageEvent).data) as Pulso;
+    if (typeof p.pantallas_secundarias === 'number') {
+      servidor.pantallasSecundarias = p.pantallas_secundarias;
+    }
     // El pulso puede adelantarse a un cambio que ya viene en camino: solo si sigue faltando un
     // momento después se pide la foto completa.
     if (p.instancia === servidor.instancia && p.seq > servidor.seq) {
@@ -154,11 +164,18 @@ function programarReintento(): void {
   }, REINTENTO_MS);
 }
 
-export async function conectar(): Promise<void> {
+export async function conectar(rol: RolPantalla = 'principal'): Promise<void> {
+  rolFlujo = rol;
   if (tick) return;
   tick = setInterval(avanzar, TICK_MS);
   if (await cargarEstado()) abrirFlujo();
   else programarReintento();
+}
+
+export function sincronizarRolSSE(rol: RolPantalla): void {
+  if (rol === rolFlujo) return;
+  rolFlujo = rol;
+  if (servidor.cargado) abrirFlujo();
 }
 
 export function segundosDesde(iso: string | null | undefined, ahora: number = reloj.ahora): number | null {

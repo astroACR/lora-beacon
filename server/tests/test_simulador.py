@@ -244,3 +244,20 @@ async def test_d48_escenario_sin_incidente(bd):
     assert inc is None and pr.foto.incidente is None
     (v,) = pr.foto.alarmas
     assert v.alarma.incidente_id is None and v.alarma.dispositivo_id == "LB-06"
+
+
+async def test_escena_penaflor_ubica_pm_y_bomberos_en_pelvin(bd):
+    sim, pr, reloj, _ = await demo(bd, escena="penaflor")
+    foto = pr.foto
+    assert foto.incidente is not None
+    assert foto.incidente.nombre == "Forestal · Sector Pelvín, Peñaflor"
+    gw = next(n for n in foto.infraestructura if n.dispositivo_id == "GW-01")
+    assert gw.nodo is not None and gw.nodo.posicion is not None
+    # Dentro del recuadro de Peñaflor (-70.96, -33.66, -70.82, -33.56), sector Pelvín (~-33.608, -70.920)
+    assert -33.62 <= gw.nodo.posicion.lat <= -33.59
+    assert -70.94 <= gw.nodo.posicion.lon <= -70.90
+
+
+def test_escena_desconocida_falla():
+    with pytest.raises(ValueError, match="escena"):
+        Simulador(PARAMS, T_FOTO, escena="no-existe")

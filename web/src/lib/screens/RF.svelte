@@ -17,7 +17,7 @@
 </script>
 
 <div class="h-screen overflow-hidden flex flex-col bg-lienzo" data-testid="pantalla-rf">
-  <TopBar {oncambiarperfil} vista="rf" oncambiarvista={irOperativa} />
+  <TopBar {oncambiarperfil} vista="rf" />
   <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 shrink-0">
     <PilaMayday />
   </div>

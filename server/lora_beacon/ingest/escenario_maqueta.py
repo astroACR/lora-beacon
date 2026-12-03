@@ -132,6 +132,35 @@ NO_IDENTIFICADO_NODE_ID = 0x0BAD_CAFE
 NO_IDENTIFICADO_UTM = _aqui(345_190, 6_312_500)
 
 
+@dataclass(frozen=True)
+class EscenaDemo:
+    """Ubicación y nombre del incidente de una escena del modo --demo."""
+
+    clave: str
+    nombre_incidente: str
+    pm_utm: tuple[float, float]
+    altitud_m: float
+
+
+ESCENA_POR_DEFECTO = "padre-hurtado"
+
+ESCENAS_DEMO: dict[str, EscenaDemo] = {
+    "padre-hurtado": EscenaDemo(
+        clave="padre-hurtado",
+        nombre_incidente=NOMBRE_INCIDENTE,
+        pm_utm=PM_UTM,
+        altitud_m=ALTITUD_M,
+    ),
+    # Sector Pelvín / cerros al poniente de Peñaflor (~-33.608, -70.920): interfaz forestal con cerros y quebradas.
+    "penaflor": EscenaDemo(
+        clave="penaflor",
+        nombre_incidente="Forestal · Sector Pelvín, Peñaflor",
+        pm_utm=(321_870.0, 6_279_650.0),
+        altitud_m=390.0,
+    ),
+}
+
+
 def node_id_de(etiqueta: str) -> int:
     """node_id ficticio y estable por etiqueta: LB-nn → 0x1B0000nn, REP-nn → 0x1B0001nn, GW → 0x1B000201."""
     prefijo, numero = etiqueta.split("-")

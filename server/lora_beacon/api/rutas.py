@@ -141,7 +141,12 @@ def instalar_errores(app: FastAPI) -> None:
 def estado(request: Request) -> dict[str, Any]:
     """Foto completa (entidades) con su seq (B4)."""
     ctx = contexto(request)
-    return {**ctx.difusor.foto(), "demo": ctx.demo, "parametros": parametros_interfaz(ctx.parametros)}
+    return {
+        **ctx.difusor.foto(),
+        "demo": ctx.demo,
+        "parametros": parametros_interfaz(ctx.parametros),
+        "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
+    }
 
 
 def _salud(ctx: Contexto) -> dict[str, Any]:
@@ -168,23 +173,39 @@ def _salud(ctx: Contexto) -> dict[str, Any]:
 def salud(request: Request) -> dict[str, Any]:
     """Enlace gateway–servidor (SIS-INT-03): conectado y segundos desde el último paquete."""
     ctx = contexto(request)
-    return {**_salud(ctx), "seq": ctx.difusor.seq, "clientes_sse": ctx.difusor.clientes}
+    return {
+        **_salud(ctx),
+        "seq": ctx.difusor.seq,
+        "clientes_sse": ctx.difusor.clientes,
+        "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
+    }
 
 
 @router.get("/eventos")
 def eventos(
     request: Request,
     desde: str | None = None,
+    pantalla: str = "principal",
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
 ) -> StreamingResponse:
     """SSE: cambios con `id: <instancia>:<seq>`; con Last-Event-ID (o `?desde=`) reenvía lo pendiente."""
     ctx = contexto(request)
 
     def pulso() -> dict[str, Any]:
-        return {"seq": ctx.difusor.seq, "instancia": ctx.difusor.instancia, "salud": _salud(ctx)}
+        return {
+            "seq": ctx.difusor.seq,
+            "instancia": ctx.difusor.instancia,
+            "salud": _salud(ctx),
+            "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
+        }
 
     return StreamingResponse(
-        ctx.difusor.flujo(last_event_id or desde, pulso_s=ctx.parametros.servidor.pulso_sse_s, pulso=pulso),
+        ctx.difusor.flujo(
+            last_event_id or desde,
+            pulso_s=ctx.parametros.servidor.pulso_sse_s,
+            pulso=pulso,
+            pantalla=pantalla,
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

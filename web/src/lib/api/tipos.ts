@@ -3,6 +3,7 @@
 // motor (SW-CON-03). Las horas son ISO 8601 con desfase (hora local del servidor).
 
 export type Perfil = 'ci' | 'ayudante_general' | 'operador_rf';
+export type RolPantalla = 'principal' | 'secundaria';
 
 export type EstadoBombero =
   | 'mayday'
@@ -297,6 +298,7 @@ export interface Foto {
 export interface RespuestaEstado extends Foto {
   demo: boolean;
   parametros: Parametros;
+  pantallas_secundarias?: number;
 }
 
 export interface Cambios {
@@ -311,4 +313,10 @@ export interface Pulso {
   seq: number;
   instancia: string;
   salud: { ahora: string };
+  pantallas_secundarias?: number;
+}
+
+export interface EventoPantallas {
+  pantallas_secundarias: number;
+  clientes_sse: number;
 }

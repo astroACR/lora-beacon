@@ -90,9 +90,15 @@ class Simulador:
         reloj: Reloj | None = None,
         semilla: int = 1,
         con_incidente: bool = True,
+        escena: str = esc.ESCENA_POR_DEFECTO,
     ) -> None:
         if t0.utcoffset() is None:
             raise ValueError("t0 debe traer zona horaria")
+        if escena not in esc.ESCENAS_DEMO:
+            raise ValueError(f"escena desconocida: {escena!r}")
+        self._escena_cfg = esc.ESCENAS_DEMO[escena]
+        self._dx = self._escena_cfg.pm_utm[0] - esc.PM_UTM[0]
+        self._dy = self._escena_cfg.pm_utm[1] - esc.PM_UTM[1]
         self._e = parametros.estados
         self._zona = parametros.geo.zona_utm
         self._norte = parametros.geo.hemisferio == "N"
@@ -114,6 +120,10 @@ class Simulador:
     def _s(self, segundos: float) -> timedelta:
         return timedelta(seconds=segundos)
 
+    def _mover(self, utm_xy: tuple[float, float]) -> tuple[float, float]:
+        """Desplaza una coordenada de la maqueta al puesto de mando de la escena activa."""
+        return (utm_xy[0] + self._dx, utm_xy[1] + self._dy)
+
     def _crear_escenario(self) -> None:
         salida = {c.codigo: self._t0 - self._s(c.desplegada_s) for c in esc.CUADRILLAS}
         for b in esc.BOMBEROS:
@@ -121,12 +131,13 @@ class Simulador:
             self._activar(n, self._enlace, latido_hace_s=b.latido_hace_s)
         for i in esc.INFRAESTRUCTURA:
             gateway = i.tipo == "gateway"
+            pos = self._mover(i.utm)
             n = _Nodo(
                 etiqueta=i.etiqueta,
                 node_id=esc.node_id_de(i.etiqueta),
                 modo=Modo.GATEWAY if gateway else Modo.REPETIDOR,
-                base=i.utm,
-                pm=i.utm,
+                base=pos,
+                pm=pos,
                 salida=None,
                 patrulla_m=0,
                 bat0=i.bat_pct,
@@ -154,12 +165,13 @@ class Simulador:
         n.silencio_desde = self._t0 - self._s(b.latido_hace_s - 1)
 
     def _nodo_bombero(self, b: esc.BomberoSim, salida: datetime | None) -> _Nodo:
+        pos = self._mover(b.utm)
         n = _Nodo(
             etiqueta=b.etiqueta,
             node_id=esc.node_id_de(b.etiqueta),
             modo=Modo.WEARABLE,
-            base=b.utm,
-            pm=esc.PM_UTM if salida is not None else b.utm,
+            base=pos,
+            pm=self._escena_cfg.pm_utm if salida is not None else pos,
             salida=salida,
             patrulla_m=b.patrulla_m,
             bat0=b.bat_pct,
@@ -323,7 +335,7 @@ class Simulador:
             if hypot(e - ue, nn - un) <= self._e.d_mov_m and transcurrido < self._e.t_reposo_s:
                 return None
         n.ultima_pos = (e, nn, t)
-        return self._evento(n, TipoEvento.POS, t, posicion=True, alt_m=esc.ALTITUD_M)
+        return self._evento(n, TipoEvento.POS, t, posicion=True, alt_m=self._escena_cfg.altitud_m)
 
     # --- Fuente de eventos ----------------------------------------------------------------
 
@@ -374,7 +386,7 @@ class Simulador:
                 return None
             inc = await incidentes.abrir(
                 tx,
-                nombre=esc.NOMBRE_INCIDENTE,
+                nombre=self._escena_cfg.nombre_incidente,
                 tipo=esc.TIPO_INCIDENTE,
                 modo_sombra=esc.MODO_SOMBRA,
                 t_zona_min=esc.T_ZONA_MIN,
@@ -488,12 +500,13 @@ class Simulador:
         """Un node_id que no está registrado empieza a reportar (D47)."""
         nid = esc.NO_IDENTIFICADO_NODE_ID
         if nid not in self._nodos:
+            pos_no_id = self._mover(esc.NO_IDENTIFICADO_UTM)
             n = _Nodo(
                 etiqueta=None,
                 node_id=nid,
                 modo=Modo.WEARABLE,
-                base=esc.NO_IDENTIFICADO_UTM,
-                pm=esc.NO_IDENTIFICADO_UTM,
+                base=pos_no_id,
+                pm=pos_no_id,
                 salida=None,
                 patrulla_m=10,
                 bat0=55,

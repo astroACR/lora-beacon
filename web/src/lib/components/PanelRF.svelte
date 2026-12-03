@@ -167,7 +167,7 @@
   }
 </script>
 
-<div class="space-y-5" data-testid="panel-rf">
+<div class="space-y-5 @container" data-testid="panel-rf">
   {#if !compacto}
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -183,8 +183,8 @@
   {/if}
 
   <!-- A16: Uso del canal LoRa vs U_canal + A15: Clima en el Puesto de Mando -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <section class="lg:col-span-2 bg-superficie border border-suave rounded-xl p-4 space-y-2.5" data-testid="rf-uso-canal">
+  <div class="grid grid-cols-1 @[760px]:grid-cols-3 gap-4">
+    <section class="@[760px]:col-span-2 bg-superficie border border-suave rounded-xl p-4 space-y-2.5" data-testid="rf-uso-canal">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm font-bold text-primario">Uso del Canal LoRa (Umbral máximo U_canal: {uCanal}%)</span>
         {#if canalResumen.channelUtil !== null}
@@ -256,11 +256,11 @@
   </div>
 
   <!-- A17 / D46 / D76 / D86 / A23: Infraestructura (Gateway + PM y Repetidores) -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+  <div class="grid grid-cols-1 @[760px]:grid-cols-3 gap-4">
     <!-- Gateway & Puesto de Mando -->
     <div class="bg-superficie border border-suave rounded-xl p-4 flex flex-col justify-between gap-3" data-testid="rf-card-gateway">
       <div>
-        <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="text-xs font-bold uppercase tracking-wider text-secundario">Infraestructura · USB Datos</span>
           <span
             class="px-2 py-0.5 rounded text-xs font-bold {enlace?.conectado
@@ -302,7 +302,7 @@
     {#each repetidores as rep (rep.dispositivo_id)}
       <div class="bg-superficie border border-suave rounded-xl p-4 flex flex-col justify-between gap-3" data-testid="rf-card-repetidor" data-equipo={rep.dispositivo_id}>
         <div>
-          <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <span class="text-xs font-bold uppercase tracking-wider text-secundario">Infraestructura · Sin USB</span>
             <span class="px-2 py-0.5 rounded text-xs font-bold bg-superficie-alt text-primario border border-suave">
               {etiquetaModo(rep.modo).toUpperCase()}

@@ -12,7 +12,9 @@ export type Modal =
   | { tipo: 'clima' } // A15, SW-UI-11
   | { tipo: 'pm'; lat?: number; lon?: number } // D76, D86, Q11
   | { tipo: 'infra_pos'; dispositivo_id: string; lat?: number; lon?: number } // D46, A17
-  | { tipo: 'cerrar_incidente' }; // D49, D59
+  | { tipo: 'cerrar_incidente' } // D49, D59
+  | { tipo: 'mover_bombero'; bombero_id: number } // D89
+  | { tipo: 'confirmar_movimiento'; bombero_id: number; destino_cuadrilla_id: number | null }; // D89
 
 export type DestinoMapa = { tipo: 'pm' } | { tipo: 'infra_pos'; dispositivo_id: string };
 

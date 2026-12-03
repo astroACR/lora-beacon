@@ -26,9 +26,16 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from .entidades import Entidad, hora
+
+RolPantalla = Literal["principal", "secundaria"]
+
+
+def normalizar_pantalla(valor: str | None) -> RolPantalla:
+    """Rol de pantalla para el SSE: solo reconoce 'principal' o 'secundaria'."""
+    return "secundaria" if valor == "secundaria" else "principal"
 
 # Mensajes que se guardan para reenviar a un cliente que se reconecta. No es un parámetro del
 # sistema: si un cliente estuvo fuera más tiempo del que cubren, recibe la foto completa. En el modo
@@ -44,13 +51,14 @@ REINTENTO_MS = 1000
 
 @dataclass(frozen=True)
 class Mensaje:
-    seq: int
-    evento: str  # "cambios"
+    seq: int | None
+    evento: str  # "cambios" (con seq) o control sin seq (ej. "pantallas")
     datos: dict[str, Any]
 
 
 @dataclass(eq=False)  # identidad como hash: cada cliente es una suscripción distinta
 class Suscripcion:
+    pantalla: RolPantalla = "principal"
     cola: asyncio.Queue[Mensaje] = field(default_factory=lambda: asyncio.Queue(COLA_POR_CLIENTE))
     desbordada: bool = False
 
@@ -82,13 +90,25 @@ class Difusor:
             {"seq": self.seq, "instancia": self.instancia, "ahora": hora(ahora), "upsert": upsert, "quitar": quitar},
         )
         self._historial.append(m)
+        self._difundir(m)
+        return m
+
+    def _difundir(self, m: Mensaje) -> None:
         for s in list(self._suscripciones):
             try:
                 s.cola.put_nowait(m)
             except asyncio.QueueFull:
                 s.desbordada = True
                 self._suscripciones.discard(s)
-        return m
+
+    def _emitir_pantallas(self) -> None:
+        self._difundir(
+            Mensaje(
+                None,
+                "pantallas",
+                {"pantallas_secundarias": self.pantallas_secundarias, "clientes_sse": self.clientes},
+            )
+        )
 
     def foto(self) -> dict[str, Any]:
         """El estado completo publicado hasta ahora, con su seq."""
@@ -115,17 +135,27 @@ class Difusor:
             return None  # el historial ya no cubre todo lo pendiente
         return [m for m in self._historial if m.seq > seq]
 
-    def suscribir(self) -> Suscripcion:
-        s = Suscripcion()
+    def suscribir(self, pantalla: str | None = "principal") -> Suscripcion:
+        antes = self.pantallas_secundarias
+        s = Suscripcion(pantalla=normalizar_pantalla(pantalla))
         self._suscripciones.add(s)
+        if self.pantallas_secundarias != antes:
+            self._emitir_pantallas()
         return s
 
     def desuscribir(self, s: Suscripcion) -> None:
+        antes = self.pantallas_secundarias
         self._suscripciones.discard(s)
+        if self.pantallas_secundarias != antes:
+            self._emitir_pantallas()
 
     @property
     def clientes(self) -> int:
         return len(self._suscripciones)
+
+    @property
+    def pantallas_secundarias(self) -> int:
+        return sum(1 for s in self._suscripciones if s.pantalla == "secundaria")
 
     # --- Formato SSE (text/event-stream) --------------------------------------------------
 
@@ -137,11 +167,16 @@ class Difusor:
         return "\n".join(lineas) + "\n\n"
 
     async def flujo(
-        self, ultimo_id: str | None, *, pulso_s: float, pulso: Callable[[], dict[str, Any]]
+        self,
+        ultimo_id: str | None,
+        *,
+        pulso_s: float,
+        pulso: Callable[[], dict[str, Any]],
+        pantalla: str | None = "principal",
     ) -> AsyncIterator[str]:
         """El flujo SSE de un cliente: lo pendiente (o la foto) y después cada mensaje nuevo, con un
         pulso cada `pulso_s` segundos."""
-        s = self.suscribir()
+        s = self.suscribir(pantalla)
         try:
             # Entre suscribir y calcular lo pendiente no hay esperas: ningún mensaje queda entre medio.
             pendientes = self.pendientes(ultimo_id)
@@ -150,7 +185,9 @@ class Difusor:
             if pendientes is None:
                 inicio.append(self._evento("foto", self.foto(), self._id(self.seq)))
             else:
-                inicio += [self._evento(m.evento, m.datos, self._id(m.seq)) for m in pendientes]
+                inicio += [
+                    self._evento(m.evento, m.datos, None if m.seq is None else self._id(m.seq)) for m in pendientes
+                ]
             inicio.append(self._evento("pulso", pulso()))
             for texto in inicio:
                 yield texto
@@ -164,6 +201,9 @@ class Difusor:
                 except TimeoutError:
                     yield self._evento("pulso", pulso())
                     proximo_pulso = bucle.time() + pulso_s
+                    continue
+                if m.seq is None:
+                    yield self._evento(m.evento, m.datos)
                     continue
                 if m.seq <= enviado:
                     continue

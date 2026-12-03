@@ -12,11 +12,13 @@
   import Toasts from './lib/components/Toasts.svelte';
   import { plataforma } from './lib/plataforma';
   import Closed from './lib/screens/Closed.svelte';
+  import Cuadrillas from './lib/screens/Cuadrillas.svelte';
   import Operational from './lib/screens/Operational.svelte';
   import Prelink from './lib/screens/Prelink.svelte';
   import Profile from './lib/screens/Profile.svelte';
   import RF from './lib/screens/RF.svelte';
-  import { conectar, servidor } from './lib/stores/servidor.svelte';
+  import Secundaria from './lib/screens/Secundaria.svelte';
+  import { conectar, servidor, sincronizarRolSSE } from './lib/stores/servidor.svelte';
   import { limpiarCerrado, sesion } from './lib/stores/sesion.svelte';
   import { avisar } from './lib/stores/toasts.svelte';
   import { alarmasOrdenadas, incidente, salud } from './lib/vista';
@@ -26,7 +28,11 @@
   });
 
   onMount(() => {
-    void conectar();
+    void conectar(sesion.rolPantalla);
+  });
+
+  $effect(() => {
+    sincronizarRolSSE(sesion.rolPantalla);
   });
 
   const inc = $derived(incidente(servidor.entidades));
@@ -34,6 +40,8 @@
     if (!sesion.perfil || sesion.pantalla === 'perfil') return 'perfil';
     if (!servidor.cargado) return 'cargando';
     if (sesion.pantalla === 'cerrado' && !inc && sesion.incidenteCerradoId !== null) return 'cerrado';
+    if (inc && sesion.rolPantalla === 'secundaria') return 'secundaria';
+    if (inc && sesion.pantalla === 'cuadrillas') return 'cuadrillas';
     if (inc && sesion.pantalla === 'rf') return 'rf';
     if (inc && (sesion.pantalla === 'operativa' || sesion.pantalla === 'cerrado')) return 'operativa';
     return 'enlace';
@@ -41,20 +49,31 @@
 
   // Sin incidente abierto se queda en el enlace previo (salvo en pantalla de incidente cerrado).
   $effect(() => {
-    if (pantalla === 'enlace' && (sesion.pantalla === 'operativa' || sesion.pantalla === 'rf')) sesion.pantalla = 'enlace';
+    if (pantalla === 'enlace' && (sesion.pantalla === 'operativa' || sesion.pantalla === 'cuadrillas' || sesion.pantalla === 'rf')) {
+      sesion.pantalla = 'enlace';
+    }
   });
 
-  // --- Sonido del mayday (SW-UI-09, D45) ---------------------------------------------------
+  // Si hay una Pantalla 2 activa, Pantalla 1 permanece bloqueada en el mapa principal (D89).
+  $effect(() => {
+    if (inc && sesion.rolPantalla === 'principal' && servidor.pantallasSecundarias > 0 && (sesion.pantalla === 'cuadrillas' || sesion.pantalla === 'rf')) {
+      sesion.pantalla = 'operativa';
+    }
+  });
+
+  // --- Sonido del mayday (SW-UI-09, D45, D89) ----------------------------------------------
   // Beep inmediato con cada mayday nuevo y cada INTERVALO mientras haya alguno activo sin reconocer;
-  // un patrón distinto cuando el bombero cancela. Sin audio desbloqueado, no suena nada: en la
-  // laptop se desbloquea al elegir el perfil o, tras recargar, con el chip o el primer toque.
+  // un patrón distinto cuando el bombero cancela. En modo 2 pantallas, el sonido corre solo en
+  // Pantalla 1 para evitar doble beep o eco entre equipos (D89).
   let previos = new Map<number, EstadoAlarma>();
   const alarmas = $derived(alarmasOrdenadas(servidor.entidades));
   $effect(() => {
     const activas = alarmas.filter((a) => a.estado === 'activa');
     const nueva = activas.some((a) => previos.get(a.id) !== 'activa');
     const cancelada = alarmas.some((a) => a.estado === 'cancelada' && previos.has(a.id) && previos.get(a.id) !== 'cancelada');
-    if (sonido.desbloqueado) {
+    if (sesion.rolPantalla === 'secundaria') {
+      detenerBucle();
+    } else if (sonido.desbloqueado) {
       if (cancelada) beepCancelacion();
       if (activas.length === 0) detenerBucle();
       else if (nueva || !enBucle()) iniciarBucle();
@@ -107,6 +126,10 @@
     oncambiarperfil={cambiarPerfil}
     oniniciar={() => (sesion.pantalla = sesion.perfil === 'operador_rf' ? 'rf' : 'operativa')}
   />
+{:else if pantalla === 'secundaria'}
+  <Secundaria oncambiarperfil={cambiarPerfil} />
+{:else if pantalla === 'cuadrillas'}
+  <Cuadrillas oncambiarperfil={cambiarPerfil} />
 {:else if pantalla === 'rf'}
   <RF oncambiarperfil={cambiarPerfil} />
 {:else}

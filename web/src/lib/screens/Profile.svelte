@@ -9,7 +9,7 @@
   import PilaMayday from '../components/PilaMayday.svelte';
   import { horaServidor } from '../formato';
   import { servidor } from '../stores/servidor.svelte';
-  import { cambiarTema, elegirPerfil, sesion } from '../stores/sesion.svelte';
+  import { cambiarTema, elegirPerfil, fijarRolPantalla, sesion } from '../stores/sesion.svelte';
   import { incidente } from '../vista';
 
   const inc = $derived(incidente(servidor.entidades));
@@ -40,7 +40,7 @@
 
   function entrar(p: Perfil): void {
     desbloquear(); // el toque que elige el perfil habilita el audio (SW-UI-09)
-    elegirPerfil(p, inc !== null);
+    elegirPerfil(p, inc !== null, sesion.rolPantalla);
   }
 </script>
 
@@ -81,6 +81,33 @@
           <p class="font-bold text-sm text-primario">Sin incidente abierto</p>
           <p class="text-xs text-secundario">Al entrar abres el incidente y pasas por el enlace previo obligatorio de wearables.</p>
         {/if}
+      </div>
+
+      <div class="mb-5 p-3 rounded-xl bg-superficie-alt border border-suave space-y-2" data-testid="selector-rol-pantalla">
+        <div class="text-xs font-bold uppercase tracking-wider text-secundario">Rol de esta pantalla (D89):</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="btn-base text-xs justify-start px-3 {sesion.rolPantalla === 'principal' ? 'btn-primario' : 'btn-secundario'}"
+            onclick={() => fijarRolPantalla('principal')}
+            aria-pressed={sesion.rolPantalla === 'principal'}
+            data-testid="rol-pantalla-principal"
+          >
+            Pantalla 1 · Mapa principal (Default)
+          </button>
+          <button
+            type="button"
+            class="btn-base text-xs justify-start px-3 {sesion.rolPantalla === 'secundaria' ? 'btn-primario' : 'btn-secundario'}"
+            onclick={() => fijarRolPantalla('secundaria')}
+            aria-pressed={sesion.rolPantalla === 'secundaria'}
+            data-testid="rol-pantalla-secundaria"
+          >
+            Pantalla 2 · Personal y RF
+          </button>
+        </div>
+        <p class="text-xs text-secundario">
+          En 1 pantalla usas todos los paneles desde Pantalla 1. Si conectas una Pantalla 2, el mapa principal se expande solo.
+        </p>
       </div>
 
       <div class="space-y-3">

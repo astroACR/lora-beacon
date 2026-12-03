@@ -80,3 +80,10 @@ def test_a18_modo_demo_siembra_el_escenario_de_la_maqueta(tmp_path):
 def test_a18_modo_demo_necesita_una_bd(tmp_path):
     with pytest.raises(ValueError, match="demo"):
         crear_app(config.cargar(), tmp_path, demo=True)
+
+
+def test_escena_penaflor_en_crear_app(tmp_path):
+    with TestClient(crear_app(config.cargar(), tmp_path, ruta_bd=tmp_path / "demo.db", demo=True, escena="penaflor")) as cliente:
+        foto = cliente.app.state.procesador.foto
+        assert foto.incidente is not None
+        assert foto.incidente.nombre == "Forestal · Sector Pelvín, Peñaflor"

@@ -20,7 +20,7 @@
   import { abrirModal, cancelarSeleccionMapa, completarSeleccionMapa, seleccionMapa } from '../stores/modal.svelte';
   import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { sesion } from '../stores/sesion.svelte';
+  import { alternarListaManual, resetearListaManual, sesion } from '../stores/sesion.svelte';
   import { bomberos, climaActual, gateway, incidente, nodos, pmActual } from '../vista';
 
   interface Props {
@@ -33,6 +33,27 @@
   const gw = $derived(gateway(servidor.entidades));
   const pm = $derived(pmActual(servidor.entidades));
   const clima = $derived(climaActual(servidor.entidades));
+  const p2Conectada = $derived(servidor.pantallasSecundarias > 0);
+  const mostrarLista = $derived(sesion.listaManual !== null ? sesion.listaManual : !p2Conectada);
+
+  // Cuando Pantalla 2 se conecta o desconecta, limpiamos cualquier anulación manual para aplicar el
+  // comportamiento automático (expandir mapa en 2 pantallas, o volver al default de 1 pantalla).
+  let p2Previo: boolean | null = null;
+  $effect(() => {
+    const actual = p2Conectada;
+    if (p2Previo !== null && actual !== p2Previo) {
+      resetearListaManual();
+    }
+    p2Previo = actual;
+  });
+
+  // Al mostrar u ocultar la lista lateral de 480 px, avisamos al contenedor para que MapLibre
+  // reajuste su lienzo al nuevo ancho disponible sin tocar Mapa.svelte.
+  $effect(() => {
+    void mostrarLista;
+    const id = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    return () => cancelAnimationFrame(id);
+  });
 
   const marcadores = $derived.by(() => {
     const r: Marcador[] = [];
@@ -136,7 +157,7 @@
 </script>
 
 <div class="flex flex-col bg-lienzo min-h-screen lg:h-screen lg:overflow-hidden" data-testid="pantalla-operativa">
-  <TopBar {oncambiarperfil} vista="operativa" oncambiarvista={() => (sesion.pantalla = 'rf')} />
+  <TopBar {oncambiarperfil} vista="operativa" mostrarListaActual={mostrarLista} />
   <main class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
     <div class="flex-1 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto" data-testid="columna-mapa">
       <PilaMayday />
@@ -165,6 +186,22 @@
             {#if antiguos}
               <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-alerta-fondo border-2 border-alerta text-alerta-texto" data-testid="datos-antiguos">
                 Datos antiguos · último dato del servidor hace {Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000))} s
+              </span>
+            {/if}
+            {#if p2Conectada && !mostrarLista}
+              <span
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-superficie/95 border border-accion text-primario flex items-center gap-2 shadow-sm"
+                data-testid="chip-mapa-expandido"
+              >
+                <span>Mapa expandido · Personal en P2</span>
+                <button
+                  type="button"
+                  class="underline font-bold text-accion cursor-pointer"
+                  onclick={() => alternarListaManual(false)}
+                  data-testid="btn-mostrar-lista-chip"
+                >
+                  Mostrar lista aquí
+                </button>
               </span>
             {/if}
             <!-- SW-UI-11, A15: condiciones actuales (clima manual) en el puesto de mando -->
@@ -216,6 +253,8 @@
       </Mapa>
       {#if servidor.demo}<BarraSimulador {enfocado} />{/if}
     </div>
-    <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
+    {#if mostrarLista}
+      <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
+    {/if}
   </main>
 </div>

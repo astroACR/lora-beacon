@@ -18,12 +18,14 @@ import asyncio
 import contextlib
 import logging
 import os
+import socket
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -34,6 +36,7 @@ from .api.difusion import Difusor, MonitorEnlace
 from .api.entidades import Serializador
 from .engine.foto import Foto, Transicion, transiciones
 from .engine.motor import ParamsMotor
+from .ingest import escenario_maqueta as esc
 from .ingest.modelo import EventoRadio
 from .ingest.procesador import LOTE_MAXIMO, Procesador
 from .ingest.simulador import Simulador
@@ -42,6 +45,13 @@ log = logging.getLogger("lora_beacon")
 
 # Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
 VARIABLE_DEMO = "LORA_BEACON_DEMO"
+VARIABLE_ESCENA = "LORA_BEACON_ESCENA"
+VARIABLE_LAN = "LORA_BEACON_LAN"
+
+REGEX_ORIGEN_LAN = (
+    r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
+    r"172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+)
 
 MENSAJE_SIN_COMPILAR = (
     "La interfaz no está compilada. Ejecuta `npm run build` en web/ "
@@ -77,6 +87,19 @@ def es_bd_demo(ruta: Path) -> bool:
     return ruta.parent == carpeta and ruta.suffix == ".db" and (ruta.stem == "demo" or ruta.stem.startswith("demo-"))
 
 
+def _ips_locales() -> list[str]:
+    """Direcciones IPv4 locales distintas de 127.0.0.1 para orientar al operador con --lan."""
+    ips: list[str] = []
+    try:
+        _, _, candidatos = socket.gethostbyname_ex(socket.gethostname())
+        for ip in candidatos:
+            if not ip.startswith("127.") and ip not in ips:
+                ips.append(ip)
+    except OSError:
+        pass
+    return ips
+
+
 def crear_app(
     parametros: config.Parametros,
     web_dist: Path = config.RUTA_WEB_DIST,
@@ -85,6 +108,8 @@ def crear_app(
     demo: bool = False,
     reloj: Callable[[], datetime] = ahora,
     ruta_mapas: Path = config.RUTA_MAPAS,
+    escena: str = esc.ESCENA_POR_DEFECTO,
+    lan: bool = False,
 ) -> FastAPI:
     """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0).
 
@@ -118,7 +143,7 @@ def crear_app(
                     ventana_pista_s=parametros.incidente.ventana_pista_s,
                 )
                 if demo:
-                    sim = Simulador(parametros, reloj())
+                    sim = Simulador(parametros, reloj(), escena=escena)
                     await sim.sembrar(app.state.bd)
                     historia = sim.eventos_hasta(sim.t0)
                     await procesador.iniciar()
@@ -169,6 +194,13 @@ def crear_app(
     app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
     app.state.ruta_mapas = ruta_mapas
+    if lan:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=REGEX_ORIGEN_LAN,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     rutas.instalar_errores(app)
     app.include_router(rutas.router)
     app.include_router(mapas.router)
@@ -190,10 +222,12 @@ def crear_app(
 
 def fabrica() -> FastAPI:
     """Para uvicorn --reload (desarrollo), que necesita importar la app por nombre."""
+    lan = os.environ.get(VARIABLE_LAN) == "1"
     if os.environ.get(VARIABLE_DEMO) == "1":
         borrar_bd(config.RUTA_BD_DEMO)
-        return crear_app(config.cargar(), ruta_bd=config.RUTA_BD_DEMO, demo=True)
-    return crear_app(config.cargar(), ruta_bd=config.RUTA_BD)
+        escena = os.environ.get(VARIABLE_ESCENA, esc.ESCENA_POR_DEFECTO)
+        return crear_app(config.cargar(), ruta_bd=config.RUTA_BD_DEMO, demo=True, escena=escena, lan=lan)
+    return crear_app(config.cargar(), ruta_bd=config.RUTA_BD, lan=lan)
 
 
 def cli() -> None:
@@ -209,23 +243,44 @@ def cli() -> None:
         help="DATOS SIMULADOS: escenario de la maqueta con el simulador como fuente, en data/demo.db "
         "(o en --bd data/demo-<nombre>.db); se recrea al arrancar",
     )
+    parser.add_argument(
+        "--escena",
+        choices=tuple(esc.ESCENAS_DEMO),
+        default=esc.ESCENA_POR_DEFECTO,
+        help=f"ubicación de la escena simulada con --demo (por defecto, {esc.ESCENA_POR_DEFECTO})",
+    )
     parser.add_argument("--puerto", type=int, default=None, help="sobrescribe [servidor].puerto")
     parser.add_argument("--mapas", type=Path, default=config.RUTA_MAPAS, help="carpeta de los mapas offline (por defecto, maps/)")
+    parser.add_argument(
+        "--lan",
+        action="store_true",
+        help="escucha en 0.0.0.0 con CORS para red local (D89: permite abrir Tablet + Laptop por WiFi local)",
+    )
     parser.add_argument(
         "--recargar",
         action="store_true",
         help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
     )
     args = parser.parse_args()
+    if args.escena != esc.ESCENA_POR_DEFECTO and not args.demo:
+        parser.error("--escena solo se usa con --demo")
     if args.demo and args.bd is not None and (args.recargar or not es_bd_demo(args.bd)):
         parser.error("--demo borra su BD al arrancar: con --bd solo acepta data/demo-<nombre>.db, y no con --recargar")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
     parametros = config.cargar(args.config)
-    host, puerto = parametros.servidor.host, args.puerto or parametros.servidor.puerto
+    host = "0.0.0.0" if args.lan else parametros.servidor.host
+    puerto = args.puerto or parametros.servidor.puerto
+    if args.lan:
+        ips = _ips_locales()
+        urls = ", ".join(f"http://{ip}:{puerto}" for ip in ips) if ips else f"http://<IP-de-esta-laptop>:{puerto}"
+        log.info("modo LAN activo (--lan): abre la tablet o segundo equipo en %s", urls)
     if args.recargar:
         if args.demo:
             os.environ[VARIABLE_DEMO] = "1"
+            os.environ[VARIABLE_ESCENA] = args.escena
+        if args.lan:
+            os.environ[VARIABLE_LAN] = "1"
         uvicorn.run(
             "lora_beacon.main:fabrica",
             factory=True,
@@ -238,9 +293,11 @@ def cli() -> None:
         if args.demo:
             ruta_demo = args.bd or config.RUTA_BD_DEMO
             borrar_bd(ruta_demo)
-            app = crear_app(parametros, args.web_dist, ruta_demo, demo=True, ruta_mapas=args.mapas)
+            app = crear_app(
+                parametros, args.web_dist, ruta_demo, demo=True, ruta_mapas=args.mapas, escena=args.escena, lan=args.lan
+            )
         else:
-            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD, ruta_mapas=args.mapas)
+            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD, ruta_mapas=args.mapas, lan=args.lan)
         uvicorn.run(app, host=host, port=puerto)
 
 

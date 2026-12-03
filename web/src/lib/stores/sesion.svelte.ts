@@ -5,14 +5,16 @@
 // * La pantalla la decide el servidor (A4): con un incidente abierto, la operativa; sin él, el
 //   enlace previo (SW-UI-07).
 
-import type { Perfil } from '../api/tipos';
+import type { Perfil, RolPantalla } from '../api/tipos';
 
 export type Tema = 'light' | 'dark';
-export type Pantalla = 'perfil' | 'enlace' | 'operativa' | 'rf' | 'cerrado';
+export type Pantalla = 'perfil' | 'enlace' | 'operativa' | 'cuadrillas' | 'rf' | 'cerrado';
+export type TabSecundaria = 'cuadrillas' | 'rf';
 
 const CLAVE_PERFIL = 'lb.perfil';
 const CLAVE_TEMA = 'lb.tema';
 const CLAVE_CERRADO = 'lb.cerrado';
+const CLAVE_ROL_PANTALLA = 'lb.rol_pantalla';
 const PERFILES: Perfil[] = ['ci', 'ayudante_general', 'operador_rf'];
 
 export const ETIQUETA_PERFIL: Record<Perfil, string> = {
@@ -48,12 +50,32 @@ function leerTema(): Tema {
   }
 }
 
+function leerRolPantalla(): RolPantalla {
+  try {
+    const p = new URLSearchParams(window.location.search).get('pantalla');
+    if (p === 'secundaria' || p === 'principal') {
+      sessionStorage.setItem(CLAVE_ROL_PANTALLA, p);
+      return p;
+    }
+    const g = sessionStorage.getItem(CLAVE_ROL_PANTALLA);
+    return g === 'secundaria' ? 'secundaria' : 'principal';
+  } catch {
+    return 'principal';
+  }
+}
+
 const perfilGuardado = leerPerfil();
 const cerradoGuardado = leerCerrado();
+const rolGuardado = leerRolPantalla();
 
 export const sesion = $state({
   perfil: perfilGuardado,
   tema: leerTema(),
+  rolPantalla: rolGuardado as RolPantalla,
+  secTab: (perfilGuardado === 'operador_rf' ? 'rf' : 'cuadrillas') as TabSecundaria,
+  vistaDivididaSec: false,
+  // Anulación manual de la lista lateral en Panel 1 (null = automático según Pantalla 2).
+  listaManual: null as boolean | null,
   // Con un perfil guardado (recarga), se intenta la operativa (o cerrado si quedó abierto).
   pantalla: (perfilGuardado ? (cerradoGuardado ? 'cerrado' : 'operativa') : 'perfil') as Pantalla,
   incidenteCerradoId: cerradoGuardado,
@@ -71,9 +93,11 @@ function guardarCerrado(id: number | null): void {
   }
 }
 
-export function elegirPerfil(perfil: Perfil, hayIncidente: boolean): void {
+export function elegirPerfil(perfil: Perfil, hayIncidente: boolean, rol?: RolPantalla): void {
   sesion.perfil = perfil;
   guardarCerrado(null);
+  if (rol) fijarRolPantalla(rol);
+  sesion.secTab = perfil === 'operador_rf' ? 'rf' : 'cuadrillas';
   // SW-UI-03: CI y ayudante abren en vista operativa; operador de RF en vista técnica RF.
   sesion.pantalla = hayIncidente ? (perfil === 'operador_rf' ? 'rf' : 'operativa') : 'enlace';
   try {
@@ -81,6 +105,27 @@ export function elegirPerfil(perfil: Perfil, hayIncidente: boolean): void {
   } catch {
     // Sin sessionStorage (modo privado estricto): el perfil vale hasta recargar.
   }
+}
+
+export function fijarRolPantalla(rol: RolPantalla): void {
+  sesion.rolPantalla = rol;
+  sesion.listaManual = null;
+  if (rol === 'secundaria' && sesion.pantalla === 'rf') {
+    sesion.secTab = 'rf';
+  }
+  try {
+    sessionStorage.setItem(CLAVE_ROL_PANTALLA, rol);
+  } catch {
+    // Sin sessionStorage: solo vale en memoria.
+  }
+}
+
+export function alternarListaManual(actualVisible: boolean): void {
+  sesion.listaManual = !actualVisible;
+}
+
+export function resetearListaManual(): void {
+  sesion.listaManual = null;
 }
 
 export function irACerrado(incidenteId: number): void {
