@@ -1,0 +1,26 @@
+# Inventario versionado de equipos LoRa Beacon (D27, D72, D79). SIN datos personales.
+#
+# Una fila por equipo: la etiqueta impresa en la carcasa, su tipo (wearable, rit, repetidor o
+# gateway), su node_id Meshtastic y la versión de hardware. El node_id va como "!xxxxxxxx"
+# (hexadecimal, igual que en la app de Meshtastic), como entero uint32 o vacío si aún no se conoce.
+#
+# El servidor lo importa al arrancar sin --demo (lora_beacon/ingest/inventario.py): da de alta las
+# etiquetas nuevas y, si cambió el node_id de un equipo (por ejemplo, al reflashear), conserva el
+# anterior en nodo_historial (D27). Volver a importarlo sin cambios no hace nada.
+#
+# Los node_id de estas filas son FICTICIOS y deterministas: los usa scripts/gateway_virtual.py
+# (ingesta sin hardware, T1.2). Al llegar el hardware real se reemplazan por los de cada equipo.
+etiqueta,tipo,node_id,hw_version
+LB-GW-01,gateway,!4c420001,heltec-v3
+LB-RP-01,repetidor,!4c420011,rak4631
+LB-RP-02,repetidor,!4c420012,rak4631
+LB-01,wearable,!4c420101,lb-wearable-v1
+LB-02,wearable,!4c420102,lb-wearable-v1
+LB-03,wearable,!4c420103,lb-wearable-v1
+LB-04,wearable,!4c420104,lb-wearable-v1
+LB-05,wearable,!4c420105,lb-wearable-v1
+LB-06,wearable,!4c420106,lb-wearable-v1
+LB-07,wearable,!4c420107,lb-wearable-v1
+LB-08,wearable,!4c420108,lb-wearable-v1
+LB-09,wearable,!4c420109,lb-wearable-v1
+LB-10,wearable,!4c42010a,lb-wearable-v1

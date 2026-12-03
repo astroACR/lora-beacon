@@ -5,10 +5,10 @@ Uso:
     uv run lora-beacon                # lee config/parametros.toml y abre data/lora_beacon.db
     uv run lora-beacon --config ruta.toml --bd ruta.db
     uv run lora-beacon --demo         # escenario simulado de la maqueta en data/demo.db (A18)
-    uv run lora-beacon --demo --bd data/demo-pw1.db   # otra BD demo (pruebas de la interfaz en paralelo)
-    uv run lora-beacon --mapas otra/carpeta            # mapas offline de otra carpeta (por defecto, maps/)
-
-Sin --demo todavía no hay fuente de eventos: el adaptador serie llega en P8.
+    uv run lora-beacon --serie COM5   # gateway Meshtastic por puerto serie (P8)
+    uv run lora-beacon --tcp 127.0.0.1:4403 --datos-simulados  # gateway virtual por TCP (T1.2)
+    uv run lora-beacon --tcp-simulado   # atajo para --tcp 127.0.0.1:4403 --datos-simulados
+    uv run lora-beacon --mapas otra/carpeta  # mapas offline de otra carpeta (por defecto, maps/)
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,16 +38,24 @@ from .api.entidades import Serializador
 from .engine.foto import Foto, Transicion, transiciones
 from .engine.motor import ParamsMotor
 from .ingest import escenario_maqueta as esc
+from .ingest.inventario import importar_inventario
 from .ingest.modelo import EventoRadio
 from .ingest.procesador import LOTE_MAXIMO, Procesador
+from .ingest.serial_meshtastic import PUERTO_TCP_DEFECTO, AdaptadorMeshtastic
 from .ingest.simulador import Simulador
 
 log = logging.getLogger("lora_beacon")
+
+RUTA_INVENTARIO = config.RAIZ_REPO / "config" / "nodos" / "inventario.csv"
 
 # Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
 VARIABLE_DEMO = "LORA_BEACON_DEMO"
 VARIABLE_ESCENA = "LORA_BEACON_ESCENA"
 VARIABLE_LAN = "LORA_BEACON_LAN"
+VARIABLE_SERIE = "LORA_BEACON_SERIE"
+VARIABLE_TCP = "LORA_BEACON_TCP"
+VARIABLE_INVENTARIO = "LORA_BEACON_INVENTARIO"
+VARIABLE_DATOS_SIMULADOS = "LORA_BEACON_DATOS_SIMULADOS"
 
 REGEX_ORIGEN_LAN = (
     r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
@@ -62,6 +71,26 @@ MENSAJE_SIN_COMPILAR = (
 def ahora() -> datetime:
     """Reloj del servidor: hora local con zona horaria (B3: "hora local del servidor")."""
     return datetime.now().astimezone()
+
+
+def parsear_tcp(texto: str) -> tuple[str, int]:
+    """Convierte `<host>` o `<host>:<puerto>` en `(host, puerto)` (por defecto 4403)."""
+    crudo = texto.strip()
+    if not crudo:
+        raise ValueError("la dirección --tcp no puede estar vacía")
+    if ":" in crudo:
+        host, puerto_txt = crudo.rsplit(":", 1)
+        host = host.strip()
+        if not host:
+            raise ValueError(f"falta el host en --tcp {texto!r}")
+        try:
+            puerto = int(puerto_txt)
+        except ValueError:
+            raise ValueError(f"puerto inválido en --tcp {texto!r}") from None
+        if not 1 <= puerto <= 65535:
+            raise ValueError(f"puerto fuera de rango en --tcp {texto!r}")
+        return host, puerto
+    return crudo, PUERTO_TCP_DEFECTO
 
 
 def registrar_transiciones(foto: Foto, cambios: list[Transicion]) -> None:
@@ -122,15 +151,29 @@ def crear_app(
     escena: str = esc.ESCENA_POR_DEFECTO,
     lan: bool = False,
     puerto_aviso: int | None = None,
+    serie: str | None = None,
+    tcp: tuple[str, int] | str | None = None,
+    ruta_inventario: Path | None = None,
+    datos_simulados: bool = False,
+    fabrica_meshtastic: Callable[[], Any] | None = None,
+    reconexion_s: float = 2.0,
 ) -> FastAPI:
     """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0).
 
     ruta_mapas: carpeta de los mapas offline (SW-UI-04); si no existe, la interfaz usa la grilla UTM.
 
     demo: siembra el escenario de la maqueta en `ruta_bd` (que debe estar vacía) y deja corriendo el
-    simulador como fuente de eventos (A18)."""
+    simulador como fuente de eventos (A18).
+
+    serie / tcp: fuente de eventos Meshtastic (mutuamente excluyentes entre sí y con `demo`)."""
+    fuentes_activas = sum(bool(x) for x in (demo, serie is not None, tcp is not None))
+    if fuentes_activas > 1:
+        raise ValueError("--demo, --serie y --tcp son mutuamente excluyentes")
     if demo and ruta_bd is None:
         raise ValueError("el modo demo necesita una BD")
+    if (serie is not None or tcp is not None) and ruta_bd is None:
+        raise ValueError("la fuente Meshtastic necesita una BD")
+    tcp_destino = parsear_tcp(tcp) if isinstance(tcp, str) else tcp
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
@@ -155,6 +198,7 @@ def crear_app(
                     periodo_evaluacion_s=parametros.servidor.periodo_evaluacion_s,
                     ventana_pista_s=parametros.incidente.ventana_pista_s,
                 )
+                nombre_fuente: str | None = None
                 if demo:
                     sim = Simulador(parametros, reloj(), escena=escena)
                     await sim.sembrar(app.state.bd)
@@ -166,15 +210,33 @@ def crear_app(
                     app.state.fuente = sim
                     tarea_fuente = asyncio.create_task(sim.ejecutar(cola), name="simulador")
                     tareas.append(tarea_fuente)
+                    nombre_fuente = "simulador"
                 else:
+                    if ruta_inventario is not None:
+                        await importar_inventario(app.state.bd, ruta_inventario, reloj())
                     await procesador.iniciar()
+                    if serie is not None or tcp_destino is not None:
+                        adaptador = AdaptadorMeshtastic(
+                            puerto_serie=serie,
+                            host_tcp=None if tcp_destino is None else tcp_destino[0],
+                            puerto_tcp=PUERTO_TCP_DEFECTO if tcp_destino is None else tcp_destino[1],
+                            reloj=reloj,
+                            fabrica=fabrica_meshtastic,
+                            reconexion_s=reconexion_s,
+                        )
+                        app.state.fuente = adaptador
+                        tarea_fuente = asyncio.create_task(adaptador.ejecutar(cola), name="meshtastic")
+                        tareas.append(tarea_fuente)
+                        nombre_fuente = "serie" if serie is not None else "tcp"
+                        if datos_simulados:
+                            log.info("fuente Meshtastic por %s (DATOS SIMULADOS)", adaptador.destino)
                 # Estado de partida en la consola; desde aquí se registran solo los cambios.
                 registrar_transiciones(procesador.foto, transiciones(None, procesador.foto))
                 procesador.al_cambiar = registrar_transiciones
 
                 # Difusión por SSE (B4): cada foto que compone el procesador se publica como cambios
                 # con su seq, junto con la salud del enlace con el gateway (SIS-INT-03).
-                monitor = MonitorEnlace("simulador" if demo else None, fuente_conectada)
+                monitor = MonitorEnlace(nombre_fuente, fuente_conectada)
                 difusor = Difusor()
                 serializador = Serializador(parametros)
 
@@ -192,6 +254,7 @@ def crear_app(
                     monitor=monitor,
                     reloj=reloj,
                     demo=demo,
+                    datos_simulados=demo or datos_simulados,
                 )
                 tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
             if lan:
@@ -238,6 +301,13 @@ def crear_app(
     return app
 
 
+def _inventario_desde_env() -> Path | None:
+    inv = os.environ.get(VARIABLE_INVENTARIO)
+    if inv:
+        return Path(inv)
+    return RUTA_INVENTARIO if RUTA_INVENTARIO.is_file() else None
+
+
 def fabrica() -> FastAPI:
     """Para uvicorn --reload (desarrollo), que necesita importar la app por nombre."""
     lan = os.environ.get(VARIABLE_LAN) == "1"
@@ -245,7 +315,15 @@ def fabrica() -> FastAPI:
         borrar_bd(config.RUTA_BD_DEMO)
         escena = os.environ.get(VARIABLE_ESCENA, esc.ESCENA_POR_DEFECTO)
         return crear_app(config.cargar(), ruta_bd=config.RUTA_BD_DEMO, demo=True, escena=escena, lan=lan)
-    return crear_app(config.cargar(), ruta_bd=config.RUTA_BD, lan=lan)
+    return crear_app(
+        config.cargar(),
+        ruta_bd=config.RUTA_BD,
+        lan=lan,
+        serie=os.environ.get(VARIABLE_SERIE) or None,
+        tcp=os.environ.get(VARIABLE_TCP) or None,
+        ruta_inventario=_inventario_desde_env(),
+        datos_simulados=os.environ.get(VARIABLE_DATOS_SIMULADOS) == "1",
+    )
 
 
 def cli() -> None:
@@ -255,11 +333,45 @@ def cli() -> None:
     parser.add_argument("--config", type=Path, default=config.RUTA_PARAMETROS, help="archivo de parámetros")
     parser.add_argument("--web-dist", type=Path, default=config.RUTA_WEB_DIST, help="interfaz compilada")
     parser.add_argument("--bd", type=Path, default=None, help="base de datos SQLite (por defecto, data/lora_beacon.db)")
-    parser.add_argument(
+
+    fuente_grupo = parser.add_mutually_exclusive_group()
+    fuente_grupo.add_argument(
         "--demo",
         action="store_true",
         help="DATOS SIMULADOS: escenario de la maqueta con el simulador como fuente, en data/demo.db "
         "(o en --bd data/demo-<nombre>.db); se recrea al arrancar",
+    )
+    fuente_grupo.add_argument(
+        "--serie",
+        metavar="PUERTO",
+        default=None,
+        help="puerto serie del gateway Meshtastic (por ejemplo COM5 o /dev/ttyACM0)",
+    )
+    fuente_grupo.add_argument(
+        "--tcp",
+        metavar="HOST[:PUERTO]",
+        default=None,
+        help=f"gateway Meshtastic por TCP (puerto por defecto {PUERTO_TCP_DEFECTO})",
+    )
+    fuente_grupo.add_argument(
+        "--tcp-simulado",
+        metavar="HOST[:PUERTO]",
+        nargs="?",
+        const=f"127.0.0.1:{PUERTO_TCP_DEFECTO}",
+        default=None,
+        help="equivale a --tcp HOST[:PUERTO] --datos-simulados (por defecto 127.0.0.1:4403)",
+    )
+
+    parser.add_argument(
+        "--inventario",
+        type=Path,
+        default=None,
+        help="CSV de inventario de equipos (por defecto config/nodos/inventario.csv si existe, sin --demo)",
+    )
+    parser.add_argument(
+        "--datos-simulados",
+        action="store_true",
+        help="marca el estado del servidor como DATOS SIMULADOS sin activar /api/demo/*",
     )
     parser.add_argument(
         "--escena",
@@ -280,10 +392,30 @@ def cli() -> None:
         help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
     )
     args = parser.parse_args()
+
+    tcp_arg = args.tcp or args.tcp_simulado
+    datos_simulados = bool(args.datos_simulados or args.tcp_simulado is not None)
+    try:
+        tcp_destino = None if tcp_arg is None else parsear_tcp(tcp_arg)
+    except ValueError as e:
+        parser.error(str(e))
+
     if args.escena != esc.ESCENA_POR_DEFECTO and not args.demo:
         parser.error("--escena solo se usa con --demo")
+    if args.demo and args.inventario is not None:
+        parser.error("--inventario no se usa con --demo")
     if args.demo and args.bd is not None and (args.recargar or not es_bd_demo(args.bd)):
         parser.error("--demo borra su BD al arrancar: con --bd solo acepta data/demo-<nombre>.db, y no con --recargar")
+
+    ruta_inventario: Path | None = None
+    if not args.demo:
+        if args.inventario is not None:
+            if not args.inventario.is_file():
+                parser.error(f"no existe el inventario: {args.inventario}")
+            ruta_inventario = args.inventario
+        elif RUTA_INVENTARIO.is_file():
+            ruta_inventario = RUTA_INVENTARIO
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
     parametros = config.cargar(args.config)
@@ -293,6 +425,14 @@ def cli() -> None:
         if args.demo:
             os.environ[VARIABLE_DEMO] = "1"
             os.environ[VARIABLE_ESCENA] = args.escena
+        if args.serie is not None:
+            os.environ[VARIABLE_SERIE] = args.serie
+        if tcp_destino is not None:
+            os.environ[VARIABLE_TCP] = f"{tcp_destino[0]}:{tcp_destino[1]}"
+        if ruta_inventario is not None:
+            os.environ[VARIABLE_INVENTARIO] = str(ruta_inventario)
+        if datos_simulados:
+            os.environ[VARIABLE_DATOS_SIMULADOS] = "1"
         if args.lan:
             os.environ[VARIABLE_LAN] = "1"
             _log_urls_lan(puerto)
@@ -326,6 +466,10 @@ def cli() -> None:
                 ruta_mapas=args.mapas,
                 lan=args.lan,
                 puerto_aviso=puerto,
+                serie=args.serie,
+                tcp=tcp_destino,
+                ruta_inventario=ruta_inventario,
+                datos_simulados=datos_simulados,
             )
         uvicorn.run(app, host=host, port=puerto)
 

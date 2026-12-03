@@ -59,6 +59,7 @@ class Contexto:
     monitor: MonitorEnlace
     reloj: Callable[[], datetime]
     demo: bool
+    datos_simulados: bool = False
 
 
 def error(status: int, codigo: str, mensaje: str, **extra: Any) -> HTTPException:
@@ -144,6 +145,7 @@ def estado(request: Request) -> dict[str, Any]:
     return {
         **ctx.difusor.foto(),
         "demo": ctx.demo,
+        "datos_simulados": ctx.demo or ctx.datos_simulados,
         "parametros": parametros_interfaz(ctx.parametros),
         "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
     }
