@@ -40,6 +40,7 @@ Elige la escena con menos nubes de los últimos 12 meses. Antes de una temporada
 
 | Zona | Recuadro | Tamaño | Uso |
 |---|---|---|---|
-| `padre-hurtado` | −70,88, −33,63, −70,72, −33,50 | 4,4 + 2,3 + 1,2 MB (satelital: escena del 07-04-2026) | Zona de prueba (comuna de Padre Hurtado con margen). Incluye Las Violetas, donde está el escenario simulado (`--demo`) |
+| `padre-hurtado` | −70,88, −33,63, −70,72, −33,50 | 4,4 + 2,3 + 1,2 MB (satelital: escena del 07-04-2026) | Zona de prueba (comuna de Padre Hurtado con margen). Incluye Las Violetas, donde está el escenario simulado por defecto (`--demo`) |
+| `penaflor` | −70,96, −33,66, −70,82, −33,56 | 2,1 + 2,4 + 0,7 MB (satelital: escena del 07-04-2026) | Comuna de Peñaflor y sector Pelvín al poniente, para la demo ante la Comandancia (`--demo --escena penaflor`) |
 
 Build de Protomaps usado: 20261201. Las zonas se pueden volver a generar en cualquier momento con el script.

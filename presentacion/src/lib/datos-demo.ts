@@ -1,7 +1,7 @@
 // Datos de demostración, todos inventados (nunca datos reales de voluntarios).
 // Las posiciones están en unidades del mapa procedural (topografia.ts, 1000 × 560).
 
-export type EstadoDemo = 'ok' | 'inmovil' | 'sin_reporte' | 'mayday';
+export type EstadoDemo = 'ok' | 'inmovil' | 'sin_reporte' | 'termica' | 'mayday' | 'cancelado_bombero';
 
 export interface Cuadrilla {
   id: string;

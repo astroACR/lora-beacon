@@ -29,11 +29,12 @@ Ideas útiles que no entran en el alcance vigente. No son requisitos ni decision
 - Por qué no ahora: el certificado dura 90 días (Let's Encrypt anunció bajarlo a ~45) y se renueva con internet. Es una dependencia de red que choca con SIS-INT-01, y si vence, el navegador bloquea la página en pleno incidente.
 - Cuándo reconsiderarlo: si el producto necesita que cualquier dispositivo, incluido un iPad, abra la interfaz sin instalar una app.
 
-## Multiples Pantallas 
+## Multiples Pantallas (incorporada al alcance V1, D89)
+- Incorporada al alcance V1 el 03-12-2026 mediante la decisión D89 (ver `docs/especificacion-requerimientos.md`, Anexo F).
 - En un caso ideal, el programa deberá permitir funcionar con una pantalla compartida, con una unica pantalla permanente SI O SI mostrando el mapa o la UX de pantalla principal y la otra pantalla disponible mostrando los Paneles 2 y 3. (Caracterizados en la siguiente idea.) Quizas permitir el funcionamiento sincronizado entre la tablet y la laptop, montando un servidor temporal en el router para permitir que se comuniquen la tablet y la laptop. En ese caso de uso la tablet mostraría el mapa de manera permanente y la laptop vería los otros paneles, y con esto se llega a la siguiente idea:
 
-## Paneles
-
+## Paneles (incorporada al alcance V1, D89)
+- Incorporada al alcance V1 el 03-12-2026 mediante la decisión D89 (ver `docs/especificacion-requerimientos.md`, Anexo F).
 - Panel 1: Mapa principal / Pantalla UX actual.
 - Panel 2: Asignacion de Personal, dividir en tarjetas las cuadrillas, con informacion de asignacion. Y permitir la asignacion de cuadrillas desde la lista de dispositivos utilizando drag & drop.
 - Panel 3: Panel RF, para ver la informacion técnica de transmision de los dispositivos (este panel ya existe.)

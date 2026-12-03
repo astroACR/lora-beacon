@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html lang="es-CL" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoRa Beacon · Maqueta Multipantalla y Paneles (1 / 2 / 3)</title>
+  <style>
+    /* =========================================================================
+       Tokens U2 (copiados de web/src/lib/styles/tokens.css)
+       ========================================================================= */
+    :root {
+      --gris-0: #FFFFFF;
+      --gris-50: #F4F5F7;
+      --gris-100: #E5E8EC;
+      --gris-300: #B8BEC7;
+      --gris-500: #687280;
+      --gris-700: #374151;
+      --gris-800: #1F2630;
+      --gris-900: #12161C;
+      --gris-950: #0A0C10;
+
+      --rojo-alarma-100: #FDE2E2;
+      --rojo-alarma-300: #FF9A9A;
+      --rojo-alarma-400: #F24A4A;
+      --rojo-alarma-600: #D02626;
+      --rojo-alarma-800: #701015;
+      --rojo-alarma-900: #4A0B0E;
+
+      --rojo-institucional-300: #E3586C;
+      --rojo-institucional-600: #A3192E;
+
+      --verde-100: #DDF3E3;
+      --verde-300: #6FD08B;
+      --verde-600: #1E7A34;
+      --verde-900: #0E3A1A;
+
+      --ambar-100: #FFF1CC;
+      --ambar-300: #FFD166;
+      --ambar-500: #F2A900;
+      --ambar-800: #6E4700;
+
+      --azul-100: #DCE8FA;
+      --azul-300: #8AB4F8;
+      --azul-600: #1F5FBF;
+      --azul-800: #0B2A57;
+
+      /* Variables Semánticas - MODO CLARO */
+      --color-fondo-lienzo: var(--gris-50);
+      --color-fondo-superficie: var(--gris-0);
+      --color-fondo-superficie-alt: var(--gris-100);
+      --color-texto-primario: var(--gris-950);
+      --color-texto-secundario: var(--gris-700);
+      --color-borde-suave: var(--gris-300);
+      --color-borde-fuerte: var(--gris-700);
+
+      --color-accion-primaria: var(--azul-600);
+      --color-accion-sobre-primaria: var(--gris-0);
+
+      --color-identidad-institucional: var(--rojo-institucional-600);
+
+      --color-estado-ok-relleno: var(--verde-600);
+      --color-estado-ok-fondo: var(--verde-100);
+      --color-estado-ok-texto: var(--verde-600);
+
+      --color-estado-alerta-relleno: var(--ambar-500);
+      --color-estado-alerta-fondo: var(--ambar-100);
+      --color-estado-alerta-texto: var(--ambar-800);
+      --color-estado-alerta-sobre-relleno: var(--gris-950);
+
+      --color-estado-sin-reporte-trazo: var(--gris-500);
+      --color-estado-sin-reporte-texto: var(--gris-700);
+
+      --color-estado-mayday-relleno: var(--rojo-alarma-600);
+      --color-estado-mayday-fondo: var(--rojo-alarma-100);
+      --color-estado-mayday-texto: var(--rojo-alarma-800);
+      --color-estado-mayday-sobre-relleno: var(--gris-0);
+
+      --mapa-fondo: #E6EAEF;
+      --mapa-curva: #CBD3DD;
+      --mapa-grilla: rgba(55, 65, 81, 0.16);
+      --mapa-quebrada: #93C5FD;
+    }
+
+    [data-theme="dark"] {
+      --color-fondo-lienzo: var(--gris-950);
+      --color-fondo-superficie: var(--gris-900);
+      --color-fondo-superficie-alt: var(--gris-800);
+      --color-texto-primario: var(--gris-0);
+      --color-texto-secundario: var(--gris-300);
+      --color-borde-suave: var(--gris-700);
+      --color-borde-fuerte: var(--gris-300);
+
+      --color-accion-primaria: var(--azul-300);
+      --color-accion-sobre-primaria: var(--gris-950);
+
+      --color-identidad-institucional: var(--rojo-institucional-300);
+
+      --color-estado-ok-relleno: var(--verde-300);
+      --color-estado-ok-fondo: var(--verde-900);
+      --color-estado-ok-texto: var(--verde-300);
+
+      --color-estado-alerta-relleno: var(--ambar-300);
+      --color-estado-alerta-fondo: #3D2800;
+      --color-estado-alerta-texto: var(--ambar-100);
+      --color-estado-alerta-sobre-relleno: var(--gris-950);
+
+      --color-estado-sin-reporte-trazo: var(--gris-300);
+      --color-estado-sin-reporte-texto: var(--gris-300);
+
+      --color-estado-mayday-relleno: var(--rojo-alarma-400);
+      --color-estado-mayday-fondo: var(--rojo-alarma-900);
+      --color-estado-mayday-texto: var(--rojo-alarma-300);
+      --color-estado-mayday-sobre-relleno: var(--gris-950);
+
+      --mapa-fondo: #161C24;
+      --mapa-curva: #25303F;
+      --mapa-grilla: rgba(184, 190, 199, 0.15);
+      --mapa-quebrada: #1E3A5F;
+    }
+
+    /* =========================================================================
+       Base y tipografía local (sin fuentes remotas)
+       ========================================================================= */
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--color-fondo-lienzo);
+      color: var(--color-texto-primario);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      min-height: 100vh;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Parpadeo <= 1.4 Hz (WCAG 2.3.1 <= 3 destellos/s) */
+    @keyframes parpadeo-mayday {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.35; }
+    }
+    .blink-mayday {
+      animation: parpadeo-mayday 0.72s infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .blink-mayday { animation: none; }
+    }
+
+    /* =========================================================================
+       Ribbon de control de maqueta (claramente separado de la TopBar de 56 px)
+       ========================================================================= */
+    .ribbon {
+      background: var(--gris-900);
+      color: var(--gris-0);
+      border-bottom: 2px solid var(--color-accion-primaria);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 60;
+    }
+    .ribbon-title {
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 4px;
+    }
+    .ribbon-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--azul-600);
+      color: #FFFFFF;
+    }
+    .ribbon-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ribbon-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--gris-300);
+    }
+    .rbtn {
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--gris-700);
+      background: var(--gris-800);
+      color: var(--gris-0);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rbtn:hover { border-color: var(--gris-300); }
+    .rbtn.active {
+      background: var(--azul-600);
+      border-color: var(--azul-300);
+      color: #FFFFFF;
+    }
+    .rbtn.warn.active {
+      background: var(--ambar-500);
+      border-color: var(--ambar-300);
+      color: var(--gris-950);
+    }
+    .rbtn.mayday.active {
+      background: var(--rojo-alarma-600);
+      border-color: var(--rojo-alarma-300);
+      color: #FFFFFF;
+    }
+
+    /* =========================================================================
+       Contenedor de escenarios (1 pantalla vs 2 pantallas)
+       ========================================================================= */
+    .stage {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .workspace-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr;
+    }
+    .workspace-grid.two-screens {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      align-items: stretch;
+    }
+    @media (max-width: 1220px) {
+      .workspace-grid.two-screens {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Marcos de pantalla o dispositivo */
+    .screen-shell {
+      background: var(--color-fondo-lienzo);
+      border: 2px solid var(--color-borde-fuerte);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 700px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    }
+    .screen-shell.tablet-frame {
+      border-width: 8px;
+      border-color: var(--gris-800);
+      border-radius: 18px;
+    }
+    .screen-shell.laptop-frame {
+      border-width: 3px;
+      border-color: var(--color-borde-fuerte);
+    }
+    .device-caption {
+      background: var(--color-fondo-superficie-alt);
+      border-bottom: 1px solid var(--color-borde-suave);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-texto-secundario);
+    }
+    .device-caption strong { color: var(--color-texto-primario); }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--color-estado-ok-fondo);
+      color: var(--color-estado-ok-texto);
+    }
+    .sync-pill.off {
+      background: var(--color-estado-alerta-fondo);
+      color: var(--color-estado-alerta-texto);
+    }
+
+    /* =========================================================================
+       Botones estándar >= 44 px (D34, D78)
+       ========================================================================= */
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--color-borde-suave);
+      background: var(--color-fondo-superficie);
+      color: var(--color-texto-primario);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--color-fondo-superficie-alt); }
+    .btn-primary {
+      background: var(--color-accion-primaria);
+      color: var(--color-accion-sobre-primaria);
+      border-color: transparent;
+    }
+    .btn-primary:hover { filter: brightness(0.95); background: var(--color-accion-primaria); }
+    .btn-mayday {
+      background: var(--color-estado-mayday-relleno);
+      color: var(--color-estado-mayday-sobre-relleno);
+      border-color: transparent;
+    }
+    .btn-mayday-sec {
+      background: var(--color-fondo-superficie);
+      color: var(--color-estado-mayday-texto);
+      border: 2px solid var(--color-estado-mayday-relleno);
+    }
+    .btn-compact {
+      min-height: 44px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    /* =========================================================================
+       TopBar de 56 px (con franja institucional de 8 px)
+       ========================================================================= */
+    .topbar {
+      height: 56px;
+      background: var(--color-fondo-superficie);
+      border-bottom: 1px solid var(--color-borde-suave);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-right: 10px;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 100%;
+      min-width: 0;
+    }
+    .inst-stripe {
+      width: 8px;
+      height: 100%;
+      background: var(--color-identidad-institucional);
+      flex-shrink: 0;
+    }
+    .inc-title {
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .shadow-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: var(--color-estado-alerta-fondo);
+      color: var(--color-estado-alerta-texto);
+      border: 1px solid var(--color-estado-alerta-relleno);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .counter-pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .counter-ok { background: var(--color-estado-ok-fondo); color: var(--color-estado-ok-texto); }
+    .counter-alerta {
+      background: var(--color-fondo-superficie-alt);
+      color: var(--color-texto-primario);
+      border: 1px solid var(--color-borde-suave);
+    }
+    .counter-mayday {
+      background: var(--color-estado-mayday-relleno);
+      color: var(--color-estado-mayday-sobre-relleno);
+    }
+    .gw-pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--color-estado-ok-fondo);
+      color: var(--color-estado-ok-texto);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       Panel 1: Mapa principal + PilaMayday + Lista adaptable de 480 px
+       ========================================================================= */
+    .panel1-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .map-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--mapa-fondo);
+    }
+    .mayday-banner {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 3px solid var(--color-estado-mayday-relleno);
+      z-index: 15;
+    }
+    .mayday-banner.activa {
+      background: var(--color-estado-mayday-fondo);
+      border-top: 4px solid var(--color-estado-mayday-relleno);
+      color: var(--color-estado-mayday-texto);
+    }
+    .mayday-banner.reconocida {
+      background: var(--color-estado-mayday-fondo);
+      color: var(--color-estado-mayday-texto);
+    }
+    .mayday-banner.cancelada {
+      background: var(--color-fondo-superficie);
+      border: 3px dashed var(--color-estado-mayday-relleno);
+      color: var(--color-estado-mayday-texto);
+    }
+    .mayday-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--color-estado-mayday-relleno);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .map-canvas-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 360px;
+      overflow: hidden;
+    }
+    .map-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .map-overlay-top > * { pointer-events: auto; }
+    .map-chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--color-fondo-superficie);
+      border: 1px solid var(--color-borde-fuerte);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .map-footer {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--color-fondo-superficie);
+      border: 1px solid var(--color-borde-suave);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-texto-secundario);
+      z-index: 10;
+    }
+    .map-fab {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    /* Lista derecha 480 px (o 360 px cuando el split está en la misma ventana grande) */
+    .personnel-aside {
+      width: 410px;
+      max-width: 48%;
+      flex-shrink: 0;
+      background: var(--color-fondo-superficie);
+      border-left: 1px solid var(--color-borde-suave);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .personnel-aside.hidden { display: none; }
+    .crew-hdr {
+      min-height: 32px;
+      padding: 4px 10px;
+      background: var(--color-fondo-superficie-alt);
+      border-bottom: 1px solid var(--color-borde-suave);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .crew-hdr.rotar {
+      background: var(--color-estado-alerta-fondo);
+      color: var(--color-estado-alerta-texto);
+    }
+    .ff-row {
+      min-height: 28px;
+      padding: 3px 10px;
+      border-bottom: 1px solid var(--color-borde-suave);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .ff-row.mayday {
+      background: var(--color-estado-mayday-fondo);
+      color: var(--color-estado-mayday-texto);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       Iconos por forma + badges de estado
+       ========================================================================= */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--color-estado-ok-fondo); color: var(--color-estado-ok-texto); }
+    .badge-alerta { background: var(--color-estado-alerta-fondo); color: var(--color-estado-alerta-texto); }
+    .badge-sin-rep {
+      background: var(--color-fondo-superficie-alt);
+      color: var(--color-estado-sin-reporte-texto);
+      border: 1px dashed var(--color-estado-sin-reporte-trazo);
+    }
+    .badge-mayday { background: var(--color-estado-mayday-relleno); color: var(--color-estado-mayday-sobre-relleno); }
+    .badge-cancelada {
+      background: var(--color-estado-mayday-fondo);
+      color: var(--color-estado-mayday-texto);
+      border: 1.5px dashed var(--color-estado-mayday-relleno);
+    }
+
+    /* =========================================================================
+       Pantalla 2: Tabs vs Split (Panel 2 + Panel 3)
+       ========================================================================= */
+    .sec-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--color-fondo-superficie);
+      border-bottom: 1px solid var(--color-borde-suave);
+      flex-wrap: wrap;
+    }
+    .sec-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sec-body.split-23 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+    }
+    @media (max-width: 900px) {
+      .sec-body.split-23 { grid-template-columns: 1fr; }
+    }
+
+    /* =========================================================================
+       Panel 2: Asignación de Personal (Sin asignar + Tarjetas de Cuadrilla)
+       ========================================================================= */
+    .panel2-wrap {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+    .panel2-wrap.no-unassigned {
+      grid-template-columns: 1fr;
+    }
+    @media (max-width: 780px) {
+      .panel2-wrap { grid-template-columns: 1fr; }
+    }
+    .unassigned-empty-bar {
+      padding: 10px 14px;
+      border: 1.5px dashed var(--color-borde-suave);
+      border-radius: 10px;
+      background: var(--color-fondo-superficie);
+      font-size: 13px;
+      color: var(--color-texto-secundario);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .unassigned-empty-bar.drop-over {
+      background: var(--azul-100);
+      border-color: var(--color-accion-primaria);
+      color: var(--color-texto-primario);
+    }
+    [data-theme="dark"] .unassigned-empty-bar.drop-over {
+      background: var(--azul-800);
+    }
+    .unassigned-col {
+      background: var(--color-fondo-superficie);
+      border-right: 1px solid var(--color-borde-suave);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .unassigned-col.drop-over {
+      background: var(--azul-100);
+      outline: 2px dashed var(--color-accion-primaria);
+      outline-offset: -4px;
+    }
+    [data-theme="dark"] .unassigned-col.drop-over {
+      background: var(--azul-800);
+    }
+    .col-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--color-texto-secundario);
+    }
+    .unassigned-card {
+      background: var(--color-fondo-lienzo);
+      border: 1.5px solid var(--color-borde-suave);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: grab;
+    }
+    .unassigned-card:hover { border-color: var(--color-accion-primaria); }
+    .unassigned-card.dragging { opacity: 0.5; }
+
+    .crews-col {
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .crews-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
+    /* Tarjeta de Cuadrilla */
+    .crew-card {
+      background: var(--color-fondo-superficie);
+      border: 2px solid var(--color-borde-suave);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .crew-card.selected {
+      border-color: var(--color-accion-primaria);
+      box-shadow: 0 0 0 2px var(--azul-100);
+    }
+    [data-theme="dark"] .crew-card.selected {
+      box-shadow: 0 0 0 2px var(--azul-800);
+    }
+    .crew-card.drop-over {
+      border-color: var(--color-accion-primaria);
+      background: var(--azul-100);
+    }
+    [data-theme="dark"] .crew-card.drop-over {
+      background: var(--azul-800);
+    }
+
+    /* MAYDAY: toda la tarjeta de cuadrilla resalta en rojo */
+    .crew-card.mayday-card {
+      border: 3px solid var(--color-estado-mayday-relleno);
+      background: var(--color-estado-mayday-fondo);
+      box-shadow: 0 6px 20px rgba(208, 38, 38, 0.28);
+    }
+    .crew-card.mayday-card.cancelada {
+      border-style: dashed;
+    }
+    .crew-mayday-ribbon {
+      background: var(--color-estado-mayday-relleno);
+      color: var(--color-estado-mayday-sobre-relleno);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .crew-card-head {
+      padding: 10px 12px;
+      background: var(--color-fondo-superficie-alt);
+      border-bottom: 1px solid var(--color-borde-suave);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .crew-card.mayday-card .crew-card-head {
+      background: rgba(208, 38, 38, 0.14);
+      border-bottom-color: var(--color-estado-mayday-relleno);
+    }
+    .crew-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .crew-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--color-texto-primario);
+    }
+    .crew-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+      color: var(--color-texto-secundario);
+    }
+    .crew-task {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--color-texto-primario);
+    }
+    .crew-members {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .member-item {
+      background: var(--color-fondo-superficie);
+      border: 1px solid var(--color-borde-suave);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: grab;
+    }
+    .member-item.member-mayday {
+      border: 2px solid var(--color-estado-mayday-relleno);
+      background: var(--color-estado-mayday-fondo);
+      color: var(--color-estado-mayday-texto);
+    }
+    .member-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .drag-grip {
+      color: var(--color-texto-secundario);
+      font-weight: 700;
+      user-select: none;
+      cursor: grab;
+      padding: 0 2px;
+    }
+    .star-btn {
+      min-width: 32px;
+      min-height: 36px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--color-texto-secundario);
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .star-btn.is-leader { color: var(--color-estado-alerta-relleno); }
+    .dev-code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--color-fondo-superficie-alt);
+      border: 1px solid var(--color-borde-suave);
+      color: var(--color-texto-primario);
+      flex-shrink: 0;
+    }
+    .member-name {
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .member-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .crew-card-actions {
+      padding: 8px 10px;
+      border-top: 1px solid var(--color-borde-suave);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      background: var(--color-fondo-superficie);
+    }
+    .crew-card.mayday-card .crew-card-actions {
+      background: rgba(208, 38, 38, 0.08);
+      border-top-color: var(--color-estado-mayday-relleno);
+    }
+
+    .new-crew-drop {
+      border: 2px dashed var(--color-borde-fuerte);
+      border-radius: 12px;
+      padding: 20px 14px;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      background: var(--color-fondo-superficie);
+      color: var(--color-texto-secundario);
+      cursor: pointer;
+    }
+    .new-crew-drop:hover, .new-crew-drop.drop-over {
+      border-color: var(--color-accion-primaria);
+      background: var(--azul-100);
+      color: var(--color-texto-primario);
+    }
+    [data-theme="dark"] .new-crew-drop:hover,
+    [data-theme="dark"] .new-crew-drop.drop-over {
+      background: var(--azul-800);
+    }
+
+    /* =========================================================================
+       Panel 3: Panel Técnico RF
+       ========================================================================= */
+    .panel3-wrap {
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-left: 1px solid var(--color-borde-suave);
+      background: var(--color-fondo-lienzo);
+    }
+    .rf-card {
+      background: var(--color-fondo-superficie);
+      border: 1px solid var(--color-borde-suave);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .bar-track {
+      height: 12px;
+      background: var(--color-fondo-superficie-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--color-borde-suave);
+      position: relative;
+      margin: 6px 0;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--color-accion-primaria);
+    }
+    .rf-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .rf-table th, .rf-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--color-borde-suave);
+      white-space: nowrap;
+    }
+    .rf-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--color-texto-secundario);
+      background: var(--color-fondo-superficie-alt);
+    }
+
+    /* =========================================================================
+       Modales y Toasts
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 16, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 90;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--color-fondo-superficie);
+      border: 2px solid var(--color-borde-fuerte);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .touch-option {
+      min-height: 48px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--color-borde-suave);
+      background: var(--color-fondo-lienzo);
+      color: var(--color-texto-primario);
+      text-align: left;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .touch-option:hover { border-color: var(--color-accion-primaria); }
+    .input-field {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--color-borde-suave);
+      background: var(--color-fondo-superficie);
+      color: var(--color-texto-primario);
+      font-size: 14px;
+    }
+    .toast-stack {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 100;
+      max-width: 380px;
+    }
+    .toast {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--gris-900);
+      color: #FFFFFF;
+      border-left: 5px solid var(--azul-300);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .toast.warn { border-left-color: var(--ambar-500); }
+    .toast.ok { border-left-color: var(--verde-300); }
+  </style>
+</head>
+<body>
+  <!-- Ribbon de prueba de la maqueta (no forma parte de la app real) -->
+  <div class="ribbon">
+    <div class="ribbon-title">
+      <span class="ribbon-tag">MAQUETA UX</span>
+      <span>Multipantalla + Paneles 1 / 2 / 3</span>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Flujo:</span>
+      <button type="button" class="rbtn" data-mode="single" onclick="setMode('single')">1 Pantalla (Default)</button>
+      <button type="button" class="rbtn" data-mode="split_laptop" onclick="setMode('split_laptop')">2 Pantallas · Split Laptop</button>
+      <button type="button" class="rbtn" data-mode="tablet_laptop" onclick="setMode('tablet_laptop')">2 Pantallas · Tablet + Laptop (LAN)</button>
+    </div>
+
+    <div class="ribbon-group" id="ribbon-p2-layout">
+      <span class="ribbon-label">Pantalla 2:</span>
+      <button type="button" class="rbtn" data-sec="tabs" onclick="setSecLayout('tabs')">Pestañas (Personal | RF)</button>
+      <button type="button" class="rbtn" data-sec="split" onclick="setSecLayout('split')">Dividida (Personal + RF)</button>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Mayday:</span>
+      <button type="button" class="rbtn" data-mayday="none" onclick="setMaydayMode('none')">Sin mayday</button>
+      <button type="button" class="rbtn mayday" data-mayday="activa" onclick="setMaydayMode('activa')">Activo (parpadeo)</button>
+      <button type="button" class="rbtn mayday" data-mayday="reconocida" onclick="setMaydayMode('reconocida')">Reconocido</button>
+      <button type="button" class="rbtn mayday" data-mayday="cancelada" onclick="setMaydayMode('cancelada')">Cancelado bombero</button>
+    </div>
+
+    <div class="ribbon-group">
+      <button type="button" class="rbtn warn" id="btn-sim-disconnect" onclick="toggleP2Connected()">Simular desconexión P2</button>
+      <button type="button" class="rbtn" onclick="simLateArrival()">+ Llegada tardía (LB-21)</button>
+      <button type="button" class="rbtn" onclick="toggleTheme()" id="btn-ribbon-theme">Tema: Claro</button>
+    </div>
+  </div>
+
+  <main class="stage">
+    <div id="workspace" class="workspace-grid"></div>
+  </main>
+
+  <!-- Modal interactivo -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script>
+    // =========================================================================
+    // Datos de prueba realistas (de server/lora_beacon/ingest/escenario_maqueta.py)
+    // =========================================================================
+    const T_ZONA_MIN = 180;
+    const N_MIN_CUADRILLA = 5;
+    const U_CANAL = 25;
+
+    const state = {
+      mode: 'single',              // 'single' (default) | 'split_laptop' | 'tablet_laptop'
+      singleActivePanel: 1,        // 1 | 2 | 3 (en modo default o fallback por desconexión P2)
+      secLayout: 'tabs',           // 'tabs' | 'split'
+      secTab: 2,                   // 2 | 3 (cuando secLayout === 'tabs')
+      p2Connected: true,
+      manualListOverride: null,    // null = automático | true = forzar mostrar | false = forzar ocultar
+      theme: 'light',
+      selectedCrew: 'C2',
+      maydayState: 'activa',       // 'none' | 'activa' | 'reconocida' | 'cancelada'
+      maydayTarget: 'LB-06',
+      lateAdded: false,
+      crews: [
+        {
+          id: 'C1',
+          nombre: 'C1',
+          tarea: 'Línea de contención norte',
+          desplegada: true,
+          desplegadaMin: 178,
+          lider: 'LB-01',
+          ubicacion: '460 m NNE del PM · 19H 326520 E 6286385 N',
+          cx: 41, cy: 20
+        },
+        {
+          id: 'C2',
+          nombre: 'C2',
+          tarea: 'Liquidación quebrada este',
+          desplegada: true,
+          desplegadaMin: 160,
+          lider: 'LB-06',
+          ubicacion: '450 m ENE del PM · 19H 326795 E 6286160 N',
+          cx: 74, cy: 38
+        },
+        {
+          id: 'C3',
+          nombre: 'C3',
+          tarea: 'Cortafuego sur',
+          desplegada: true,
+          desplegadaMin: 185, // >= T_zona -> Rotar
+          lider: 'LB-10',
+          ubicacion: '340 m ESE del PM · 19H 326710 E 6285820 N',
+          cx: 66, cy: 76
+        },
+        {
+          id: 'C4',
+          nombre: 'C4',
+          tarea: 'Vigía y patrullaje oeste',
+          desplegada: true,
+          desplegadaMin: 80,
+          lider: 'LB-15',
+          ubicacion: '260 m NO del PM · 19H 326170 E 6286085 N',
+          cx: 18, cy: 52
+        }
+      ],
+      firefighters: [
+        { dev: 'LB-01', nombre: 'P. Rojas', crew: 'C1', status: 'ok', bat: 88, temp: 36, latidoS: 12, rssi: -84, snr: 7.5, hops: 1, x: 37, y: 18 },
+        { dev: 'LB-02', nombre: 'M. Díaz', crew: 'C1', status: 'ok', bat: 85, temp: 37, latidoS: 25, rssi: -86, snr: 6.8, hops: 1, x: 43, y: 21 },
+        { dev: 'LB-03', nombre: 'F. Muñoz', crew: 'C1', status: 'ok', bat: 79, temp: 38, latidoS: 40, rssi: -89, snr: 5.2, hops: 1, x: 47, y: 15 },
+        { dev: 'LB-04', nombre: 'C. Vera', crew: 'C1', status: 'bat_baja', bat: 16, temp: 37, latidoS: 18, rssi: -85, snr: 7.0, hops: 1, x: 40, y: 25 },
+        { dev: 'LB-05', nombre: 'A. Pérez', crew: 'C1', status: 'ok', bat: 82, temp: 36, latidoS: 31, rssi: -87, snr: 6.1, hops: 1, x: 34, y: 23 },
+
+        { dev: 'LB-06', nombre: 'J. Soto', crew: 'C2', status: 'ok', bat: 76, temp: 44, latidoS: 20, rssi: -94, snr: 3.5, hops: 2, x: 73, y: 36 },
+        { dev: 'LB-07', nombre: 'D. Castro', crew: 'C2', status: 'ok', bat: 81, temp: 41, latidoS: 15, rssi: -91, snr: 4.8, hops: 2, x: 70, y: 40 },
+        { dev: 'LB-08', nombre: 'L. Torres', crew: 'C2', status: 'ok', bat: 78, temp: 40, latidoS: 22, rssi: -92, snr: 4.2, hops: 2, x: 76, y: 43 },
+        { dev: 'LB-09', nombre: 'R. Fuentes', crew: 'C2', status: 'ok', bat: 74, temp: 39, latidoS: 50, rssi: -96, snr: 2.5, hops: 2, x: 79, y: 33 },
+
+        { dev: 'LB-10', nombre: 'S. Reyes', crew: 'C3', status: 'ok', bat: 68, temp: 42, latidoS: 10, rssi: -88, snr: 5.5, hops: 1, x: 64, y: 74 },
+        { dev: 'LB-11', nombre: 'V. Morales', crew: 'C3', status: 'inmovil', bat: 64, temp: 43, latidoS: 28, rssi: -90, snr: 4.9, hops: 1, x: 68, y: 77 },
+        { dev: 'LB-12', nombre: 'N. Silva', crew: 'C3', status: 'sin_reporte', bat: 61, temp: 40, latidoS: 240, rssi: -104, snr: -2.0, hops: 2, x: 72, y: 80 },
+        { dev: 'LB-13', nombre: 'T. Contreras', crew: 'C3', status: 'ok', bat: 70, temp: 41, latidoS: 35, rssi: -87, snr: 6.0, hops: 1, x: 60, y: 78 },
+        { dev: 'LB-14', nombre: 'G. Sepúlveda', crew: 'C3', status: 'ok', bat: 72, temp: 39, latidoS: 19, rssi: -86, snr: 6.4, hops: 1, x: 65, y: 69 },
+
+        { dev: 'LB-15', nombre: 'B. Araya', crew: 'C4', status: 'ok', bat: 92, temp: 34, latidoS: 14, rssi: -79, snr: 9.2, hops: 1, x: 16, y: 50 },
+        { dev: 'LB-16', nombre: 'H. Rojas', crew: 'C4', status: 'ok', bat: 90, temp: 35, latidoS: 44, rssi: -82, snr: 8.1, hops: 1, x: 14, y: 56 },
+        { dev: 'LB-17', nombre: 'E. Gómez', crew: 'C4', status: 'ok', bat: 91, temp: 34, latidoS: 21, rssi: -80, snr: 8.8, hops: 1, x: 20, y: 59 },
+        { dev: 'LB-18', nombre: 'K. Flores', crew: 'C4', status: 'ok', bat: 89, temp: 35, latidoS: 33, rssi: -83, snr: 7.9, hops: 1, x: 19, y: 45 },
+
+        { dev: 'LB-19', nombre: 'I. Navarro', crew: null, status: 'ok', bat: 98, temp: 29, latidoS: 9, rssi: -62, snr: 12.0, hops: 0, x: 46, y: 58 },
+        { dev: 'LB-20', nombre: 'O. Bravo', crew: null, status: 'ok', bat: 97, temp: 29, latidoS: 11, rssi: -64, snr: 11.5, hops: 0, x: 51, y: 59 }
+      ],
+      infra: [
+        { id: 'GW-01', nombre: 'Gateway PM', modo: 'Infraestructura · Gateway (USB datos)', bat: 'Ext.', rssi: '—', snr: '—', hops: 0, latidoS: 5 },
+        { id: 'REP-01', nombre: 'Repetidor Carro B-4', modo: 'Infraestructura · Repetidor', bat: 'Ext.', rssi: '-68 dBm', snr: '11.2 dB', hops: 0, latidoS: 7 },
+        { id: 'REP-02', nombre: 'Repetidor Trípode Loma Alta', modo: 'Infraestructura · Repetidor', bat: '84%', rssi: '-79 dBm', snr: '8.6 dB', hops: 0, latidoS: 33 }
+      ]
+    };
+
+    let dragDeviceId = null;
+
+    // =========================================================================
+    // Utilidades seguras
+    // =========================================================================
+    function esc(v) {
+      return String(v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtHm(totalMin) {
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function fmtLatido(s) {
+      return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s} s`;
+    }
+
+    function effectiveStatus(ff) {
+      if (state.maydayState !== 'none' && ff.dev === state.maydayTarget) {
+        return state.maydayState === 'cancelada' ? 'cancelado_bombero' : 'mayday';
+      }
+      return ff.status;
+    }
+
+    function statusMeta(st) {
+      if (st === 'mayday') return { shape: '■', label: 'MAYDAY', badge: 'badge-mayday' };
+      if (st === 'cancelado_bombero') return { shape: '▣', label: 'Cancelado bombero', badge: 'badge-cancelada' };
+      if (st === 'inmovil') return { shape: '▲', label: 'Inmóvil', badge: 'badge-alerta' };
+      if (st === 'termica') return { shape: '◆', label: 'Térmica', badge: 'badge-alerta' };
+      if (st === 'sin_reporte') return { shape: '◌', label: 'Sin reporte', badge: 'badge-sin-rep' };
+      if (st === 'bat_baja') return { shape: '◎', label: 'Bat. baja', badge: 'badge-alerta' };
+      return { shape: '●', label: 'OK', badge: 'badge-ok' };
+    }
+
+    function counts() {
+      let ok = 0;
+      let alerta = 0;
+      let mayday = state.maydayState === 'none' ? 0 : 1;
+      for (const ff of state.firefighters) {
+        const st = effectiveStatus(ff);
+        if (st === 'mayday' || st === 'cancelado_bombero') {
+          alerta += 1; // D75: bombero en mayday también suma en alerta
+        } else if (st === 'ok') {
+          ok += 1;
+        } else {
+          alerta += 1;
+        }
+      }
+      return { ok, alerta, mayday };
+    }
+
+    function isSingleFallback() {
+      return state.mode === 'single' || !state.p2Connected;
+    }
+
+    function shouldShowPanel1List() {
+      if (state.manualListOverride !== null) return state.manualListOverride;
+      if (isSingleFallback()) return true;
+      return false; // Automático en 2 pantallas: se oculta si Pantalla 2 está conectada
+    }
+
+    function toast(msg, kind = 'ok') {
+      const stack = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = `toast ${kind}`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3600);
+    }
+
+    // =========================================================================
+    // Acciones del estado y control de maqueta
+    // =========================================================================
+    function setMode(m) {
+      state.mode = m;
+      state.manualListOverride = null;
+      if (m === 'single') state.singleActivePanel = 1;
+      render();
+    }
+
+    function setSinglePanel(p) {
+      state.singleActivePanel = p;
+      render();
+    }
+
+    function setSecLayout(l) {
+      state.secLayout = l;
+      render();
+    }
+
+    function setSecTab(t) {
+      state.secTab = t;
+      render();
+    }
+
+    function setMaydayMode(m) {
+      state.maydayState = m;
+      render();
+    }
+
+    function toggleP2Connected() {
+      state.p2Connected = !state.p2Connected;
+      if (state.mode !== 'single') {
+        state.manualListOverride = null;
+        state.singleActivePanel = 1;
+        toast(
+          state.p2Connected
+            ? 'Pantalla 2 reconectada · Mapa principal expandido automáticamente.'
+            : 'Pantalla 2 desconectada · Pantalla 1 volvió al modo default de 1 pantalla.',
+          state.p2Connected ? 'ok' : 'warn'
+        );
+      }
+      render();
+    }
+
+    function toggleManualList() {
+      const current = shouldShowPanel1List();
+      state.manualListOverride = !current;
+      render();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      render();
+    }
+
+    function simLateArrival() {
+      if (state.lateAdded) {
+        toast('LB-21 (C. Mendoza) ya ingresó al PM.', 'warn');
+        return;
+      }
+      state.lateAdded = true;
+      state.firefighters.push({
+        dev: 'LB-21', nombre: 'C. Mendoza', crew: null, status: 'ok',
+        bat: 95, temp: 30, latidoS: 4, rssi: -60, snr: 12.4, hops: 0, x: 49, y: 61
+      });
+      toast('Llegada tardía: LB-21 (C. Mendoza) sin asignar en PM.', 'ok');
+      render();
+    }
+
+    function recognizeMayday() {
+      if (state.maydayState === 'activa') {
+        state.maydayState = 'reconocida';
+        toast('Mayday de J. Soto reconocido.', 'ok');
+        render();
+      }
+    }
+
+    function toggleDeploy(crewId) {
+      const c = state.crews.find(x => x.id === crewId);
+      if (!c) return;
+      const members = state.firefighters.filter(f => f.crew === crewId);
+      if (!c.desplegada && members.length < N_MIN_CUADRILLA) {
+        toast(`${c.nombre} tiene ${members.length}/${N_MIN_CUADRILLA} integrantes: desplegada con aviso (D80).`, 'warn');
+      } else {
+        toast(c.desplegada ? `${c.nombre} replegada al PM.` : `${c.nombre} desplegada.`, 'ok');
+      }
+      c.desplegada = !c.desplegada;
+      if (c.desplegada && c.desplegadaMin === 0) c.desplegadaMin = 1;
+      render();
+    }
+
+    function promoteLeader(crewId, devId) {
+      const c = state.crews.find(x => x.id === crewId);
+      if (!c) return;
+      c.lider = devId;
+      toast(`Líder de ${c.nombre} actualizado a ${devId}.`, 'ok');
+      render();
+    }
+
+    function moveFirefighter(devId, targetCrewId) {
+      const ff = state.firefighters.find(f => f.dev === devId);
+      if (!ff || ff.crew === targetCrewId) return;
+      const oldCrew = ff.crew ? state.crews.find(c => c.id === ff.crew) : null;
+      const newCrew = targetCrewId ? state.crews.find(c => c.id === targetCrewId) : null;
+
+      if (oldCrew && oldCrew.desplegada) {
+        toast(`Cambio en cuadrilla desplegada (${oldCrew.nombre} → ${newCrew ? newCrew.nombre : 'Sin asignar'}): registrado en despliegue (D56/D58).`, 'warn');
+      } else {
+        toast(`${ff.dev} (${ff.nombre}) movido a ${newCrew ? newCrew.nombre : 'Sin asignar · en PM'}.`, 'ok');
+      }
+
+      if (oldCrew && oldCrew.lider === ff.dev) {
+        const remaining = state.firefighters.find(f => f.crew === oldCrew.id && f.dev !== ff.dev);
+        oldCrew.lider = remaining ? remaining.dev : null;
+      }
+      ff.crew = targetCrewId;
+      if (newCrew) {
+        ff.x = newCrew.cx + ((Math.random() - 0.5) * 6);
+        ff.y = newCrew.cy + ((Math.random() - 0.5) * 6);
+        if (!newCrew.lider) newCrew.lider = ff.dev;
+        state.selectedCrew = newCrew.id;
+      } else {
+        ff.x = 48;
+        ff.y = 58;
+      }
+      render();
+    }
+
+    // =========================================================================
+    // Modales: Cerrar Mayday, Picker Táctil (>=48px), Nueva Cuadrilla
+    // =========================================================================
+    function openModal(html) {
+      document.getElementById('modal-box').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function openCloseMaydayModal() {
+      const target = state.firefighters.find(f => f.dev === state.maydayTarget);
+      openModal(`
+        <h3 style="margin:0; font-size:18px;">Cerrar mayday · ${esc(target.nombre)} (${esc(target.dev)})</h3>
+        <p style="margin:0; font-size:13px; color:var(--color-texto-secundario);">
+          D31: requiere seleccionar "Confirmado por" antes de pulsar "Emergencia superada".
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label class="touch-option"><input type="radio" name="conf" value="radiofrecuencia" checked /> Radiofrecuencia</label>
+          <label class="touch-option"><input type="radio" name="conf" value="visual" /> Visual</label>
+          <label class="touch-option"><input type="radio" name="conf" value="companero" /> Por compañero</label>
+          <label class="touch-option"><input type="radio" name="conf" value="otro" /> Otro (especificar abajo)</label>
+          <input id="conf-otro-txt" class="input-field" type="text" placeholder="Detalle si elegiste Otro…" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn btn-mayday" onclick="confirmCloseMayday()">Emergencia superada</button>
+        </div>
+      `);
+    }
+
+    function confirmCloseMayday() {
+      const checked = document.querySelector('input[name="conf"]:checked');
+      const otro = document.getElementById('conf-otro-txt').value.trim();
+      if (checked && checked.value === 'otro' && !otro) {
+        toast('Si eliges "Otro", debes ingresar el detalle obligatorio.', 'warn');
+        return;
+      }
+      state.maydayState = 'none';
+      closeModal();
+      toast('Mayday cerrado ("Emergencia superada").', 'ok');
+      render();
+    }
+
+    function openAssignModal(devId) {
+      const ff = state.firefighters.find(f => f.dev === devId);
+      if (!ff) return;
+      const crewBtns = state.crews.map(c => {
+        const count = state.firefighters.filter(f => f.crew === c.id).length;
+        const current = ff.crew === c.id;
+        return `
+          <button type="button" class="touch-option" ${current ? 'disabled' : ''} onclick="moveFirefighter('${esc(devId)}','${esc(c.id)}'); closeModal();">
+            <span>${esc(c.nombre)} · ${esc(c.tarea)}</span>
+            <span class="badge ${c.desplegada ? 'badge-ok' : 'badge-alerta'}">${count} int. ${current ? '(actual)' : ''}</span>
+          </button>
+        `;
+      }).join('');
+
+      openModal(`
+        <h3 style="margin:0; font-size:18px;">Asignar / Mover · ${esc(ff.dev)} ${esc(ff.nombre)}</h3>
+        <p style="margin:0; font-size:13px; color:var(--color-texto-secundario);">
+          Alternativa táctil (≥ 48 px) para guantes, equivalente al arrastrar y soltar.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${crewBtns}
+          ${ff.crew ? `
+            <button type="button" class="touch-option" onclick="moveFirefighter('${esc(devId)}', null); closeModal();">
+              <span>Devolver a Sin asignar · en PM</span>
+              <span class="badge badge-sin-rep">PM</span>
+            </button>
+          ` : ''}
+          <button type="button" class="touch-option" style="border-style:dashed; border-color:var(--color-accion-primaria);" onclick="openNewCrewModal('${esc(devId)}')">
+            <span>+ Crear cuadrilla nueva con ${esc(ff.dev)}</span>
+          </button>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn" onclick="closeModal()">Cerrar</button>
+        </div>
+      `);
+    }
+
+    function openAddToCrewModal(crewId) {
+      const c = state.crews.find(x => x.id === crewId);
+      const unassigned = state.firefighters.filter(f => !f.crew);
+      const rows = unassigned.length
+        ? unassigned.map(f => `
+          <button type="button" class="touch-option" onclick="moveFirefighter('${esc(f.dev)}','${esc(crewId)}'); closeModal();">
+            <span><span class="dev-code">${esc(f.dev)}</span> ${esc(f.nombre)}</span>
+            <span class="badge badge-ok">En PM · ${f.bat}%</span>
+          </button>
+        `).join('')
+        : '<p style="margin:0; font-size:13px; color:var(--color-texto-secundario);">No quedan bomberos sin asignar en el PM. También puedes arrastrar desde otra cuadrilla.</p>';
+
+      openModal(`
+        <h3 style="margin:0; font-size:18px;">Sumar integrante a ${esc(c.nombre)}</h3>
+        <div style="display:flex; flex-direction:column; gap:8px;">${rows}</div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn" onclick="closeModal()">Cerrar</button>
+        </div>
+      `);
+    }
+
+    function openNewCrewModal(preselectDevId = null) {
+      const nextNum = state.crews.length + 1;
+      const defaultName = `C${nextNum}`;
+      const ff = preselectDevId ? state.firefighters.find(f => f.dev === preselectDevId) : null;
+      openModal(`
+        <h3 style="margin:0; font-size:18px;">Nueva cuadrilla${ff ? ` (con ${esc(ff.dev)} ${esc(ff.nombre)})` : ''}</h3>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="font-size:12px; font-weight:700;">Nombre de cuadrilla
+            <input id="nc-nombre" class="input-field" value="${esc(defaultName)}" />
+          </label>
+          <label style="font-size:12px; font-weight:700;">Función / Tarea (texto libre)
+            <input id="nc-tarea" class="input-field" placeholder="Ej: Contención flanco oeste" value="Apoyo sector norte" />
+          </label>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+          <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="btn" onclick="createCrew(false, ${preselectDevId ? `'${esc(preselectDevId)}'` : 'null'})">Armar (en PM)</button>
+          <button type="button" class="btn btn-primary" onclick="createCrew(true, ${preselectDevId ? `'${esc(preselectDevId)}'` : 'null'})">Armar y desplegar</button>
+        </div>
+      `);
+    }
+
+    function createCrew(deployNow, firstDevId) {
+      const nombre = document.getElementById('nc-nombre').value.trim() || `C${state.crews.length + 1}`;
+      const tarea = document.getElementById('nc-tarea').value.trim() || 'Sin tarea definida';
+      const id = `C${Date.now().toString().slice(-4)}`;
+      state.crews.push({
+        id,
+        nombre,
+        tarea,
+        desplegada: deployNow,
+        desplegadaMin: deployNow ? 1 : 0,
+        lider: firstDevId,
+        ubicacion: deployNow ? '210 m N del PM · 19H 326410 E 6286160 N' : 'En Puesto de Mando',
+        cx: 32, cy: 40
+      });
+      if (firstDevId) {
+        const ff = state.firefighters.find(f => f.dev === firstDevId);
+        if (ff) ff.crew = id;
+      }
+      state.selectedCrew = id;
+      closeModal();
+      const count = state.firefighters.filter(f => f.crew === id).length;
+      if (deployNow && count < N_MIN_CUADRILLA) {
+        toast(`${nombre} armada y desplegada con ${count}/${N_MIN_CUADRILLA} integrantes (aviso D80).`, 'warn');
+      } else {
+        toast(`${nombre} ${deployNow ? 'armada y desplegada' : 'armada en PM'}.`, 'ok');
+      }
+      render();
+    }
+
+    // =========================================================================
+    // Drag & Drop handlers
+    // =========================================================================
+    function onDragStartDev(ev, devId) {
+      dragDeviceId = devId;
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', devId);
+      setTimeout(() => renderDragHint(true), 0);
+    }
+    function onDragEndDev() {
+      dragDeviceId = null;
+      document.querySelectorAll('.drop-over').forEach(el => el.classList.remove('drop-over'));
+    }
+    function onDragOverZone(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.add('drop-over');
+    }
+    function onDragLeaveZone(ev) {
+      ev.currentTarget.classList.remove('drop-over');
+    }
+    function onDropCrew(ev, crewId) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drop-over');
+      const devId = dragDeviceId || ev.dataTransfer.getData('text/plain');
+      dragDeviceId = null;
+      if (devId) moveFirefighter(devId, crewId);
+    }
+    function onDropNewCrew(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drop-over');
+      const devId = dragDeviceId || ev.dataTransfer.getData('text/plain');
+      dragDeviceId = null;
+      if (devId) openNewCrewModal(devId);
+    }
+    function renderDragHint() {}
+
+    // =========================================================================
+    // Renderizadores: TopBar, Panel 1 (Mapa), Panel 2 (Cuadrillas), Panel 3 (RF)
+    // =========================================================================
+    function renderTopBar(isMainScreen) {
+      const c = counts();
+      const listVisible = shouldShowPanel1List();
+      const autoNote = state.manualListOverride === null && state.mode !== 'single' && state.p2Connected ? ' (auto)' : '';
+      return `
+        <header class="topbar">
+          <div class="topbar-left">
+            <div class="inst-stripe" title="Identidad institucional"></div>
+            <span class="inc-title">Forestal · Sector cerro norte</span>
+            <span class="tabular" style="font-size:13px; font-weight:600; color:var(--color-texto-secundario);">03:12</span>
+            <span class="shadow-badge">MODO SOMBRA · no decidir con este sistema</span>
+          </div>
+          <div class="topbar-right">
+            <span class="counter-pill counter-ok">${c.ok} OK</span>
+            <span class="counter-pill counter-alerta">${c.alerta} en alerta</span>
+            ${c.mayday > 0 ? `<span class="counter-pill counter-mayday">${c.mayday} mayday</span>` : ''}
+            <span class="gw-pill"><span style="width:8px;height:8px;border-radius:999px;background:var(--color-estado-ok-relleno);display:inline-block;"></span>GW OK</span>
+            ${isMainScreen ? `
+              <button type="button" class="btn btn-compact" onclick="toggleManualList()" title="Anulación manual de la lista lateral en Panel 1">
+                ${listVisible ? 'Ocultar lista' : `Mostrar lista${autoNote}`}
+              </button>
+            ` : ''}
+            <button type="button" class="btn btn-compact" onclick="toggleTheme()" title="Claro / Oscuro">${state.theme === 'light' ? '☾' : '☀'}</button>
+            <span style="font-size:12px; color:var(--color-texto-secundario); white-space:nowrap;">Perfil: <strong style="color:var(--color-texto-primario);">CI</strong></span>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderMaydayBanner() {
+      if (state.maydayState === 'none') return '';
+      const ff = state.firefighters.find(f => f.dev === state.maydayTarget);
+      const cls = state.maydayState;
+      const titulo = cls === 'cancelada'
+        ? `CANCELADO POR BOMBERO · ${ff.nombre}`
+        : cls === 'reconocida'
+          ? `MAYDAY RECONOCIDO · ${ff.nombre}`
+          : `MAYDAY ACTIVO · ${ff.nombre}`;
+      return `
+        <div class="mayday-banner ${cls}">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <span class="mayday-dot ${cls === 'activa' ? 'blink-mayday' : ''}"></span>
+            <div>
+              <div style="font-size:16px; font-weight:800; letter-spacing:0.01em;">${esc(titulo)}</div>
+              <div style="font-size:12px; font-weight:600;">
+                ${esc(ff.crew || 'Sin cuadrilla')} (${esc(ff.dev)}) · 450 m ENE del PM · 19H 326795 E 6286160 N
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${cls === 'activa' ? `<button type="button" class="btn btn-mayday" onclick="recognizeMayday()">Reconocer</button>` : ''}
+            <button type="button" class="btn btn-mayday-sec" onclick="openCloseMaydayModal()">Cerrar mayday</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMapSvg() {
+      const crewZones = state.crews.map(c => {
+        const hasMayday = state.maydayState !== 'none' && state.firefighters.some(f => f.crew === c.id && f.dev === state.maydayTarget);
+        const sel = state.selectedCrew === c.id;
+        const stroke = hasMayday ? 'var(--color-estado-mayday-relleno)' : sel ? 'var(--color-accion-primaria)' : 'var(--color-borde-fuerte)';
+        const dash = sel || hasMayday ? 'none' : '4 3';
+        return `
+          <g onclick="state.selectedCrew='${esc(c.id)}'; render();" style="cursor:pointer;">
+            <circle cx="${c.cx}" cy="${c.cy}" r="12" fill="none" stroke="${stroke}" stroke-width="${sel || hasMayday ? 0.9 : 0.45}" stroke-dasharray="${dash}" opacity="0.85"></circle>
+            <text x="${c.cx}" y="${c.cy - 13.2}" text-anchor="middle" font-size="2.8" font-weight="700" fill="${stroke}">${esc(c.nombre)}</text>
+          </g>
+        `;
+      }).join('');
+
+      const markers = state.firefighters.map(ff => {
+        const st = effectiveStatus(ff);
+        let color = 'var(--color-estado-ok-relleno)';
+        if (st === 'mayday' || st === 'cancelado_bombero') color = 'var(--color-estado-mayday-relleno)';
+        else if (st === 'inmovil' || st === 'bat_baja' || st === 'termica') color = 'var(--color-estado-alerta-relleno)';
+        else if (st === 'sin_reporte') color = 'var(--color-estado-sin-reporte-trazo)';
+
+        const ring = (st === 'mayday' && state.maydayState === 'activa')
+          ? `<circle cx="${ff.x}" cy="${ff.y}" r="3.2" fill="none" stroke="${color}" stroke-width="0.7" class="blink-mayday"></circle>`
+          : '';
+        let glyph = `<circle cx="${ff.x}" cy="${ff.y}" r="1.7" fill="${color}" stroke="var(--color-fondo-superficie)" stroke-width="0.4"></circle>`;
+        if (st === 'inmovil') {
+          glyph = `<polygon points="${ff.x},${ff.y - 2} ${ff.x - 1.9},${ff.y + 1.5} ${ff.x + 1.9},${ff.y + 1.5}" fill="${color}" stroke="var(--color-fondo-superficie)" stroke-width="0.35"></polygon>`;
+        } else if (st === 'sin_reporte') {
+          glyph = `<circle cx="${ff.x}" cy="${ff.y}" r="1.7" fill="var(--color-fondo-superficie)" stroke="${color}" stroke-width="0.6" stroke-dasharray="1 0.8"></circle>`;
+        }
+        return `
+          <g>
+            ${ring}
+            ${glyph}
+            <text x="${ff.x}" y="${ff.y + 3.8}" text-anchor="middle" font-size="2.2" font-weight="700" fill="var(--color-texto-primario)">${esc(ff.nombre)}</text>
+          </g>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%; height:100%; display:block;">
+          <!-- Grilla UTM -->
+          <g stroke="var(--mapa-grilla)" stroke-width="0.25">
+            <line x1="20" y1="0" x2="20" y2="100"/><line x1="40" y1="0" x2="40" y2="100"/>
+            <line x1="60" y1="0" x2="60" y2="100"/><line x1="80" y1="0" x2="80" y2="100"/>
+            <line x1="0" y1="20" x2="100" y2="20"/><line x1="0" y1="40" x2="100" y2="40"/>
+            <line x1="0" y1="60" x2="100" y2="60"/><line x1="0" y1="80" x2="100" y2="80"/>
+          </g>
+          <!-- Curvas de nivel y quebrada -->
+          <path d="M 5 28 Q 35 12 65 24 T 98 18" fill="none" stroke="var(--mapa-curva)" stroke-width="0.5"/>
+          <path d="M 2 44 Q 38 30 68 42 T 98 35" fill="none" stroke="var(--mapa-curva)" stroke-width="0.5"/>
+          <path d="M 10 85 Q 45 72 82 88" fill="none" stroke="var(--mapa-curva)" stroke-width="0.5"/>
+          <path d="M 55 4 C 60 28, 70 42, 85 96" fill="none" stroke="var(--mapa-quebrada)" stroke-width="1.1"/>
+          <!-- Zonas de cuadrilla -->
+          ${crewZones}
+          <!-- Repetidores y PM -->
+          <rect x="46.5" y="55.5" width="3" height="3" fill="var(--color-accion-primaria)" stroke="var(--color-fondo-superficie)" stroke-width="0.4"/>
+          <text x="48" y="61.5" text-anchor="middle" font-size="2.3" font-weight="800" fill="var(--color-accion-primaria)">PM · GW-01</text>
+          <polygon points="61,35 59.3,38 62.7,38" fill="var(--color-accion-primaria)"/>
+          <text x="61" y="40.5" text-anchor="middle" font-size="2" font-weight="700" fill="var(--color-accion-primaria)">REP-02</text>
+          <!-- Bomberos -->
+          ${markers}
+        </svg>
+      `;
+    }
+
+    function renderPanel1PersonnelAside() {
+      const unassigned = state.firefighters.filter(f => !f.crew);
+      const groups = state.crews.map(c => ({
+        crew: c,
+        rows: state.firefighters.filter(f => f.crew === c.id)
+      }));
+      if (unassigned.length) {
+        groups.push({
+          crew: { id: 'pm', nombre: 'Sin asignar', tarea: 'En Puesto de Mando', desplegada: false, desplegadaMin: 0, lider: null },
+          rows: unassigned
+        });
+      }
+
+      return groups.map(g => {
+        const rotar = g.crew.desplegada && g.crew.desplegadaMin >= T_ZONA_MIN;
+        const rowsHtml = g.rows.map(ff => {
+          const st = effectiveStatus(ff);
+          const meta = statusMeta(st);
+          const isMayday = st === 'mayday' || st === 'cancelado_bombero';
+          return `
+            <div class="ff-row ${isMayday ? 'mayday' : ''}">
+              <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+                <span style="font-size:12px;">${meta.shape}</span>
+                <span>${g.crew.lider === ff.dev ? '★' : ''}</span>
+                <span style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ff.nombre)}</span>
+                <span class="badge ${meta.badge}">${esc(meta.label)}</span>
+              </div>
+              <div class="tabular" style="font-size:12px; color:var(--color-texto-secundario); flex-shrink:0;">
+                ${fmtLatido(ff.latidoS)} · ${g.crew.desplegada ? fmtHm(g.crew.desplegadaMin) : 'PM'}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div>
+            <div class="crew-hdr ${rotar ? 'rotar' : ''}">
+              <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(g.crew.nombre)} · ${esc(g.crew.tarea)}</span>
+              <span class="tabular" style="flex-shrink:0;">${rotar ? 'Rotar · ' : ''}${g.crew.desplegada ? fmtHm(g.crew.desplegadaMin) : 'PM'}</span>
+            </div>
+            ${rowsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPanel1(opts = {}) {
+      const showAside = shouldShowPanel1List();
+      const autoExpanded = !isSingleFallback() && !showAside;
+      const showSingleBar = isSingleFallback();
+      return `
+        ${renderTopBar(true)}
+        ${showSingleBar ? renderSingleModeNav() : ''}
+        <div class="panel1-body">
+          <div class="map-col">
+            ${renderMaydayBanner()}
+            <div class="map-canvas-wrap">
+              <div class="map-overlay-top">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <span class="map-chip">DATOS SIMULADOS</span>
+                  ${autoExpanded ? `
+                    <span class="map-chip" style="border-color:var(--color-accion-primaria);">
+                      Mapa expandido · Personal en Pantalla 2
+                      <button type="button" class="btn btn-compact" style="min-height:30px; padding:2px 8px; font-size:12px;" onclick="toggleManualList()">Mostrar lista aquí</button>
+                    </span>
+                  ` : ''}
+                </div>
+                <span class="map-chip">Rastro: 30 min · Vista: Mapa</span>
+              </div>
+              ${renderMapSvg()}
+              <div class="map-footer">UTM 19H WGS-84 · Padre Hurtado (offline)</div>
+              <button type="button" class="btn btn-primary map-fab" onclick="openNewCrewModal()">+ Armar cuadrilla</button>
+            </div>
+          </div>
+          <aside class="personnel-aside ${showAside ? '' : 'hidden'}">
+            ${renderPanel1PersonnelAside()}
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderSingleModeNav() {
+      const fallbackMsg = state.mode !== 'single' && !state.p2Connected
+        ? '<span class="badge badge-alerta">Pantalla 2 desconectada · operando en modo default (1 pantalla)</span>'
+        : '<span style="font-size:12px; color:var(--color-texto-secundario);">Vista default: puedes moverte entre Panel 1, Panel 2 y Panel 3</span>';
+      return `
+        <div class="sec-tabs">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-compact ${state.singleActivePanel === 1 ? 'btn-primary' : ''}" onclick="setSinglePanel(1)">Panel 1 · Mapa principal</button>
+            <button type="button" class="btn btn-compact ${state.singleActivePanel === 2 ? 'btn-primary' : ''}" onclick="setSinglePanel(2)">Panel 2 · Asignación y cuadrillas</button>
+            <button type="button" class="btn btn-compact ${state.singleActivePanel === 3 ? 'btn-primary' : ''}" onclick="setSinglePanel(3)">Panel 3 · Técnico RF</button>
+          </div>
+          ${fallbackMsg}
+        </div>
+      `;
+    }
+
+    function renderPanel2() {
+      const unassigned = state.firefighters.filter(f => !f.crew);
+
+      // Ordenar cuadrillas: las que tienen mayday abierto van primero arriba-izquierda
+      const sortedCrews = [...state.crews].sort((a, b) => {
+        const am = state.maydayState !== 'none' && state.firefighters.some(f => f.crew === a.id && f.dev === state.maydayTarget);
+        const bm = state.maydayState !== 'none' && state.firefighters.some(f => f.crew === b.id && f.dev === state.maydayTarget);
+        return (bm ? 1 : 0) - (am ? 1 : 0);
+      });
+
+      const unassignedHtml = unassigned.length
+        ? unassigned.map(f => {
+            const st = effectiveStatus(f);
+            const meta = statusMeta(st);
+            return `
+              <div class="unassigned-card" draggable="true" ondragstart="onDragStartDev(event,'${esc(f.dev)}')" ondragend="onDragEndDev()">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="drag-grip" title="Arrastrar a una cuadrilla">⋮⋮</span>
+                    <span class="dev-code">${esc(f.dev)}</span>
+                    <strong>${esc(f.nombre)}</strong>
+                  </div>
+                  <span class="badge ${meta.badge}">${meta.shape} ${esc(meta.label)}</span>
+                </div>
+                <div class="tabular" style="font-size:12px; color:var(--color-texto-secundario);">
+                  En PM · Bat. ${f.bat}% · Latido hace ${fmtLatido(f.latidoS)}
+                </div>
+                <button type="button" class="btn btn-primary btn-compact" style="width:100%;" onclick="openAssignModal('${esc(f.dev)}')">
+                  Asignar a cuadrilla…
+                </button>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div style="padding:14px; border:1px dashed var(--color-borde-suave); border-radius:10px; font-size:13px; color:var(--color-texto-secundario);">
+            Todos los bomberos enlazados están asignados a una cuadrilla. Arrastra una fila aquí para devolverla al PM.
+          </div>
+        `;
+
+      const crewCardsHtml = sortedCrews.map(c => {
+        const members = state.firefighters.filter(f => f.crew === c.id);
+        const maydayMember = state.maydayState !== 'none'
+          ? members.find(f => f.dev === state.maydayTarget)
+          : null;
+        const rotar = c.desplegada && c.desplegadaMin >= T_ZONA_MIN;
+        const underMin = members.length < N_MIN_CUADRILLA;
+        const cardMaydayCls = maydayMember ? `mayday-card ${state.maydayState === 'cancelada' ? 'cancelada' : ''}` : '';
+
+        const memberRows = members.map(m => {
+          const st = effectiveStatus(m);
+          const meta = statusMeta(st);
+          const isMayday = st === 'mayday' || st === 'cancelado_bombero';
+          const isLeader = c.lider === m.dev;
+          return `
+            <div class="member-item ${isMayday ? 'member-mayday' : ''}" draggable="true" ondragstart="onDragStartDev(event,'${esc(m.dev)}')" ondragend="onDragEndDev()">
+              <div class="member-left">
+                <span class="drag-grip" title="Arrastrar a otra cuadrilla o a Sin asignar">⋮⋮</span>
+                <button type="button" class="star-btn ${isLeader ? 'is-leader' : ''}" title="Fijar como líder de cuadrilla" onclick="promoteLeader('${esc(c.id)}','${esc(m.dev)}')">
+                  ${isLeader ? '★' : '☆'}
+                </button>
+                <span class="dev-code">${esc(m.dev)}</span>
+                <span class="member-name">${esc(m.nombre)}</span>
+                <span class="badge ${meta.badge}">${meta.shape} ${esc(meta.label)}</span>
+              </div>
+              <div class="member-right">
+                <span class="tabular" style="font-size:11px; color:var(--color-texto-secundario);">${m.bat}% · ${fmtLatido(m.latidoS)}</span>
+                <button type="button" class="btn btn-compact" style="min-height:44px; padding:4px 8px; font-size:12px;" onclick="openAssignModal('${esc(m.dev)}')">Mover</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="crew-card ${cardMaydayCls} ${state.selectedCrew === c.id ? 'selected' : ''}"
+            ondragover="onDragOverZone(event)" ondragleave="onDragLeaveZone(event)" ondrop="onDropCrew(event,'${esc(c.id)}')">
+            ${maydayMember ? `
+              <div class="crew-mayday-ribbon">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="${state.maydayState === 'activa' ? 'blink-mayday' : ''}" style="width:10px;height:10px;border-radius:999px;background:#FFFFFF;display:inline-block;"></span>
+                  <span>${state.maydayState === 'cancelada' ? 'CANCELADO POR BOMBERO' : state.maydayState === 'reconocida' ? 'MAYDAY RECONOCIDO' : 'MAYDAY ACTIVO'} · ${esc(maydayMember.dev)} ${esc(maydayMember.nombre)}</span>
+                </div>
+                <span style="font-size:11px; opacity:0.95;">Alerta también en Mapa Principal</span>
+              </div>
+            ` : ''}
+
+            <div class="crew-card-head" onclick="state.selectedCrew='${esc(c.id)}'; render();" style="cursor:pointer;">
+              <div class="crew-title-row">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="crew-name">${esc(c.nombre)}</span>
+                  <span class="badge ${c.desplegada ? 'badge-ok' : 'badge-sin-rep'}">
+                    ${c.desplegada ? `Desplegada · ${fmtHm(c.desplegadaMin)}` : 'Replegada en PM'}
+                  </span>
+                  ${rotar ? `<span class="badge badge-alerta">⏱ Rotar (≥ ${T_ZONA_MIN} m)</span>` : ''}
+                  ${underMin ? `<span class="badge badge-alerta" title="Bajo mínimo recomendado (D80, sin bloqueo)">${members.length}/${N_MIN_CUADRILLA} int.</span>` : `<span class="badge badge-ok">${members.length} int.</span>`}
+                </div>
+              </div>
+              <div class="crew-meta">
+                <div class="crew-task">Función: ${esc(c.tarea)}</div>
+                <div>Ubicación general: <strong>${esc(c.ubicacion)}</strong></div>
+              </div>
+            </div>
+
+            <div class="crew-members">
+              ${memberRows || '<div style="padding:10px; font-size:12px; color:var(--color-texto-secundario);">Arrastra bomberos aquí para asignarlos.</div>'}
+            </div>
+
+            <div class="crew-card-actions">
+              <button type="button" class="btn btn-compact" onclick="openAddToCrewModal('${esc(c.id)}')">+ Asignar</button>
+              <div style="display:flex; gap:6px;">
+                ${maydayMember && state.maydayState === 'activa' ? `<button type="button" class="btn btn-mayday btn-compact" onclick="recognizeMayday()">Reconocer</button>` : ''}
+                <button type="button" class="btn btn-compact ${c.desplegada ? '' : 'btn-primary'}" onclick="toggleDeploy('${esc(c.id)}')">
+                  ${c.desplegada ? 'Replegar al PM' : 'Desplegar'}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      const hasUnassigned = unassigned.length > 0;
+      const unassignedColHtml = hasUnassigned
+        ? `
+          <section class="unassigned-col" ondragover="onDragOverZone(event)" ondragleave="onDragLeaveZone(event)" ondrop="onDropCrew(event, null)">
+            <div class="col-heading">
+              <span>Sin asignar · en PM</span>
+              <span class="badge badge-alerta">${unassigned.length}</span>
+            </div>
+            <p style="margin:0; font-size:12px; color:var(--color-texto-secundario);">
+              Solo equipos disponibles sin cuadrilla. Arrastra a una tarjeta o usa "Asignar".
+            </p>
+            ${unassignedHtml}
+          </section>
+        `
+        : '';
+
+      const emptyBannerHtml = !hasUnassigned
+        ? `
+          <div class="unassigned-empty-bar" ondragover="onDragOverZone(event)" ondragleave="onDragLeaveZone(event)" ondrop="onDropCrew(event, null)">
+            <span>Todos los bomberos enlazados están asignados a una cuadrilla. Arrastra una fila aquí para devolverla al PM.</span>
+            <span class="badge badge-ok">0 sin asignar</span>
+          </div>
+        `
+        : '';
+
+      return `
+        <div class="panel2-wrap ${hasUnassigned ? '' : 'no-unassigned'}">
+          ${unassignedColHtml}
+
+          <section class="crews-col">
+            <div class="col-heading">
+              <span>Cuadrillas (${state.crews.length}) · Arrastra dispositivos entre tarjetas</span>
+              <button type="button" class="btn btn-primary btn-compact" onclick="openNewCrewModal()">+ Nueva cuadrilla</button>
+            </div>
+            ${emptyBannerHtml}
+            <div class="crews-grid">
+              ${crewCardsHtml}
+              <div class="new-crew-drop" onclick="openNewCrewModal()" ondragover="onDragOverZone(event)" ondragleave="onDragLeaveZone(event)" ondrop="onDropNewCrew(event)">
+                <strong style="font-size:15px;">+ Nueva cuadrilla</strong>
+                <span style="font-size:12px;">Suelta aquí un bombero o toca para armar una cuadrilla nueva</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderPanel3() {
+      const infraHtml = state.infra.map(n => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--color-borde-suave); gap:8px;">
+          <div>
+            <div style="font-weight:700;"><span class="dev-code">${esc(n.id)}</span> ${esc(n.nombre)}</div>
+            <div style="font-size:12px; color:var(--color-texto-secundario);">${esc(n.modo)}</div>
+          </div>
+          <div class="tabular" style="text-align:right; font-size:12px;">
+            <div>Bat: <strong>${esc(n.bat)}</strong> · Hace ${n.latidoS} s</div>
+            <div style="color:var(--color-texto-secundario);">RSSI ${esc(n.rssi)} · SNR ${esc(n.snr)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      const rows = state.firefighters.map(f => `
+        <tr>
+          <td><span class="dev-code">${esc(f.dev)}</span></td>
+          <td>${esc(f.nombre)}</td>
+          <td>${esc(f.crew || 'PM')}</td>
+          <td class="tabular">11:22</td>
+          <td class="tabular">${f.rssi} dBm</td>
+          <td class="tabular">${f.snr} dB</td>
+          <td class="tabular">${f.hops}</td>
+          <td class="tabular">${f.temp} °C</td>
+          <td class="tabular">${fmtLatido(f.latidoS)}</td>
+        </tr>
+      `).join('');
+
+      return `
+        <section class="panel3-wrap">
+          <div class="rf-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>Uso del canal LoRa (MediumFast · ANZ)</strong>
+              <span class="badge badge-ok">14.2% / U_canal ${U_CANAL}%</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(14.2 / U_CANAL) * 100}%;"></div></div>
+            <div class="tabular" style="font-size:12px; color:var(--color-texto-secundario);">
+              channel_utilization: <strong>14.2%</strong> · air_util_tx: <strong>1.1%</strong> · Límite U_canal: <strong>${U_CANAL}%</strong>
+            </div>
+          </div>
+
+          <div class="rf-card">
+            <strong style="display:block; margin-bottom:6px;">Infraestructura (Gateway USB y Repetidores)</strong>
+            ${infraHtml}
+          </div>
+
+          <div class="rf-card" style="overflow-x:auto;">
+            <strong style="display:block; margin-bottom:8px;">Telemetría por nodo (Panel 3 · desde P7)</strong>
+            <table class="rf-table">
+              <thead>
+                <tr>
+                  <th>Eq.</th><th>Bombero</th><th>Cuadr.</th><th>1ra rec.</th>
+                  <th>RSSI</th><th>SNR</th><th>Saltos</th><th>Temp.</th><th>Latido</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderScreen2Body() {
+      if (state.secLayout === 'split') {
+        return `
+          <div class="sec-tabs">
+            <span style="font-weight:800;">Vista combinada: Panel 2 (Cuadrillas) + Panel 3 (RF)</span>
+            <span style="font-size:12px; color:var(--color-texto-secundario);">Útil en monitor ancho; en laptop 1280 px puede resultar apretado</span>
+          </div>
+          <div class="sec-body split-23">
+            ${renderPanel2()}
+            ${renderPanel3()}
+          </div>
+        `;
+      }
+      return `
+        <div class="sec-tabs">
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-compact ${state.secTab === 2 ? 'btn-primary' : ''}" onclick="setSecTab(2)">Panel 2 · Asignación y Cuadrillas</button>
+            <button type="button" class="btn btn-compact ${state.secTab === 3 ? 'btn-primary' : ''}" onclick="setSecTab(3)">Panel 3 · Técnico RF</button>
+          </div>
+          <span style="font-size:12px; color:var(--color-texto-secundario);">Cambia entre Personal y RF sin tocar el Mapa de Pantalla 1</span>
+        </div>
+        <div class="sec-body">
+          ${state.secTab === 2 ? renderPanel2() : renderPanel3()}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // Render principal
+    // =========================================================================
+    function renderMainScreenDefault() {
+      if (state.singleActivePanel === 1) {
+        return renderPanel1();
+      }
+      return `
+        ${renderTopBar(false)}
+        ${renderSingleModeNav()}
+        <div class="sec-body">
+          ${state.singleActivePanel === 2 ? renderPanel2() : renderPanel3()}
+        </div>
+      `;
+    }
+
+    function render() {
+      // Actualizar controles de la ribbon
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+      document.querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('active', b.dataset.sec === state.secLayout));
+      document.querySelectorAll('[data-mayday]').forEach(b => b.classList.toggle('active', b.dataset.mayday === state.maydayState));
+
+      const btnDisc = document.getElementById('btn-sim-disconnect');
+      btnDisc.classList.toggle('active', !state.p2Connected);
+      btnDisc.textContent = state.p2Connected ? 'Simular desconexión P2' : 'Reconectar P2';
+      btnDisc.disabled = state.mode === 'single';
+
+      document.getElementById('btn-ribbon-theme').textContent = state.theme === 'light' ? 'Tema: Claro' : 'Tema: Oscuro';
+      document.getElementById('ribbon-p2-layout').style.display = state.mode === 'single' ? 'none' : 'flex';
+
+      const ws = document.getElementById('workspace');
+
+      if (state.mode === 'single') {
+        ws.className = 'workspace-grid';
+        ws.innerHTML = `
+          <div class="screen-shell">
+            <div class="device-caption">
+              <span><strong>Pantalla única · Default (Laptop USB o Tablet)</strong> · Panel ${state.singleActivePanel} activo</span>
+              <span class="sync-pill">Flujo 1 pantalla</span>
+            </div>
+            ${renderMainScreenDefault()}
+          </div>
+        `;
+        return;
+      }
+
+      // Modos de 2 pantallas
+      const isTabletLaptop = state.mode === 'tablet_laptop';
+      ws.className = 'workspace-grid two-screens';
+
+      const cap1 = isTabletLaptop
+        ? `<span><strong>Tablet Android (App Capacitor)</strong> · ${state.p2Connected ? 'Panel 1 permanente (Mapa + Mayday)' : `Fallback 1 pantalla · Panel ${state.singleActivePanel}`}</span>
+           <span class="sync-pill ${state.p2Connected ? '' : 'off'}">${state.p2Connected ? 'SSE LAN conectado a Laptop' : 'Modo default (1 pantalla)'}</span>`
+        : `<span><strong>Ventana / Monitor 1 (Laptop)</strong> · ${state.p2Connected ? 'Panel 1 permanente (Mapa + Mayday)' : `Fallback 1 pantalla · Panel ${state.singleActivePanel}`}</span>
+           <span class="sync-pill ${state.p2Connected ? '' : 'off'}">${state.p2Connected ? 'Ventana 2 conectada (localhost)' : 'Modo default (1 pantalla)'}</span>`;
+
+      const cap2 = isTabletLaptop
+        ? `<span><strong>Laptop del PM (Ingesta Gateway USB)</strong> · Paneles 2 y 3</span>
+           <span class="sync-pill ${state.p2Connected ? '' : 'off'}">${state.p2Connected ? 'Gateway USB + Servidor local' : 'Desconectada'}</span>`
+        : `<span><strong>Ventana / Monitor 2 (Laptop Split)</strong> · Paneles 2 y 3</span>
+           <span class="sync-pill ${state.p2Connected ? '' : 'off'}">${state.p2Connected ? 'Sincronizado vía SSE' : 'Ventana cerrada'}</span>`;
+
+      const screen1Inner = state.p2Connected
+        ? renderPanel1()
+        : renderMainScreenDefault();
+
+      const screen2Inner = state.p2Connected
+        ? `${renderTopBar(false)}${renderScreen2Body()}`
+        : `
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; gap:12px;">
+            <strong style="font-size:18px;">Pantalla 2 desconectada</strong>
+            <p style="margin:0; max-width:380px; color:var(--color-texto-secundario);">
+              Al caer la Pantalla 2, la pantalla principal pasó automáticamente al flujo default de 1 pantalla (lista lateral de 480 px visible y navegación entre Paneles 1, 2 y 3).
+            </p>
+            <button type="button" class="btn btn-primary" onclick="toggleP2Connected()">Reconectar Pantalla 2</button>
+          </div>
+        `;
+
+      ws.innerHTML = `
+        <section class="screen-shell ${isTabletLaptop ? 'tablet-frame' : 'laptop-frame'}">
+          <div class="device-caption">${cap1}</div>
+          ${screen1Inner}
+        </section>
+
+        <section class="screen-shell laptop-frame">
+          <div class="device-caption">${cap2}</div>
+          ${screen2Inner}
+        </section>
+      `;
+    }
+
+    document.getElementById('modal-backdrop').addEventListener('click', (ev) => {
+      if (ev.target.id === 'modal-backdrop') closeModal();
+    });
+
+    render();
+  </script>
+</body>
+</html>

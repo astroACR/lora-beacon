@@ -1,15 +1,17 @@
 <script lang="ts">
   // Secuencia: intro (1) mapa con beacons → (2) nombre entre anillos → agujero que se abre →
-  // (3) portada; después, las secciones de contenido.
+  // (3) portada; después, las secciones de contenido con transición atmosférica.
   // Controles:
   //   intro: el botón de arriba al centro, Espacio, Enter o → saltan a la portada.
   //   portada: → / Espacio / Enter comienzan; R (o el botón) repite el intro.
   //   secciones: → / Espacio / AvPág avanzan; ← / RePág retroceden; 1–6 saltan a una sección;
-  //   Inicio o Esc vuelven a la portada.
+  //   N alterna las notas del expositor; Inicio o Esc vuelven a la portada (o cierran pantalla completa/notas).
+  import { onDestroy } from 'svelte';
   import EscenaMapa from './escenas/EscenaMapa.svelte';
   import EscenaAnillos from './escenas/EscenaAnillos.svelte';
   import EscenaPortada from './escenas/EscenaPortada.svelte';
   import EscenaSeccion from './escenas/EscenaSeccion.svelte';
+  import TransicionEscena from './escenas/TransicionEscena.svelte';
   import { SECCIONES } from './lib/secciones';
 
   type Fase = 'mapa' | 'anillos' | 'portada' | 'seccion';
@@ -17,8 +19,30 @@
   let portada = $state(false); // montada debajo de los anillos desde que se abre el agujero
   let ciclo = $state(0);
   let actual = $state(0);
+  let notasAbiertas = $state(false);
+  let softwareLleno = $state(false);
+  let claveTransicion = $state(0);
+  let timerCambio: number | undefined;
 
   const enIntro = $derived(fase === 'mapa' || fase === 'anillos');
+
+  function cancelarTransicion() {
+    if (timerCambio !== undefined) {
+      clearTimeout(timerCambio);
+      timerCambio = undefined;
+    }
+  }
+
+  function transicionar(aplicar: () => void) {
+    cancelarTransicion();
+    claveTransicion++;
+    timerCambio = window.setTimeout(() => {
+      timerCambio = undefined;
+      aplicar();
+    }, 230);
+  }
+
+  onDestroy(cancelarTransicion);
 
   function aAnillos() {
     fase = 'anillos';
@@ -31,24 +55,56 @@
     fase = 'portada';
   }
   function repetir() {
+    cancelarTransicion();
+    notasAbiertas = false;
+    softwareLleno = false;
     portada = false;
     fase = 'mapa';
     ciclo++;
   }
   function ir(i: number) {
-    actual = Math.max(0, Math.min(SECCIONES.length - 1, i));
-    fase = 'seccion';
+    const destino = Math.max(0, Math.min(SECCIONES.length - 1, i));
+    if (fase === 'seccion' && destino === actual) return;
+    softwareLleno = false;
+    transicionar(() => {
+      actual = destino;
+      fase = 'seccion';
+    });
   }
   function inicio() {
-    portada = true;
-    fase = 'portada';
+    if (fase === 'portada') return;
+    softwareLleno = false;
+    transicionar(() => {
+      portada = true;
+      fase = 'portada';
+    });
   }
 
   function tecla(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     // Espacio o Enter sobre un botón enfocado ya lo activan; no avanzar además.
     if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
     const adelante = [' ', 'Enter', 'ArrowRight', 'PageDown'].includes(e.key);
     const atras = ['ArrowLeft', 'PageUp'].includes(e.key);
+
+    if (fase === 'seccion' && e.key.toLowerCase() === 'n') {
+      notasAbiertas = !notasAbiertas;
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (softwareLleno) {
+        softwareLleno = false;
+        e.preventDefault();
+        return;
+      }
+      if (notasAbiertas) {
+        notasAbiertas = false;
+        e.preventDefault();
+        return;
+      }
+    }
 
     if (enIntro) {
       if (adelante) terminar();
@@ -79,7 +135,18 @@
   {#if fase === 'mapa'}<EscenaMapa onfin={aAnillos} />{/if}
 {/key}
 
-{#if fase === 'seccion'}<EscenaSeccion {actual} onir={ir} oninicio={inicio} />{/if}
+{#if fase === 'seccion'}
+  <EscenaSeccion
+    {actual}
+    {notasAbiertas}
+    bind:softwareLleno
+    onir={ir}
+    oninicio={inicio}
+    ontogglenotas={() => (notasAbiertas = !notasAbiertas)}
+  />
+{/if}
+
+<TransicionEscena clave={claveTransicion} />
 
 {#if fase !== 'seccion'}
   <button

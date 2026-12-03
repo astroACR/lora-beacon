@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Marcador de un bombero: mismas formas y colores que web/src/lib/map/MapaGrilla.svelte (modo oscuro).
-  // Lo único propio de la presentación es el latido: OK sutil y lento, inmóvil ámbar lento, mayday
-  // fuerte y rápido (1 onda cada 0,7 s, bajo el máximo de 3 destellos/s) y sin reporte quieto.
+  // Marcador de un bombero: mismas formas y colores que web/src/lib/map/Mapa.svelte (modo oscuro).
+  // Lo único propio de la presentación es el latido: OK sutil y lento, inmóvil/térmica ámbar lento,
+  // mayday fuerte y rápido (1 onda cada 0,7 s, bajo el máximo de 3 destellos/s); sin reporte y
+  // cancelado por bombero van quietos.
   import type { EstadoDemo } from './datos-demo';
 
   interface Props {
@@ -22,9 +23,14 @@
       <circle class="onda mayday" r="8" fill="none" stroke="var(--color-estado-mayday-relleno)" stroke-width="2.5" />
       <circle class="halo" r="15" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.28" />
       <circle r="8" fill="var(--color-estado-mayday-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
+    {:else if estado === 'cancelado_bombero'}
+      <circle r="8" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-mayday-relleno)" stroke-width="2.5" stroke-dasharray="3 2" />
     {:else if estado === 'inmovil'}
       <circle class="onda inmovil" r="8" fill="none" stroke="var(--color-estado-alerta-relleno)" stroke-width="1.5" />
       <polygon points="0,-9 8,6 -8,6" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
+    {:else if estado === 'termica'}
+      <circle class="onda inmovil" r="8" fill="none" stroke="var(--color-estado-alerta-relleno)" stroke-width="1.5" />
+      <polygon points="0,-8 8,0 0,8 -8,0" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
     {:else if estado === 'sin_reporte'}
       <circle r="7" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-sin-reporte-trazo)" stroke-width="2" stroke-dasharray="3 2" />
     {:else}
@@ -36,7 +42,7 @@
         x="13"
         y="4"
         class="etiqueta"
-        fill={estado === 'mayday' ? 'var(--color-estado-mayday-texto)' : 'var(--color-texto-primario)'}
+        fill={estado === 'mayday' || estado === 'cancelado_bombero' ? 'var(--color-estado-mayday-texto)' : 'var(--color-texto-primario)'}
         font-weight={estado === 'mayday' ? 700 : 500}>{etiqueta}</text
       >
     {/if}

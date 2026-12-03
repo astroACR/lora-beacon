@@ -1,6 +1,6 @@
 <script lang="ts">
   // Adelanto de la vista operativa del CI: una réplica animada y no interactiva, hecha con los mismos
-  // tokens, formas y textos que web/ (TopBar, MaydayBanner, FirefighterRow, MapaGrilla), con datos de
+  // tokens, formas y textos que web/ (TopBar, MaydayBanner, FirefighterRow, Mapa), con datos de
   // demostración. Lienzo fijo de 1280 × 800; quien lo usa lo escala.
   import { onMount } from 'svelte';
   import Beacon from './Beacon.svelte';

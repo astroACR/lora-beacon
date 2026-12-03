@@ -1,122 +1,148 @@
 // Estructura de la presentación (aprobada el 02-12-2026). Público: comandante y superintendente del
 // Cuerpo de Bomberos de Peñaflor. Máximo 10 minutos, con tiempo para validación y conversación.
-// Cada sección es por ahora un placeholder: título, guion previsto y el recuadro donde irá su
-// animación. Las animaciones se construyen una a una, cuando el autor lo indique.
+// Separa el contenido limpio para la audiencia (titulo, bajada, puntos) de las notas del expositor
+// (notas, duracion, fuentes), visibles solo al pulsar N.
+
+export type SeccionId = 'idea' | 'dispositivo' | 'funcionamiento' | 'malla' | 'software' | 'conversacion';
+export type DisposicionSeccion = 'dividida' | 'amplia' | 'completa';
 
 export interface Seccion {
+  id: SeccionId;
   /** Nombre corto: el del índice de la portada y de la barra superior. */
   nombre: string;
   /** Titular de la diapositiva. */
   titulo: string;
-  /** Tiempo previsto, en segundos. */
+  /** Bajada corta opcional bajo el titular. */
+  bajada?: string;
+  /** Puntos breves para lectura rápida en proyección. */
+  puntos: string[];
+  /** Tiempo previsto, en segundos (solo visible en notas del expositor). */
   duracion: number;
-  /** Guion: lo que se cuenta en la sección. */
-  guion: string[];
-  /** Qué irá en el recuadro visual. */
-  visual: { etiqueta: string; detalle: string };
-  /** Lo que falta para construirla. */
-  pendiente?: string;
-  /** Documentos o decisiones de donde sale el contenido. */
+  /** Guion detallado del expositor (visible con tecla N). */
+  notas: string[];
+  /** Documentos o decisiones de donde sale el contenido (visible con tecla N). */
   fuentes: string;
+  /** Distribución visual de la diapositiva. */
+  disposicion: DisposicionSeccion;
 }
 
 export const SECCIONES: Seccion[] = [
   {
+    id: 'idea',
     nombre: 'La idea',
     titulo: 'Saber quién está, desde cuándo, en qué estado y con qué tarea',
+    puntos: [
+      'Hoy: radio y registro manual en pizarra o planilla, sin posición continua.',
+      'Contabilidad automática del personal desplegado para el comandante del incidente.',
+      'Complementa el SCI y el PASS; funciona 100 % sin internet.',
+      'Evolución por versiones: V1 forestal (prioridad), V2 estructural y V3 RIT.',
+    ],
     duracion: 60,
-    guion: [
-      'El problema hoy: cómo se lleva la cuenta del personal en un incendio forestal.',
-      'Qué es LoRa Beacon: contabilidad automática del personal desplegado para el comandante del incidente.',
-      'Complementa el SCI y el PASS; no los reemplaza. Funciona sin internet.',
-      'Crece por versiones: V1 forestal, V2 estructural, V3 búsqueda RIT.',
+    notas: [
+      'Partir por el problema real en Peñaflor: hoy la cuenta se lleva por radio y registro manual en pizarra/planilla en el PM o carros; no hay posición continua ni alertas automáticas.',
+      'Aclarar qué es LoRa Beacon: le entrega al CI la contabilidad automática del personal desplegado (quién está, desde cuándo, en qué estado y con qué tarea).',
+      'Reforzar que complementa el SCI y el PASS (no los reemplaza) y opera sin cobertura celular ni internet.',
+      'Mostrar la hoja de ruta: V1 forestal ahora como prioridad; V2 estructural (piso y registro manual) y V3 búsqueda RIT en las etapas finales de la tesis.',
     ],
-    visual: { etiqueta: 'Línea de versiones', detalle: 'V1 → V2 → V3 sobre una línea de tiempo corta' },
-    pendiente: 'El problema hoy: lo describes tú (cómo se cuenta al personal en Peñaflor). No está en los documentos.',
-    fuentes: 'contexto-proyecto.md · D12',
+    fuentes: 'contexto-proyecto.md · D9 · D12',
+    disposicion: 'dividida',
   },
   {
+    id: 'dispositivo',
     nombre: 'El dispositivo',
-    titulo: 'Un nodo que el bombero lleva puesto',
-    duracion: 75,
-    guion: [
-      'Qué lleva: radio LoRa, GPS, acelerómetro, botón de mayday y batería.',
-      'Selector de 2 posiciones: nodo del bombero o infraestructura (repetidor o gateway).',
-      'Dónde va montado, sin modificar el EPP.',
-      'Revisiones: A con kit WisBlock, B con base propia y C con PCB propia.',
+    titulo: 'Un nodo autónomo que el bombero lleva puesto',
+    puntos: [
+      'Radio LoRa 915 MHz, GPS, acelerómetro, temperatura interna, botón de mayday y batería ≥ 12 h.',
+      'Selector físico tapado de 2 posiciones: nodo wearable o infraestructura (repetidor / gateway).',
+      'Montaje en pechera, arnés o mochila de hidratación, sin modificar el EPP.',
+      'Revisiones progresivas: Rev A (kit WisBlock), Rev B (base propia + UWB) y Rev C (futuro).',
     ],
-    visual: {
-      etiqueta: 'Modelo 3D (.stl)',
-      detalle: 'Gira siguiendo el mouse, sobre negro; rótulos que apuntan a cada parte',
-    },
-    pendiente: 'El archivo .stl. Con las piezas por separado se puede hacer una vista explosionada.',
-    fuentes: 'Anexo A de la ERS · D37 · handoff-pcb-revb.md',
+    duracion: 75,
+    notas: [
+      'Destacar que el bombero no necesita teléfono ni radio conectada al nodo: el wearable es autónomo.',
+      'Explicar el selector de 2 posiciones (D37): el mismo hardware sirve de wearable o de infraestructura (gateway si va por USB de datos al servidor, repetidor si va solo con alimentación).',
+      'Enfatizar que nunca se perfora ni modifica el EPP (casco descartado por MSA); el punto exacto en forestal se valida con el GTO.',
+      'Mostrar con el cursor las partes y las pestañas Rev A (pruebas V1), Rev B (plataforma final de tesis con LiFePO4 y DWM3001C) y Rev C (trabajo futuro).',
+    ],
+    fuentes: 'Anexo A de la ERS · D10 · D18 · D23 · D37 · handoff-pcb-revb.md',
+    disposicion: 'dividida',
   },
   {
+    id: 'funcionamiento',
     nombre: 'Cómo funciona',
     titulo: 'El nodo informa solo; el bombero no tiene que hacer nada',
-    duracion: 75,
-    guion: [
-      'Latido cada 60 s con posición: el comandante sabe dónde está.',
-      'Sin reporte a los 135 s sin latidos.',
-      'Inmóvil tras 150 s sin moverse.',
-      'Alerta térmica a 60 °C.',
-      'Mayday: el bombero mantiene el botón 5 s; también se puede cancelar.',
+    puntos: [
+      'Latido automático cada 60 s con posición y temperatura interna.',
+      'Sin reporte a los 135 s; alerta de inmóvil tras 150 s sin movimiento.',
+      'Alerta térmica al superar 60 °C dentro de la carcasa.',
+      'Mayday manteniendo 2 s el botón; cancelable manteniendo 5 s (solo el CI cierra).',
     ],
-    visual: {
-      etiqueta: 'Un beacon sobre el mapa',
-      detalle: 'Pasa por cada estado en una línea de tiempo, con las mismas formas de la interfaz',
-    },
-    fuentes: 'Tabla 4.1 de la ERS · D28 · D50',
+    duracion: 75,
+    notas: [
+      'Recorrer los 6 estados en el orden de la línea de tiempo (se puede hacer clic en cada paso o dejar que avance solo).',
+      'Precisar tiempos según Tabla 4.1: latido T_latido = 60 s; sin reporte tras 2 latidos perdidos + 15 s de gracia = 135 s; inmóvil T_inmóvil = 150 s; térmica U_term = 60 °C.',
+      'Mayday: pulsación sostenida de 2 s (T_mayday). Tras 5 s de bloqueo (T_bloqueo), el bombero puede cancelar manteniendo 5 s (T_cancel) -> queda "Cancelado por bombero".',
+      'Solo el comandante cierra la alarma en la tablet con "Emergencia superada" tras confirmar por radio, visual o compañero.',
+    ],
+    fuentes: 'Tabla 4.1 de la ERS · SIS-CON-01..11 · D28 · D31 · D42 · D50',
+    disposicion: 'dividida',
   },
   {
+    id: 'malla',
     nombre: 'Hasta el gateway',
     titulo: 'Los nodos se pasan el mensaje hasta el puesto de mando',
-    duracion: 75,
-    guion: [
-      'Malla de radio: cada nodo reenvía, hasta 3 saltos.',
-      'Repetidor de campo con la antena en altura para cubrir quebradas.',
-      'El mayday va directo al gateway, con confirmación de llegada, y además se difunde de respaldo.',
-      'Gateway conectado por USB al computador del puesto de mando.',
-      'Detalle técnico mínimo: 915 MHz, sin internet, canal privado.',
+    puntos: [
+      'Malla LoRa 915 MHz (ANZ, canal privado, sin internet): cada nodo reenvía hasta 3 saltos.',
+      'Repetidor de campo con antena en altura (5,8 dBi) para salvar quebradas.',
+      'Mayday prioritario al gateway con confirmación de llegada + difusión de respaldo.',
+      'Gateway conectado por USB de datos al computador del puesto de mando.',
     ],
-    visual: {
-      etiqueta: 'Esquema de la malla a pantalla completa',
-      detalle: 'El mismo de la portada: el mensaje salta de nodo en nodo hasta el PM',
-    },
+    duracion: 75,
+    notas: [
+      'Alternar los 3 modos en pantalla: (1) Malla ≤ 3 saltos, (2) Repetidor en quebrada, (3) Mayday directo + ACK y respaldo.',
+      'Explicar que en V1 el repetidor va protegido (dentro del carro o bajo techo con la antena afuera, o en trípode con buen tiempo; D29).',
+      'Recalcar la doble vía del mayday (D28): mensaje directo con confirmación extremo a extremo + copia de respaldo en el canal privado con el mismo id de 32 bits (D50).',
+      'Mencionar el detalle técnico mínimo: banda 915–928 MHz (región ANZ, ≤ 27 dBm EIRP), preset MediumFast, canal privado encriptado.',
+    ],
     fuentes: 'D11 · D19 · D28 · D29 · D60–D62',
+    disposicion: 'amplia',
   },
   {
+    id: 'software',
     nombre: 'El software',
     titulo: 'Lo que ve el comandante del incidente',
-    duracion: 120,
-    guion: [
-      'Computador en el puesto de mando con el servidor local; tablet por WiFi local.',
-      'Demo en vivo: vista operativa sobre el mapa de Peñaflor, con beacons moviéndose.',
-      'Un mayday entra, el comandante lo reconoce y lo cierra.',
-      'Exportación para los formularios SCI 211 y 204.',
-      'Modo sombra: durante la validación nadie decide con el sistema.',
+    puntos: [
+      'Servidor local en el computador del PM; tablet conectada por WiFi local sin internet.',
+      'Vista operativa en vivo sobre el mapa offline de Peñaflor (Sector Pelvín).',
+      'Reconocimiento y cierre auditado de mayday; exportación SCI 211/204 en etapa P7.',
+      'Modo sombra: durante la validación nadie toma decisiones con el sistema.',
     ],
-    visual: {
-      etiqueta: 'Demo en vivo',
-      detalle: 'La interfaz real con el simulador; si falla, la réplica animada de respaldo',
-    },
-    pendiente: 'Mapa de Peñaflor en PMTiles (hoy está el de Padre Hurtado): se genera con scripts/generar_mapa.py.',
-    fuentes: 'plan-prototipo-ci.md · D39 · D40',
+    duracion: 120,
+    notas: [
+      'Demo en vivo: si `uv run --project server lora-beacon --demo --escena penaflor` está corriendo en :8000, el iframe muestra la interfaz real.',
+      'Usar el botón "Pantalla completa" para operar la vista real en Sector Pelvín: mostrar cuadrillas, estados, mapa offline y reconocer/cerrar un mayday.',
+      'Aclarar con honestidad de proyecto: la exportación automática a SCI 211 y 204 forma parte de la próxima fase (P7) y hoy validamos el formato oficial que usa Peñaflor.',
+      'Subrayar la franja de MODO SOMBRA: en validación real nadie decide con el sistema.',
+    ],
+    fuentes: 'plan-prototipo-ci.md · D39 · D40 · D85–D87',
+    disposicion: 'amplia',
   },
   {
+    id: 'conversacion',
     nombre: 'Conversación',
-    titulo: 'Lo que necesitamos validar con ustedes',
-    duracion: 45,
-    guion: [
-      'Montaje del nodo en el equipo forestal.',
-      'Formato oficial de los formularios SCI 211 y 204.',
-      'Cómo se organizan las cuadrillas en un incidente.',
-      'Red WiFi del puesto de mando.',
-      'Próximo paso: pruebas en modo sombra durante ejercicios.',
+    titulo: 'Qué necesitamos hoy y qué validamos juntos',
+    puntos: [
+      'Autorización escrita de Comandancia (G0) y enlace con la operativa del GTO.',
+      'Validación de montaje forestal, formularios SCI 211/204, cuadrillas, WiFi del PM y modo sombra.',
     ],
-    visual: { etiqueta: 'Preguntas abiertas', detalle: 'Lista breve; el resto del tiempo es conversación' },
-    fuentes: 'informacion-por-validar.md · hitos-v1-v2-v3.md',
+    duracion: 45,
+    notas: [
+      'Cerrar con un pedido concreto a Comandancia: autorización escrita (requisito G0 antes de ensayos con personas) y coordinar reunión técnica con el GTO (T0.7).',
+      'Repasar los 5 puntos operativos de `informacion-por-validar.md` para dejarlos encaminados con el GTO y el puesto de mando.',
+      'Abrir espacio para preguntas del Comandante y del Superintendente.',
+    ],
+    fuentes: 'informacion-por-validar.md · hitos-v1-v2-v3.md (T0.2, T0.7, G0)',
+    disposicion: 'completa',
   },
 ];
 
