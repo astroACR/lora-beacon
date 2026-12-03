@@ -5,13 +5,14 @@ description = "Servidor local de LoRa Beacon: ingesta, motor de estados, SQLite 
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 # Stack D39 (docs/plan-prototipo-ci.md, sección 2). Cualquier dependencia nueva se justifica en la sección 10 del plan.
-# zeroconf (anuncio mDNS, D40) se agrega en P5b, cuando se usa.
+# zeroconf (anuncio mDNS, D40) agregado en P5b.
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "aiosqlite>=0.20",
     "meshtastic>=2.7,<2.8",
     "utm>=0.7",
+    "zeroconf>=0.136",
 ]
 
 [project.scripts]

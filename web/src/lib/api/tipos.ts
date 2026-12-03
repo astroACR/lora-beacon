@@ -320,3 +320,11 @@ export interface EventoPantallas {
   pantallas_secundarias: number;
   clientes_sse: number;
 }
+
+/** Respuesta de GET /api/version (D40): valida compatibilidad del contrato B4 y expone URLs LAN. */
+export interface RespuestaVersion {
+  servicio: string;
+  servidor: string;
+  contrato_b4: number;
+  urls_lan: string[];
+}

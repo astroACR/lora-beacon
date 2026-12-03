@@ -2,10 +2,14 @@
   // Vista Técnica de Radiofrecuencia (SW-UI-03, A16, A17, A23, D46, D64, D76, D86).
   // Componente autocontenido y reutilizable (sin TopBar ni cromo de página completa), pensado para
   // montarse tanto en screens/RF.svelte como en paneles multipantalla.
-  import type { Nodo } from '../api/tipos';
+  import { onMount } from 'svelte';
+  import { encode as codificarQr } from 'uqr';
+  import { obtener } from '../api/cliente';
+  import type { Nodo, RespuestaVersion } from '../api/tipos';
   import { edad, etiquetaPerfil, horaServidor, horaServidorSeg, textoUtm } from '../formato';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
+  import { avisar } from '../stores/toasts.svelte';
   import { bomberos, climaActual, gateway, nodos, pmActual, salud } from '../vista';
 
   interface Props {
@@ -164,6 +168,53 @@
     if (n.alimentacion_externa) return 'Alimentación externa';
     if (n.bat_pct === null) return '—';
     return `${n.bat_pct}%`;
+  }
+
+  // D40: Conexión de tablet por WiFi local (QR offline en SVG + selección de IP LAN).
+  let urlsLan = $state<string[]>([...servidor.urlsLan]);
+  let urlSeleccionada = $state(servidor.urlsLan[0] ?? '');
+  let versionCargada = $state(servidor.urlsLan.length > 0);
+  let errorVersion = $state(false);
+  let copiado = $state(false);
+
+  onMount(async () => {
+    try {
+      const v = await obtener<RespuestaVersion>('/api/version');
+      urlsLan = Array.isArray(v.urls_lan) ? v.urls_lan : [];
+      if (!urlsLan.includes(urlSeleccionada)) {
+        urlSeleccionada = urlsLan[0] ?? '';
+      }
+      errorVersion = false;
+    } catch {
+      errorVersion = urlsLan.length === 0;
+    } finally {
+      versionCargada = true;
+    }
+  });
+
+  const qrSvg = $derived.by(() => {
+    if (!urlSeleccionada) return null;
+    const qr = codificarQr(urlSeleccionada, { ecc: 'M', border: 2 });
+    const segmentos: string[] = [];
+    for (let y = 0; y < qr.size; y++) {
+      const fila = qr.data[y];
+      for (let x = 0; x < qr.size; x++) {
+        if (fila[x]) segmentos.push(`M${x} ${y}h1v1h-1z`);
+      }
+    }
+    return { size: qr.size, path: segmentos.join('') };
+  });
+
+  async function copiarDireccion(): Promise<void> {
+    if (!urlSeleccionada) return;
+    try {
+      await navigator.clipboard?.writeText(urlSeleccionada);
+      copiado = true;
+      avisar('Dirección copiada para ingresar en la tablet.', 'ok');
+      setTimeout(() => (copiado = false), 2000);
+    } catch {
+      avisar('No se pudo copiar automáticamente; copia la dirección desde el campo de texto.', 'warn');
+    }
   }
 </script>
 
@@ -338,6 +389,91 @@
       </div>
     {/each}
   </div>
+
+  <!-- D40: Conexión de la app de la tablet (WiFi local + QR 100 % offline) -->
+  <section
+    class="bg-superficie border border-suave rounded-xl p-4 flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-4"
+    data-testid="rf-conexion-tablet"
+  >
+    <div class="space-y-2.5 flex-1 min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-secundario">Conexión de tablet (WiFi local)</span>
+        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-superficie-alt text-secundario border border-suave">
+          mDNS _lorabeacon._tcp · D40
+        </span>
+      </div>
+      <p class="text-xs text-secundario">
+        Abre la app Android en la tablet conectada al mismo WiFi o hotspot del Puesto de Mando. Si no detecta el servidor sola, escanea este QR o ingresa la dirección.
+      </p>
+
+      {#if urlsLan.length > 0}
+        {#if urlsLan.length > 1}
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="rf-selector-ip-lan" class="text-xs font-semibold text-secundario">Interfaz LAN:</label>
+            <select
+              id="rf-selector-ip-lan"
+              class="campo h-9 w-auto min-w-52 text-xs font-mono"
+              bind:value={urlSeleccionada}
+              data-testid="rf-selector-ip"
+            >
+              {#each urlsLan as u (u)}
+                <option value={u}>{u}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
+
+        <div class="flex flex-wrap items-center gap-2">
+          <code
+            class="px-3 py-2 rounded-lg bg-superficie-alt border border-suave font-mono text-xs font-bold text-primario select-all break-all"
+            data-testid="rf-tablet-url"
+          >
+            {urlSeleccionada}
+          </code>
+          <button
+            type="button"
+            class="btn-base btn-secundario text-xs"
+            onclick={copiarDireccion}
+            data-testid="rf-copiar-url"
+          >
+            {copiado ? 'Copiada' : 'Copiar dirección'}
+          </button>
+        </div>
+        <p class="text-[11px] text-secundario">
+          Recuerda iniciar el servidor con <code class="font-mono text-primario">--lan</code> para aceptar conexiones desde la tablet.
+        </p>
+      {:else if !versionCargada}
+        <p class="text-xs text-secundario">Consultando direcciones de red local…</p>
+      {:else}
+        <div
+          class="p-3 rounded-lg bg-alerta-fondo border border-alerta text-xs text-alerta-texto"
+          data-testid="rf-tablet-sin-ip"
+        >
+          {errorVersion
+            ? 'No se pudo consultar /api/version en el servidor local.'
+            : 'No se detectó una IP de red local. Conecta esta laptop al WiFi o hotspot del Puesto de Mando e inicia el servidor con --lan.'}
+        </div>
+      {/if}
+    </div>
+
+    {#if qrSvg}
+      <div class="shrink-0 flex flex-col items-center gap-1.5 self-center @[640px]:self-auto">
+        <div class="bg-gris-0 p-2 rounded-xl border border-suave" data-testid="rf-tablet-qr">
+          <svg
+            viewBox="0 0 {qrSvg.size} {qrSvg.size}"
+            class="w-36 h-36 block"
+            shape-rendering="crispEdges"
+            role="img"
+            aria-label="Código QR con la dirección local del servidor"
+          >
+            <rect width={qrSvg.size} height={qrSvg.size} fill="var(--gris-0)" />
+            <path d={qrSvg.path} fill="var(--gris-950)" />
+          </svg>
+        </div>
+        <span class="text-[11px] text-secundario">QR generado sin internet</span>
+      </div>
+    {/if}
+  </section>
 
   <!-- A23 & D64: Tabla de Telemetría RF y Primera Recepción por Nodo -->
   <div class="bg-superficie border border-suave rounded-xl overflow-hidden" data-testid="rf-tabla-nodos">

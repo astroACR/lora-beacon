@@ -1,6 +1,9 @@
 // Estado que entrega el servidor: la foto de GET /api/estado y los cambios por SSE con su seq (B4).
 //
 // * La interfaz no calcula estados (SW-CON-03): solo guarda las entidades tal como llegan.
+// * Compatibilidad (D40): antes de abrir el flujo comprueba GET /api/version (`contrato_b4 === 1`).
+//   Si la versión no coincide, cierra el SSE y marca `versionIncompatible = true` para bloquear la
+//   operación con "Actualiza la app de la tablet".
 // * Reloj: cada mensaje trae la hora del servidor (`ahora`). Las antigüedades se calculan contra esa
 //   hora, avanzada con el reloj monotónico del navegador entre mensajes, así no dependen de que el
 //   reloj de la tablet coincida con el de la laptop.
@@ -9,7 +12,18 @@
 //   antiguos. Al volver, el SSE retoma con Last-Event-ID (o ?desde=) y trae lo pendiente o la foto.
 
 import { obtener, url } from '../api/cliente';
-import type { Cambios, Entidad, EventoPantallas, Foto, Parametros, Pulso, RespuestaEstado, RolPantalla } from '../api/tipos';
+import type {
+  Cambios,
+  Entidad,
+  EventoPantallas,
+  Foto,
+  Parametros,
+  Pulso,
+  RespuestaEstado,
+  RespuestaVersion,
+  RolPantalla,
+} from '../api/tipos';
+import { CONTRATO_B4_ESPERADO, plataforma } from '../plataforma';
 
 // Pulsos que se toleran sin mensajes antes de avisar. Con pulso_sse_s ≤ 2 s (config.py), el aviso
 // sale en ≤ 4 s más un tick, dentro de los 5 s de SIS-INT-04.
@@ -19,6 +33,7 @@ const TICK_MS = 250;
 // Espera entre reintentos cuando el navegador da por perdido el SSE o falla GET /api/estado.
 const REINTENTO_MS = 1000;
 
+export { CONTRATO_B4_ESPERADO };
 export type Conexion = 'conectando' | 'conectado' | 'sin_conexion';
 
 export const servidor = $state({
@@ -32,6 +47,12 @@ export const servidor = $state({
   conexion: 'conectando' as Conexion,
   // Hora del servidor (ms) del último mensaje recibido: "hace X s" del aviso de SIS-INT-04.
   ultimoMensaje: 0,
+  // Compatibilidad con contrato B4 (D40): si es true, la app bloquea toda operación.
+  versionIncompatible: false,
+  versionRecibida: null as number | null,
+  versionEsperada: CONTRATO_B4_ESPERADO,
+  versionServidor: null as string | null,
+  urlsLan: [] as string[],
 });
 
 // Hora del servidor estimada, en ms, redondeada al segundo: lo que se muestra cambia una vez por segundo.
@@ -73,8 +94,46 @@ function aplicarFoto(f: Foto): void {
   sincronizar(f.ahora);
 }
 
+export function desconectar(): void {
+  fuente?.close();
+  fuente = null;
+  if (reintento) {
+    clearTimeout(reintento);
+    reintento = null;
+  }
+}
+
+export function limpiarIncompatibilidad(): void {
+  desconectar();
+  servidor.versionIncompatible = false;
+  servidor.versionRecibida = null;
+  servidor.versionServidor = null;
+  servidor.cargado = false;
+  servidor.conexion = 'conectando';
+}
+
+async function verificarCompatibilidad(): Promise<'compatible' | 'incompatible' | 'error'> {
+  if (plataforma.nombre === 'app' && !plataforma.urlServidor()) return 'error';
+  try {
+    const v = await obtener<RespuestaVersion>('/api/version');
+    servidor.versionServidor = typeof v.servidor === 'string' ? v.servidor : null;
+    servidor.versionRecibida = typeof v.contrato_b4 === 'number' ? v.contrato_b4 : null;
+    servidor.urlsLan = Array.isArray(v.urls_lan) ? v.urls_lan : [];
+    if (v.contrato_b4 !== CONTRATO_B4_ESPERADO) {
+      servidor.versionIncompatible = true;
+      desconectar();
+      return 'incompatible';
+    }
+    servidor.versionIncompatible = false;
+    return 'compatible';
+  } catch {
+    perder();
+    return 'error';
+  }
+}
+
 async function cargarEstado(): Promise<boolean> {
-  if (recargando) return false;
+  if (recargando || servidor.versionIncompatible) return false;
   recargando = true;
   try {
     const e = await obtener<RespuestaEstado>('/api/estado');
@@ -101,6 +160,8 @@ function ultimoId(): string {
 }
 
 function abrirFlujo(): void {
+  if (servidor.versionIncompatible) return;
+  if (plataforma.nombre === 'app' && !plataforma.urlServidor()) return;
   fuente?.close();
   // Un EventSource nuevo no manda Last-Event-ID: el último id va en ?desde=. Los reintentos
   // automáticos del navegador sí lo mandan, y el servidor lo prefiere.
@@ -145,7 +206,7 @@ function abrirFlujo(): void {
   });
   es.onerror = () => {
     perder();
-    if (es.readyState === EventSource.CLOSED) {
+    if (es.readyState === EventSource.CLOSED && !servidor.versionIncompatible) {
       // El navegador dejó de reintentar (por ejemplo, una respuesta que no es SSE): se reabre a mano.
       programarReintento();
     }
@@ -153,9 +214,16 @@ function abrirFlujo(): void {
 }
 
 function programarReintento(): void {
-  if (reintento) return;
+  if (reintento || servidor.versionIncompatible) return;
+  if (plataforma.nombre === 'app' && !plataforma.urlServidor()) return;
   reintento = setTimeout(async () => {
     reintento = null;
+    const estadoVersion = await verificarCompatibilidad();
+    if (estadoVersion === 'incompatible') return;
+    if (estadoVersion === 'error') {
+      programarReintento();
+      return;
+    }
     if (!servidor.cargado && !(await cargarEstado())) {
       programarReintento();
       return;
@@ -164,18 +232,35 @@ function programarReintento(): void {
   }, REINTENTO_MS);
 }
 
-export async function conectar(rol: RolPantalla = 'principal'): Promise<void> {
+export async function conectar(rol: RolPantalla = 'principal'): Promise<boolean> {
   rolFlujo = rol;
-  if (tick) return;
-  tick = setInterval(avanzar, TICK_MS);
-  if (await cargarEstado()) abrirFlujo();
-  else programarReintento();
+  if (plataforma.nombre === 'app' && !plataforma.urlServidor()) return false;
+  if (!tick) tick = setInterval(avanzar, TICK_MS);
+  const estadoVersion = await verificarCompatibilidad();
+  if (estadoVersion === 'incompatible') return false;
+  if (estadoVersion === 'compatible' && (await cargarEstado())) {
+    abrirFlujo();
+    return true;
+  }
+  programarReintento();
+  return false;
+}
+
+export async function reconectar(rol: RolPantalla = rolFlujo): Promise<boolean> {
+  desconectar();
+  servidor.versionIncompatible = false;
+  servidor.cargado = false;
+  servidor.conexion = 'conectando';
+  servidor.entidades = {};
+  servidor.instancia = '';
+  servidor.seq = 0;
+  return conectar(rol);
 }
 
 export function sincronizarRolSSE(rol: RolPantalla): void {
   if (rol === rolFlujo) return;
   rolFlujo = rol;
-  if (servidor.cargado) abrirFlujo();
+  if (servidor.cargado && !servidor.versionIncompatible) abrirFlujo();
 }
 
 export function segundosDesde(iso: string | null | undefined, ahora: number = reloj.ahora): number | null {
