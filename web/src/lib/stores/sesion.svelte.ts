@@ -8,10 +8,11 @@
 import type { Perfil } from '../api/tipos';
 
 export type Tema = 'light' | 'dark';
-export type Pantalla = 'perfil' | 'enlace' | 'operativa';
+export type Pantalla = 'perfil' | 'enlace' | 'operativa' | 'rf' | 'cerrado';
 
 const CLAVE_PERFIL = 'lb.perfil';
 const CLAVE_TEMA = 'lb.tema';
+const CLAVE_CERRADO = 'lb.cerrado';
 const PERFILES: Perfil[] = ['ci', 'ayudante_general', 'operador_rf'];
 
 export const ETIQUETA_PERFIL: Record<Perfil, string> = {
@@ -29,6 +30,16 @@ function leerPerfil(): Perfil | null {
   }
 }
 
+function leerCerrado(): number | null {
+  try {
+    const v = sessionStorage.getItem(CLAVE_CERRADO);
+    const n = v ? Number(v) : NaN;
+    return Number.isInteger(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 function leerTema(): Tema {
   try {
     return localStorage.getItem(CLAVE_TEMA) === 'dark' ? 'dark' : 'light';
@@ -38,24 +49,48 @@ function leerTema(): Tema {
 }
 
 const perfilGuardado = leerPerfil();
+const cerradoGuardado = leerCerrado();
 
 export const sesion = $state({
   perfil: perfilGuardado,
   tema: leerTema(),
-  // Con un perfil guardado (recarga), se intenta la operativa; el servidor decide si corresponde.
-  pantalla: (perfilGuardado ? 'operativa' : 'perfil') as Pantalla,
+  // Con un perfil guardado (recarga), se intenta la operativa (o cerrado si quedó abierto).
+  pantalla: (perfilGuardado ? (cerradoGuardado ? 'cerrado' : 'operativa') : 'perfil') as Pantalla,
+  incidenteCerradoId: cerradoGuardado,
   // true si esta sesión se abrió al recargar con un perfil guardado (D45: chip "Activar sonido").
   recargada: perfilGuardado !== null,
 });
 
+function guardarCerrado(id: number | null): void {
+  sesion.incidenteCerradoId = id;
+  try {
+    if (id === null) sessionStorage.removeItem(CLAVE_CERRADO);
+    else sessionStorage.setItem(CLAVE_CERRADO, String(id));
+  } catch {
+    // Sin sessionStorage: solo vale en memoria.
+  }
+}
+
 export function elegirPerfil(perfil: Perfil, hayIncidente: boolean): void {
   sesion.perfil = perfil;
-  sesion.pantalla = hayIncidente ? 'operativa' : 'enlace';
+  guardarCerrado(null);
+  // SW-UI-03: CI y ayudante abren en vista operativa; operador de RF en vista técnica RF.
+  sesion.pantalla = hayIncidente ? (perfil === 'operador_rf' ? 'rf' : 'operativa') : 'enlace';
   try {
     sessionStorage.setItem(CLAVE_PERFIL, perfil);
   } catch {
     // Sin sessionStorage (modo privado estricto): el perfil vale hasta recargar.
   }
+}
+
+export function irACerrado(incidenteId: number): void {
+  guardarCerrado(incidenteId);
+  sesion.pantalla = 'cerrado';
+}
+
+export function limpiarCerrado(destino: 'perfil' | 'enlace' = 'enlace'): void {
+  guardarCerrado(null);
+  sesion.pantalla = destino;
 }
 
 export function cambiarTema(): void {

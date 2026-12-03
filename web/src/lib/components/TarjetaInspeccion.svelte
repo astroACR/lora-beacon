@@ -73,7 +73,7 @@
       {#if e.tipo === 'bombero'}
         <div>Cuadrilla: <strong class="text-primario">{cuadrilla ?? 'Sin asignar · en PM'}{e.lider ? ' (líder)' : ''}</strong></div>
       {/if}
-      <div>UTM: <strong class="text-primario">{e.posicion ? textoUtm(e.posicion.utm) : 'sin posición'}</strong></div>
+      <div>UTM: <strong class="text-primario">{e.posicion ? textoUtm(e.posicion.utm) : 'sin posición'}</strong>{#if e.tipo === 'infra' && e.posicion_fuente}&nbsp;<span class="text-[11px]">({e.posicion_fuente === 'manual' ? 'manual' : 'GNSS'})</span>{/if}</div>
       <div data-testid="tarjeta-tiempos">
         Último contacto: <strong class="text-primario">{e.ultimo_contacto ? `hace ${edad(segundosDesde(e.ultimo_contacto))}` : 'nunca'}</strong>
         · Posición:
@@ -132,6 +132,15 @@
           {e.ajeno ? 'Deshacer ajeno' : 'Marcar ajeno'}
         </button>
       </div>
+    {:else if e.tipo === 'infra' && e.dispositivo_id}
+      <button
+        type="button"
+        class="btn-base btn-secundario w-full mt-2.5 text-sm"
+        onclick={() => abrirModal(e.tipo_dispositivo === 'gateway' ? { tipo: 'pm' } : { tipo: 'infra_pos', dispositivo_id: e.dispositivo_id! })}
+        data-testid="editar-posicion-infra"
+      >
+        {e.tipo_dispositivo === 'gateway' ? 'Corregir posición del PM' : 'Editar posición manual'}
+      </button>
     {/if}
   </div>
 {/if}

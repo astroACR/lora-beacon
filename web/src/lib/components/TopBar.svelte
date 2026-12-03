@@ -2,11 +2,12 @@
   // Barra superior de 56 px (U2): franja de identidad (único uso del rojo institucional), incidente y
   // tiempo transcurrido, aviso de modo sombra (siempre visible, A2), contadores (D66), enlace
   // gateway–servidor (SIS-INT-03) o, si cae el SSE, el aviso aparte de SIS-INT-04 (A24), chip
-  // "Activar sonido" (A20, D45), modo claro u oscuro y perfil.
-  // La vista técnica RF y "Cerrar incidente" llegan en P7.
+  // "Activar sonido" (A20, D45), conmutador Vista Técnica RF (P7), Cerrar incidente (D49, A27),
+  // modo claro u oscuro y perfil.
   import { desbloquear, sonido } from '../audio.svelte';
   import { duracion, etiquetaPerfil } from '../formato';
   import { plataforma } from '../plataforma';
+  import { abrirModal } from '../stores/modal.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
   import { cambiarTema, sesion } from '../stores/sesion.svelte';
   import { contadores, incidente, salud } from '../vista';
@@ -14,8 +15,10 @@
 
   interface Props {
     oncambiarperfil: () => void;
+    vista?: 'operativa' | 'rf';
+    oncambiarvista?: () => void;
   }
-  let { oncambiarperfil }: Props = $props();
+  let { oncambiarperfil, vista = 'operativa', oncambiarvista }: Props = $props();
 
   const inc = $derived(incidente(servidor.entidades));
   const enlace = $derived(salud(servidor.entidades));
@@ -23,6 +26,7 @@
   const sinServidor = $derived(servidor.conexion === 'sin_conexion');
   const haceServidor = $derived(Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000)));
   const pedirSonido = $derived(!sonido.desbloqueado && !plataforma.audioSinGesto);
+  const cierreBloqueado = $derived(cuenta.mayday > 0);
 </script>
 
 <header class="h-[56px] w-full bg-superficie border-b border-suave flex items-center justify-between gap-2 pr-3 shrink-0 select-none z-20" data-testid="barra-superior">
@@ -60,10 +64,10 @@
         Sin conexión con el servidor · hace {haceServidor} s
       </div>
     {:else if enlace?.conectado}
-      <div class="px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 bg-ok-fondo text-ok-texto" data-testid="enlace-gateway">
+      <div class="px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 bg-ok-fondo text-ok-texto" data-testid="enlace-gateway" title="Gateway conectado por USB">
         <span class="w-2 h-2 rounded-full bg-ok"></span>
-        <span class="hidden xl:inline">Gateway conectado</span>
-        <span class="xl:hidden">GW OK</span>
+        <span class="hidden 2xl:inline">Gateway conectado</span>
+        <span class="2xl:hidden">GW OK</span>
       </div>
     {:else if enlace}
       <!-- SIS-INT-03. Fijo y sólido (en P5 se quitó el desvanecimiento de la maqueta: en la prueba del
@@ -89,6 +93,36 @@
       </button>
     {/if}
 
+    {#if oncambiarvista}
+      <button
+        type="button"
+        class="h-9 px-2.5 rounded-lg text-xs font-semibold border border-suave bg-superficie-alt text-primario hover:border-fuerte cursor-pointer whitespace-nowrap"
+        onclick={oncambiarvista}
+        aria-label={vista === 'rf' ? 'Volver a Vista Operativa' : 'Vista Técnica RF'}
+        data-testid="nav-rf"
+      >
+        {#if vista === 'rf'}
+          ← <span class="hidden 2xl:inline">Vista Operativa</span><span class="2xl:hidden">Operativa</span>
+        {:else}
+          <span class="hidden 2xl:inline">Vista Técnica RF</span><span class="2xl:hidden">Vista RF</span>
+        {/if}
+      </button>
+    {/if}
+
+    {#if inc}
+      <button
+        type="button"
+        class="h-9 px-2.5 rounded-lg text-xs font-semibold border border-fuerte bg-superficie text-primario hover:bg-superficie-alt cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
+        disabled={cierreBloqueado}
+        title={cierreBloqueado ? 'No se puede cerrar con maydays sin cerrar (D49)' : 'Cerrar incidente y exportar SCI 211 / 204'}
+        aria-label="Cerrar incidente"
+        onclick={() => abrirModal({ tipo: 'cerrar_incidente' })}
+        data-testid="cerrar-incidente"
+      >
+        <span class="hidden 2xl:inline">Cerrar incidente</span><span class="2xl:hidden">Cerrar inc.</span>
+      </button>
+    {/if}
+
     <button
       type="button"
       title="Alternar modo claro/oscuro de alto contraste"
@@ -102,7 +136,7 @@
     <button
       type="button"
       title="Cambiar perfil operativo"
-      class="h-9 px-2.5 rounded-lg text-xs font-semibold text-secundario hover:text-primario cursor-pointer whitespace-nowrap"
+      class="h-9 px-2 rounded-lg text-xs font-semibold text-secundario hover:text-primario cursor-pointer whitespace-nowrap"
       onclick={oncambiarperfil}
     >
       Perfil: <strong class="text-primario">{etiquetaPerfil(sesion.perfil)}</strong>

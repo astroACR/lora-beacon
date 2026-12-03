@@ -22,10 +22,20 @@ import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime
 
-from ..db import BaseDatos, ErrorDatos, alarmas, cuadrillas, eventos, incidentes, personal
+from ..db import BaseDatos, ErrorDatos, alarmas, clima, cuadrillas, eventos, incidentes, personal, posiciones
 from ..db.alarmas import ResultadoCancelacion
 from ..db.cuadrillas import CuadrillaVigente
-from ..db.modelos import Alarma, Asignacion, Bombero, Dispositivo, Incidente, TipoEvento
+from ..db.modelos import (
+    Alarma,
+    Asignacion,
+    Bombero,
+    Clima,
+    Dispositivo,
+    Incidente,
+    InfraPosicion,
+    PmPosicion,
+    TipoEvento,
+)
 from ..engine.foto import Foto, Transicion, componer, transiciones
 from ..engine.motor import EstadoNodo, ParamsMotor, aplicar, reconstruir
 from .modelo import EventoRadio
@@ -71,6 +81,10 @@ class Procesador:
         self._cuadrillas: list[CuadrillaVigente] = []
         self._registrados: set[int] = set()
         self._ajenos: set[int] = set()
+        self._llegadas: dict[int, datetime] = {}
+        self._clima: Clima | None = None
+        self._pm_manual: PmPosicion | None = None
+        self._infra_manual: dict[str, InfraPosicion] = {}
         self._foto: Foto | None = None
 
     @property
@@ -102,16 +116,23 @@ class Procesador:
         asignaciones: list[Asignacion] = []
         cerradas: list[Asignacion] = []
         vigentes: list[CuadrillaVigente] = []
+        llegadas: dict[int, datetime] = {}
         if incidente is not None:
             todas = await incidentes.asignaciones(c, incidente.id)
             asignaciones = [a for a in todas if a.hasta is None]
             cerradas = [a for a in todas if a.hasta is not None]  # último usuario de un equipo (D63)
             vigentes = await cuadrillas.vigentes(c, incidente.id)
+            llegadas = await eventos.llegadas_bomberos(c, incidente.id)
         abiertas = await alarmas.abiertas(c)
         ajenos = await personal.nodos_ajenos(c)
+        inc_id = None if incidente is None else incidente.id
+        clima_actual = await clima.actual(c, inc_id)
+        pm_actual = await posiciones.pm_actual(c, inc_id)
+        infra_actual = await posiciones.infra_actuales(c)
         self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
         self._ajenos = ajenos
         self._asignaciones, self._cerradas, self._cuadrillas, self._alarmas = asignaciones, cerradas, vigentes, abiertas
+        self._llegadas, self._clima, self._pm_manual, self._infra_manual = llegadas, clima_actual, pm_actual, infra_actual
         return self.evaluar()
 
     def evaluar(self) -> Foto:
@@ -130,6 +151,10 @@ class Procesador:
             asignaciones_cerradas=self._cerradas,
             ajenos=self._ajenos,
             ventana_pista_s=self._ventana_pista,
+            llegadas=self._llegadas,
+            clima=self._clima,
+            pm_manual=self._pm_manual,
+            infra_manual=self._infra_manual,
         )
         cambios = transiciones(self._foto, foto)
         self._foto = foto
@@ -157,10 +182,19 @@ class Procesador:
                     continue
                 guardados += g
                 cambio_alarmas |= c
+        equipo_por_node = {d.node_id: d.id for d in self._dispositivos if d.node_id is not None}
+        asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones}
         for e in guardados:
             self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
             if self.ultimo_paquete is None or e.ts_rx > self.ultimo_paquete:
                 self.ultimo_paquete = e.ts_rx
+            if self._incidente is not None:
+                eq = equipo_por_node.get(e.node_id)
+                asg = None if eq is None else asign_por_equipo.get(eq)
+                if asg is not None and asg.desde <= e.ts_rx:
+                    prev = self._llegadas.get(asg.bombero_id)
+                    if prev is None or e.ts_rx < prev:
+                        self._llegadas[asg.bombero_id] = e.ts_rx
         if cambio_alarmas:
             self._alarmas = await alarmas.abiertas(self._bd.lector)
         return self.evaluar()

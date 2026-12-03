@@ -11,7 +11,8 @@ import aiosqlite
 import pytest
 
 from lora_beacon import db
-from lora_beacon.db import alarmas, cuadrillas, eventos, incidentes, personal
+from lora_beacon.db import alarmas, clima, cuadrillas, eventos, incidentes, personal, posiciones
+from lora_beacon.db.clima import LecturaClima
 from lora_beacon.db.modelos import EventoNuevo, TipoEvento
 
 # Hora fija (reloj inyectado). Los nombres son ficticios, los mismos de la maqueta.
@@ -31,6 +32,13 @@ TABLAS_B3 = (
     "tarea",
     "bitacora",
     "despliegue",  # 0002 (D56, D58)
+)
+
+TABLAS_ACTUALES = (
+    *TABLAS_B3,
+    "clima",  # 0003 (A15)
+    "pm_posicion",  # 0003 (D76, D86)
+    "infra_posicion",  # 0003 (D46)
 )
 
 
@@ -78,6 +86,7 @@ async def poblar(bd: db.BaseDatos) -> None:
         soto = await personal.crear_bombero(tx, "J. Soto", rol="bombero")
         munoz = await personal.crear_bombero(tx, "Ñ. Muñoz")
         await personal.registrar_dispositivo(tx, "GW-01", "gateway", T0, node_id=0x0000_0001)
+        await personal.registrar_dispositivo(tx, "REP-01", "repetidor", T0, node_id=0x0000_0002)
         for etiqueta, nodo in (("LB-01", 0xA1B2_C3D4), ("LB-06", 0xA1B2_C3D6), ("LB-21", 0xA1B2_C3F1)):
             await personal.registrar_dispositivo(tx, etiqueta, "wearable", T0, node_id=nodo, hw_version="rev-a")
         await personal.cambiar_node_id(tx, "LB-21", 0xA1B2_C3F2, t(1))
@@ -132,12 +141,25 @@ async def poblar(bd: db.BaseDatos) -> None:
             "INSERT INTO acceso (bombero_id, acceso, sentido, ts, perfil) VALUES (?, ?, ?, ?, ?)",
             (munoz, "Puerta norte", "entrada", "2026-11-30T11:40:00.000-03:00", "ci"),
         )
+        await clima.registrar(
+            tx,
+            incidente_id=inc,
+            lectura=LecturaClima(temp_c=28.5, humedad_pct=25.0, viento_kmh=15.0, viento_dir="SO"),
+            ts=t(22),
+            perfil="ci",
+        )
+        await posiciones.fijar_pm(
+            tx, incidente_id=inc, modo="manual", lat=-33.552, lon=-70.87, ts=t(23), perfil="operador_rf"
+        )
+        await posiciones.fijar_infra(
+            tx, "REP-01", incidente_id=inc, modo="manual", lat=-33.55, lon=-70.868, ts=t(24), perfil="operador_rf"
+        )
 
 
 async def foto(c: aiosqlite.Connection, tablas: dict[str, list[str]] | None = None) -> dict[str, list[tuple]]:
     """Todas las filas de cada tabla, con las columnas dadas (por defecto, las actuales)."""
     if tablas is None:
-        tablas = {nombre: await columnas(c, nombre) for nombre in TABLAS_B3}
+        tablas = {nombre: await columnas(c, nombre) for nombre in TABLAS_ACTUALES}
     resultado = {}
     for nombre, cols in tablas.items():
         async with c.execute(f"SELECT {', '.join(cols)} FROM {nombre} ORDER BY rowid") as cur:

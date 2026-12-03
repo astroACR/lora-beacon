@@ -31,6 +31,7 @@ from typing import Any
 
 from ..config import Parametros
 from ..db import tiempo
+from ..db.modelos import Clima, InfraPosicion, PmPosicion, TipoDispositivo
 from ..engine.foto import FilaBombero, FilaNodo, Foto, VistaAlarma, VistaCuadrilla, etiqueta_node_id
 from ..engine.motor import Estado, EstadoCalculado, EstadoNodo, Posicion
 from ..geo.utm import a_utm
@@ -110,6 +111,7 @@ class Serializador:
             "lider": b.lider,
             "desplegado_desde": hora(b.desplegado_desde),  # SIS-CON-05 (D56, D58)
             "alerta_t_zona": b.alerta_t_zona,
+            "hora_llegada": hora(b.hora_llegada),  # D64, SIS-CON-04
             "avisos_enlace": avisos_enlace(b),  # enlace previo (SW-UI-07, SIS-CON-07, SW-INT-03)
             **self._estado(b.calculado, b.nodo),
         }
@@ -174,6 +176,72 @@ class Serializador:
             **self._estado(n.calculado, n.nodo),
         }
 
+    def clima(self, c: Clima) -> Entidad:
+        return {
+            "tipo": "clima",
+            "id": c.id,
+            "incidente_id": c.incidente_id,
+            "temp_c": c.temp_c,
+            "humedad_pct": c.humedad_pct,
+            "viento_kmh": c.viento_kmh,
+            "viento_dir": c.viento_dir,
+            "observacion": c.observacion,
+            "fuente": c.fuente,
+            "ts_lectura": hora(c.ts_lectura),
+            "ts_registro": hora(c.ts_registro),
+            "perfil": c.perfil,
+        }
+
+    def infra(
+        self, n: FilaNodo, *, pm_manual: PmPosicion | None, infra_manual: InfraPosicion | None
+    ) -> Entidad:
+        base = self.nodo("infra", n)
+        pos_gnss = base["posicion"]
+        base["posicion_gnss"] = pos_gnss
+        if n.tipo == TipoDispositivo.GATEWAY:
+            if pm_manual is not None and pm_manual.modo == "manual" and pm_manual.lat is not None and pm_manual.lon is not None:
+                base["posicion"] = self.posicion(Posicion(pm_manual.lat, pm_manual.lon, pm_manual.alt_m, pm_manual.ts))
+                base["posicion_fuente"] = "manual"
+            else:
+                base["posicion_fuente"] = "gnss" if pos_gnss is not None else None
+        else:
+            if infra_manual is not None and infra_manual.modo == "manual" and infra_manual.lat is not None and infra_manual.lon is not None:
+                base["posicion"] = self.posicion(
+                    Posicion(infra_manual.lat, infra_manual.lon, infra_manual.alt_m, infra_manual.ts)
+                )
+                base["posicion_fuente"] = "manual"
+            else:
+                base["posicion_fuente"] = "gnss" if pos_gnss is not None else None
+        return base
+
+    def pm(self, foto: Foto) -> Entidad | None:
+        """Posición efectiva del PM (D76, D86): manual si fue corregida; si no, GNSS del gateway."""
+        gw = next((n for n in foto.infraestructura if n.tipo == TipoDispositivo.GATEWAY), None)
+        pos_gw = None if gw is None or gw.nodo is None else self.posicion(gw.nodo.posicion)
+        m = foto.pm_manual
+        if m is not None and m.modo == "manual" and m.lat is not None and m.lon is not None:
+            return {
+                "tipo": "pm",
+                "fuente": "manual",
+                "posicion": self.posicion(Posicion(m.lat, m.lon, m.alt_m, m.ts)),
+                "posicion_gateway": pos_gw,
+                "dispositivo_gateway": None if gw is None else gw.dispositivo_id,
+                "ts": hora(m.ts),
+                "perfil": m.perfil,
+            }
+        if pos_gw is not None:
+            assert gw is not None
+            return {
+                "tipo": "pm",
+                "fuente": "gateway_gnss",
+                "posicion": pos_gw,
+                "posicion_gateway": pos_gw,
+                "dispositivo_gateway": gw.dispositivo_id,
+                "ts": pos_gw["ts"],
+                "perfil": None,
+            }
+        return None
+
     def entidades(self, foto: Foto, salud: Entidad) -> dict[str, Entidad]:
         r: dict[str, Entidad] = {"salud": salud}
         inc = foto.incidente
@@ -188,6 +256,11 @@ class Serializador:
                 "t_zona_min": inc.t_zona_min,
                 "t_rastro": inc.t_rastro,
             }
+        if foto.clima is not None:
+            r["clima"] = self.clima(foto.clima)
+        pm_ent = self.pm(foto)
+        if pm_ent is not None:
+            r["pm"] = pm_ent
         for i, b in enumerate(foto.bomberos):
             r[f"bombero:{b.bombero_id}"] = self.bombero(b, i)
         for c in foto.cuadrillas:
@@ -199,7 +272,10 @@ class Serializador:
         for n in foto.no_identificados:
             r[f"no_identificado:{n.node_id}"] = self.nodo("no_identificado", n)
         for n in foto.infraestructura:
-            r[f"infra:{n.dispositivo_id}"] = self.nodo("infra", n)
+            assert n.dispositivo_id is not None
+            r[f"infra:{n.dispositivo_id}"] = self.infra(
+                n, pm_manual=foto.pm_manual, infra_manual=foto.infra_manual.get(n.dispositivo_id)
+            )
         return r
 
 

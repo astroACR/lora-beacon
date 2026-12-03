@@ -14,13 +14,14 @@
   import TarjetaCuadrilla from '../components/TarjetaCuadrilla.svelte';
   import TarjetaInspeccion from '../components/TarjetaInspeccion.svelte';
   import TopBar from '../components/TopBar.svelte';
-  import { edad } from '../formato';
+  import { edad, horaServidor } from '../formato';
   import Mapa, { type Marcador, type Rastro } from '../map/Mapa.svelte';
   import { cargarMapas } from '../stores/mapas.svelte';
-  import { abrirModal } from '../stores/modal.svelte';
+  import { abrirModal, cancelarSeleccionMapa, completarSeleccionMapa, seleccionMapa } from '../stores/modal.svelte';
   import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { bomberos, incidente, nodos } from '../vista';
+  import { sesion } from '../stores/sesion.svelte';
+  import { bomberos, climaActual, gateway, incidente, nodos, pmActual } from '../vista';
 
   interface Props {
     oncambiarperfil: () => void;
@@ -29,21 +30,37 @@
 
   let enfocado = $state<string | null>(null);
   const antiguos = $derived(servidor.conexion === 'sin_conexion');
+  const gw = $derived(gateway(servidor.entidades));
+  const pm = $derived(pmActual(servidor.entidades));
+  const clima = $derived(climaActual(servidor.entidades));
 
   const marcadores = $derived.by(() => {
     const r: Marcador[] = [];
+    let pmDibujado = false;
     for (const n of nodos(servidor.entidades, 'infra')) {
       if (!n.posicion) continue;
-      const gw = n.tipo_dispositivo === 'gateway';
+      const esGw = n.tipo_dispositivo === 'gateway';
+      if (esGw) pmDibujado = true;
       const energia = n.alimentacion_externa ? 'ext.' : n.bat_pct === null ? '—' : `${n.bat_pct}%`;
       r.push({
         clave: `infra:${n.dispositivo_id}`,
-        clase: gw ? 'gateway' : 'repetidor',
+        clase: esGw ? 'gateway' : 'repetidor',
         estado: n.estado,
-        etiqueta: gw ? 'Puesto de Mando' : `${n.dispositivo_id} (${energia})`,
+        etiqueta: esGw ? 'Puesto de Mando' : `${n.dispositivo_id} (${energia})`,
         lat: n.posicion.lat,
         lon: n.posicion.lon,
         utm: n.posicion.utm,
+      });
+    }
+    if (!pmDibujado && pm) {
+      r.push({
+        clave: 'pm',
+        clase: 'gateway',
+        estado: 'ok',
+        etiqueta: 'Puesto de Mando',
+        lat: pm.posicion.lat,
+        lon: pm.posicion.lon,
+        utm: pm.posicion.utm,
       });
     }
     for (const b of bomberos(servidor.entidades)) {
@@ -103,6 +120,12 @@
   });
 
   function enfocar(clave: string | null): void {
+    // D86: al tocar el ícono del PM se abre un solo diálogo para corregir su posición o volver al GNSS.
+    if (clave === 'pm' || (clave !== null && gw?.dispositivo_id && clave === `infra:${gw.dispositivo_id}`)) {
+      enfocado = null;
+      abrirModal({ tipo: 'pm' });
+      return;
+    }
     enfocado = enfocado === clave ? null : clave;
   }
 
@@ -113,7 +136,7 @@
 </script>
 
 <div class="flex flex-col bg-lienzo min-h-screen lg:h-screen lg:overflow-hidden" data-testid="pantalla-operativa">
-  <TopBar {oncambiarperfil} />
+  <TopBar {oncambiarperfil} vista="operativa" oncambiarvista={() => (sesion.pantalla = 'rf')} />
   <main class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
     <div class="flex-1 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto" data-testid="columna-mapa">
       <PilaMayday />
@@ -127,10 +150,13 @@
         {enfocado}
         onenfocar={enfocar}
         {antiguos}
+        seleccionando={seleccionMapa.destino !== null}
+        onclicmapa={completarSeleccionMapa}
+        oncancelarseleccion={cancelarSeleccionMapa}
       >
         {#snippet derecha()}<SelectorIncidente />{/snippet}
         {#snippet superpuesto()}
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             {#if servidor.demo}
               <span class="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide bg-superficie border-2 border-fuerte text-primario" data-testid="datos-simulados">
                 DATOS SIMULADOS
@@ -140,6 +166,34 @@
               <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-alerta-fondo border-2 border-alerta text-alerta-texto" data-testid="datos-antiguos">
                 Datos antiguos · último dato del servidor hace {Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000))} s
               </span>
+            {/if}
+            <!-- SW-UI-11, A15: condiciones actuales (clima manual) en el puesto de mando -->
+            <button
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-superficie/95 border border-suave hover:border-fuerte text-primario shadow-sm cursor-pointer"
+              onclick={() => abrirModal({ tipo: 'clima' })}
+              title="Registrar o actualizar condiciones meteorológicas del puesto de mando (A15)"
+              data-testid="clima-pill"
+            >
+              {#if clima}
+                {clima.temp_c !== null ? `${clima.temp_c} °C` : 'Clima'}
+                {#if clima.humedad_pct !== null}· HR {clima.humedad_pct}%{/if}
+                {#if clima.viento_kmh !== null}· Viento {clima.viento_kmh} km/h{clima.viento_dir ? ` ${clima.viento_dir}` : ''}{/if}
+                <span class="text-secundario">· {horaServidor(clima.ts_lectura)}</span>
+              {:else}
+                + Clima PM
+              {/if}
+            </button>
+            {#if !pm}
+              <button
+                type="button"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-superficie/95 border border-fuerte text-primario shadow-sm cursor-pointer"
+                onclick={() => abrirModal({ tipo: 'pm' })}
+                title="El gateway no informa GNSS todavía (Q11): fija el PM a mano"
+                data-testid="marcar-pm-sin-gnss"
+              >
+                + Marcar PM
+              </button>
             {/if}
           </div>
         {/snippet}

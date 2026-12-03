@@ -4,10 +4,14 @@
   import { modal } from '../stores/modal.svelte';
   import ModalBuildCrew from './ModalBuildCrew.svelte';
   import ModalChangeDevice from './ModalChangeDevice.svelte';
+  import ModalClima from './ModalClima.svelte';
+  import ModalCloseIncident from './ModalCloseIncident.svelte';
   import ModalCloseMayday from './ModalCloseMayday.svelte';
   import ModalDissolveCrew from './ModalDissolveCrew.svelte';
   import ModalIdentifyNode from './ModalIdentifyNode.svelte';
   import ModalLateNode from './ModalLateNode.svelte';
+  import ModalPosicionInfra from './ModalPosicionInfra.svelte';
+  import ModalPosicionPM from './ModalPosicionPM.svelte';
   import ModalUnlink from './ModalUnlink.svelte';
 </script>
 
@@ -28,6 +32,14 @@
       <ModalIdentifyNode node_id={m.node_id} />
     {:else if m.tipo === 'disolver'}
       <ModalDissolveCrew cuadrilla_id={m.cuadrilla_id} />
+    {:else if m.tipo === 'clima'}
+      <ModalClima />
+    {:else if m.tipo === 'pm'}
+      <ModalPosicionPM lat={m.lat} lon={m.lon} />
+    {:else if m.tipo === 'infra_pos'}
+      <ModalPosicionInfra dispositivo_id={m.dispositivo_id} lat={m.lat} lon={m.lon} />
+    {:else if m.tipo === 'cerrar_incidente'}
+      <ModalCloseIncident />
     {/if}
   {/key}
 {/if}

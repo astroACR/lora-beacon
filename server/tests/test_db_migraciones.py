@@ -9,7 +9,7 @@ from pathlib import Path
 
 import aiosqlite
 import pytest
-from conftest import TABLAS_B3, columnas, foto, poblar
+from conftest import TABLAS_ACTUALES, TABLAS_B3, columnas, foto, poblar
 
 from lora_beacon import config, db
 from lora_beacon.db import migraciones
@@ -38,6 +38,12 @@ COLUMNAS_B3 = {
     "tarea": ["id", "cuadrilla_id", "texto", "desde", "perfil"],
     "bitacora": ["id", "incidente_id", "ts", "perfil", "tipo", "detalle"],
     "despliegue": ["id", "cuadrilla_id", "desde", "perfil_desde", "hasta", "perfil_hasta"],  # 0002 (D56, D58)
+    "clima": [
+        "id", "incidente_id", "temp_c", "humedad_pct", "viento_kmh", "viento_dir", "observacion",
+        "fuente", "ts_lectura", "ts_registro", "perfil",
+    ],  # 0003 (A15)
+    "pm_posicion": ["id", "incidente_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D76, D86)
+    "infra_posicion": ["id", "dispositivo_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D46)
 }
 
 # Una fila en cada una de las 12 tablas de la versión 1, escrita en SQL: los repositorios actuales ya
@@ -67,9 +73,9 @@ INSERT INTO bitacora (incidente_id, ts, perfil, tipo, detalle)
 TABLAS_V1 = [t for t in TABLAS_B3 if t != "despliegue"]
 
 
-async def _contar(c: aiosqlite.Connection) -> dict[str, int]:
+async def _contar(c: aiosqlite.Connection, tablas: tuple[str, ...] = TABLAS_ACTUALES) -> dict[str, int]:
     cuentas = {}
-    for tabla in TABLAS_B3:
+    for tabla in tablas:
         async with c.execute(f"SELECT count(*) FROM {tabla}") as cur:
             fila = await cur.fetchone()
             assert fila is not None
@@ -83,7 +89,7 @@ async def test_sw_dat_02_bd_desde_cero_crea_las_13_tablas_de_b3(tmp_path):
         assert await migraciones.version_actual(bd.lector) == len(migraciones.listar())
         async with bd.lector.execute("SELECT name FROM sqlite_master WHERE type = 'table'") as cur:
             tablas = {f[0] for f in await cur.fetchall()}
-        assert tablas == set(TABLAS_B3) == set(COLUMNAS_B3)
+        assert tablas == set(TABLAS_ACTUALES) == set(COLUMNAS_B3)
         for tabla, esperadas in COLUMNAS_B3.items():
             assert await columnas(bd.lector, tabla) == esperadas, tabla
     finally:
@@ -157,6 +163,33 @@ async def test_sw_dat_02_migraciones_reales_desde_la_version_1_sin_perder_filas(
         await bd.cerrar()
 
 
+async def test_sw_dat_02_migraciones_reales_desde_la_version_2_sin_perder_filas(tmp_path):
+    """Una BD poblada en la versión 2 llega a la última (0003) sin perder ni alterar filas."""
+    ruta = tmp_path / "lb_v2.db"
+    await (await db.abrir(ruta, migrar_hasta=2)).cerrar()
+    with sqlite3.connect(ruta) as conn:
+        conn.executescript(POBLAR_V1)
+        conn.execute("UPDATE cuadrilla SET orden = id")
+        conn.execute(
+            "INSERT INTO despliegue (cuadrilla_id, desde, perfil_desde) VALUES (1, '2026-11-30T11:30:00.000-03:00', 'ci')"
+        )
+    conn.close()
+    bd = await db.abrir(ruta, migrar_hasta=2)
+    columnas_v2 = {tabla: await columnas(bd.lector, tabla) for tabla in TABLAS_B3}
+    antes = await foto(bd.lector, columnas_v2)
+    assert all(antes[t] for t in TABLAS_B3)
+    await bd.cerrar()
+
+    bd = await db.abrir(ruta)
+    try:
+        assert await migraciones.version_actual(bd.lector) == len(migraciones.listar())
+        assert await foto(bd.lector, columnas_v2) == antes
+        for tabla in ("clima", "pm_posicion", "infra_posicion"):
+            assert await columnas(bd.lector, tabla) == COLUMNAS_B3[tabla]
+    finally:
+        await bd.cerrar()
+
+
 def _carpeta_con(tmp_path: Path, extras: dict[str, str]) -> Path:
     carpeta = tmp_path / "migrations"
     shutil.copytree(migraciones.CARPETA_MIGRACIONES, carpeta)
@@ -174,15 +207,15 @@ async def test_sw_dat_02_migra_desde_la_version_anterior_sin_perder_filas(tmp_pa
         {
             f"{siguiente:04d}_prueba.sql": (
                 "ALTER TABLE bombero ADD COLUMN apodo TEXT;\n"
-                "CREATE TABLE clima (id INTEGER PRIMARY KEY, ts TEXT NOT NULL, texto TEXT) STRICT;\n"
-                "INSERT INTO clima (ts, texto) VALUES ('2026-11-30T12:00:00.000-03:00', 'viento SO');\n"
+                "CREATE TABLE clima_simulado (id INTEGER PRIMARY KEY, ts TEXT NOT NULL, texto TEXT) STRICT;\n"
+                "INSERT INTO clima_simulado (ts, texto) VALUES ('2026-11-30T12:00:00.000-03:00', 'viento SO');\n"
             )
         },
     )
     ruta = tmp_path / "lb.db"
     bd = await db.abrir(ruta, carpeta_migraciones=carpeta, migrar_hasta=siguiente - 1)
     await poblar(bd)
-    columnas_antes = {tabla: await columnas(bd.lector, tabla) for tabla in TABLAS_B3}
+    columnas_antes = {tabla: await columnas(bd.lector, tabla) for tabla in TABLAS_ACTUALES}
     antes = await foto(bd.lector, columnas_antes)
     cuentas = await _contar(bd.lector)
     await bd.cerrar()
@@ -193,7 +226,7 @@ async def test_sw_dat_02_migra_desde_la_version_anterior_sin_perder_filas(tmp_pa
         assert await foto(bd.lector, columnas_antes) == antes
         assert await _contar(bd.lector) == cuentas
         assert "apodo" in await columnas(bd.lector, "bombero")
-        async with bd.lector.execute("SELECT count(*) FROM clima") as cur:
+        async with bd.lector.execute("SELECT count(*) FROM clima_simulado") as cur:
             assert (await cur.fetchone())[0] == 1
     finally:
         await bd.cerrar()

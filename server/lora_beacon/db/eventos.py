@@ -175,3 +175,34 @@ async def recorridos(
     for puntos in r.values():
         puntos.sort(key=lambda p: p[0])  # una posición del mayday puede ser anterior a la última recibida
     return r
+
+
+async def llegadas_bomberos(c: aiosqlite.Connection, incidente_id: int) -> dict[int, datetime]:
+    """Primera recepción de cada bombero en el incidente (D64, SIS-CON-04, SCI 211).
+
+    Cuenta el primer paquete de cualquiera de los equipos que tuvo enlazados mientras duró su
+    asignación: un cambio de equipo (D63) no crea una segunda llegada. Si ningún equipo del bombero
+    ha reportado aún, no aparece en el mapa devuelto.
+    """
+    asignaciones: dict[str, list[tuple[int, datetime, datetime | None]]] = {}
+    for f in await todos(
+        c, "SELECT bombero_id, dispositivo_id, desde, hasta FROM asignacion WHERE incidente_id = ? ORDER BY id", (incidente_id,)
+    ):
+        asignaciones.setdefault(f["dispositivo_id"], []).append(
+            (f["bombero_id"], tiempo.desde_texto(f["desde"]), tiempo.opcional(f["hasta"]))
+        )
+    filas = await todos(
+        c,
+        "SELECT dispositivo_id, ts_rx FROM evento WHERE incidente_id = ? AND dispositivo_id IS NOT NULL ORDER BY id",
+        (incidente_id,),
+    )
+    llegadas: dict[int, datetime] = {}
+    for f in filas:
+        ts_rx = tiempo.desde_texto(f["ts_rx"])
+        for bombero_id, inicio, fin in asignaciones.get(f["dispositivo_id"], ()):
+            if inicio <= ts_rx and (fin is None or ts_rx < fin):
+                previa = llegadas.get(bombero_id)
+                if previa is None or ts_rx < previa:
+                    llegadas[bombero_id] = ts_rx
+                break
+    return llegadas

@@ -23,6 +23,11 @@ export function horaServidor(iso: string | null | undefined): string {
   return iso && iso.length >= 16 ? iso.slice(11, 16) : '—';
 }
 
+/** Hora de reloj con segundos (HH:MM:SS) en la hora local del servidor. */
+export function horaServidorSeg(iso: string | null | undefined): string {
+  return iso && iso.length >= 19 ? iso.slice(11, 19) : '—';
+}
+
 /** UTM WGS-84 como se dicta por radio (D36): "19H 345210 E 6312480 N". Los dígitos esperan al GTO. */
 export function textoUtm(u: Utm): string {
   return `${u.zona}${u.letra} ${Math.round(u.este)} E ${Math.round(u.norte)} N`;

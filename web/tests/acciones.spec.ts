@@ -84,6 +84,9 @@ test('test_sis_con_10_d31_cancelado_por_bombero_visible_hasta_cerrarlo', async (
 
 test('test_sw_asg_01_a10_d78_d80_armar_cuadrilla_desde_el_mapa_desplegar_reordenar_y_replegar', async ({ page, demo }) => {
   await entrar(page, demo.url, 'operador_rf');
+  // SW-UI-03: Operador de RF abre en Vista Técnica RF; vuelve a la operativa para armar la cuadrilla.
+  await expect(page.getByTestId('pantalla-rf')).toBeVisible();
+  await page.getByTestId('rf-volver-operativa').click();
   await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
   const navarro = await demo.bomberoId('I. Navarro');
   const bravo = await demo.bomberoId('O. Bravo');

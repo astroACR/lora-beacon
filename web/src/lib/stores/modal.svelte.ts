@@ -8,14 +8,41 @@ export type Modal =
   | { tipo: 'quitar'; dispositivo_id: string } // D63, D68
   | { tipo: 'cambiar_equipo'; dispositivo_id: string } // D63
   | { tipo: 'identificar'; node_id: number } // D77, SW-ASG-06
-  | { tipo: 'disolver'; cuadrilla_id: number }; // D59
+  | { tipo: 'disolver'; cuadrilla_id: number } // D59
+  | { tipo: 'clima' } // A15, SW-UI-11
+  | { tipo: 'pm'; lat?: number; lon?: number } // D76, D86, Q11
+  | { tipo: 'infra_pos'; dispositivo_id: string; lat?: number; lon?: number } // D46, A17
+  | { tipo: 'cerrar_incidente' }; // D49, D59
+
+export type DestinoMapa = { tipo: 'pm' } | { tipo: 'infra_pos'; dispositivo_id: string };
 
 export const modal = $state<{ actual: Modal | null }>({ actual: null });
+export const seleccionMapa = $state<{ destino: DestinoMapa | null }>({ destino: null });
 
 export function abrirModal(m: Modal): void {
+  seleccionMapa.destino = null;
   modal.actual = m;
 }
 
 export function cerrarModal(): void {
   modal.actual = null;
+}
+
+export function pedirPuntoEnMapa(destino: DestinoMapa): void {
+  modal.actual = null;
+  seleccionMapa.destino = destino;
+}
+
+export function cancelarSeleccionMapa(): void {
+  const d = seleccionMapa.destino;
+  seleccionMapa.destino = null;
+  if (d) modal.actual = d;
+}
+
+export function completarSeleccionMapa(lat: number, lon: number): void {
+  const d = seleccionMapa.destino;
+  seleccionMapa.destino = null;
+  if (!d) return;
+  if (d.tipo === 'pm') modal.actual = { tipo: 'pm', lat, lon };
+  else modal.actual = { tipo: 'infra_pos', dispositivo_id: d.dispositivo_id, lat, lon };
 }

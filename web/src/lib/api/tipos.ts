@@ -75,6 +75,7 @@ export interface Bombero extends EstadoNodo {
   lider: boolean;
   desplegado_desde: string | null; // SIS-CON-05 (D56, D58)
   alerta_t_zona: boolean;
+  hora_llegada: string | null; // D64, SIS-CON-04
   avisos_enlace: AvisoEnlace[];
 }
 
@@ -129,6 +130,33 @@ export interface Nodo extends EstadoNodo {
   node_id_texto: string | null;
   ajeno: boolean; // D77, solo no identificados: sección plegada; sus maydays nunca se ocultan
   pistas: Pista[]; // D77, solo no identificados
+  posicion_fuente?: 'manual' | 'gnss' | null;
+  posicion_gnss?: Posicion | null;
+}
+
+export interface Clima {
+  tipo: 'clima';
+  id: number;
+  incidente_id: number | null;
+  temp_c: number | null;
+  humedad_pct: number | null;
+  viento_kmh: number | null;
+  viento_dir: string | null;
+  observacion: string | null;
+  fuente: string;
+  ts_lectura: string;
+  ts_registro: string;
+  perfil: Perfil;
+}
+
+export interface Pm {
+  tipo: 'pm';
+  fuente: 'manual' | 'gateway_gnss';
+  posicion: Posicion;
+  posicion_gateway: Posicion | null;
+  dispositivo_gateway: string | null;
+  ts: string | null;
+  perfil: Perfil | null;
 }
 
 export interface Incidente {
@@ -149,7 +177,99 @@ export interface Salud {
   desde: string | null;
 }
 
-export type Entidad = Bombero | Cuadrilla | Alarma | Nodo | Incidente | Salud;
+export type Entidad = Bombero | Cuadrilla | Alarma | Nodo | Incidente | Salud | Clima | Pm;
+
+export interface HitoReproduccion {
+  ts: string;
+  tipo: string;
+  etiqueta: string;
+}
+
+export interface BomberoReproduccion {
+  bombero_id: number;
+  nombre: string;
+  dispositivo_id: string;
+  cuadrilla: string | null;
+  lider: boolean;
+  estado: EstadoBombero;
+  posicion: Posicion | null;
+}
+
+export interface InfraReproduccion {
+  dispositivo_id: string;
+  tipo_dispositivo: 'repetidor' | 'gateway';
+  estado: EstadoBombero;
+  bat_pct: number | null;
+  alimentacion_externa: boolean;
+  posicion: Posicion | null;
+}
+
+export interface AlarmaReproduccion {
+  id: number;
+  estado: EstadoAlarma;
+  nombre: string;
+  posicion: Posicion | null;
+}
+
+export interface CuadroReproduccion {
+  ts: string;
+  bomberos: BomberoReproduccion[];
+  infraestructura: InfraReproduccion[];
+  alarmas: AlarmaReproduccion[];
+}
+
+export interface RespuestaReproduccion {
+  incidente: {
+    id: number;
+    nombre: string;
+    tipo: string;
+    inicio: string;
+    fin: string;
+    cerrado: boolean;
+    modo_sombra: boolean;
+    t_zona_min: number;
+    t_rastro: string;
+  };
+  duracion_s: number;
+  hitos: HitoReproduccion[];
+  cuadros: CuadroReproduccion[];
+  rastros: Record<string, [string, number, number][]>;
+}
+
+export interface ResumenIncidente {
+  incidente: {
+    id: number;
+    nombre: string;
+    tipo: string;
+    inicio: string;
+    fin: string | null;
+    modo_sombra: boolean;
+  };
+  sci211: {
+    bombero_id: number;
+    nombre: string;
+    rol: string;
+    equipos: string;
+    cuadrilla: string;
+    hora_enlace: string;
+    hora_llegada: string;
+    hora_salida: string;
+    ultima_posicion_utm: string;
+    estado: string;
+  }[];
+  sci204: {
+    cuadrilla_id: number;
+    nombre: string;
+    unidad_sci: string;
+    lider: string;
+    tarea: string;
+    integrantes: string;
+    cantidad_integrantes: number;
+    despliegues: number;
+    tiempo_desplegado: string;
+    estado: string;
+  }[];
+}
 
 export interface Parametros {
   t_latido_s: number;

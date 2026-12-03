@@ -22,6 +22,8 @@ const RESERVA = { arriba: 44, abajo: 18, lados: 36 };
 export interface Vista {
   x: (este: number) => number;
   y: (norte: number) => number;
+  eDesdeX: (px: number) => number;
+  nDesdeY: (py: number) => number;
   paso: number; // m entre líneas de la grilla
   pasoPx: number;
   lineasE: number[];
@@ -43,6 +45,8 @@ export function calcularVista(puntos: Utm[], ancho: number, alto: number): Vista
   const cy = RESERVA.arriba + util.alto / 2;
   const x = (e: number) => cx + (e - cE) * escala;
   const y = (n: number) => cy - (n - cN) * escala;
+  const eDesdeX = (px: number) => cE + (px - cx) / escala;
+  const nDesdeY = (py: number) => cN - (py - cy) / escala;
 
   const paso = pasoGrilla(escala);
   const eMin = cE - cx / escala;
@@ -54,7 +58,7 @@ export function calcularVista(puntos: Utm[], ancho: number, alto: number): Vista
     for (let v = Math.ceil(desde / paso) * paso; v <= hasta; v += paso) r.push(v);
     return r;
   };
-  return { x, y, paso, pasoPx: paso * escala, lineasE: lineas(eMin, eMax), lineasN: lineas(nMin, nMax) };
+  return { x, y, eDesdeX, nDesdeY, paso, pasoPx: paso * escala, lineasE: lineas(eMin, eMax), lineasN: lineas(nMin, nMax) };
 }
 
 export function textoPaso(m: number): string {

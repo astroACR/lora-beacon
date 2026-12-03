@@ -89,6 +89,9 @@ class TipoBitacora(StrEnum):
     CUADRILLAS_ORDENADAS = "cuadrillas_ordenadas"
     EQUIPO_CAMBIADO = "equipo_cambiado"
     NODO_AJENO = "nodo_ajeno"  # D77: marcar o desmarcar un nodo no identificado como ajeno
+    CLIMA_ACTUALIZADO = "clima_actualizado"  # A15: registro manual o de estación portátil
+    PM_POSICION_CAMBIADA = "pm_posicion_cambiada"  # D76, D86: fijar PM manual o volver a GNSS
+    INFRA_POSICION_CAMBIADA = "infra_posicion_cambiada"  # D46: posición manual o GNSS de repetidor
 
 
 TIPO_ALARMA_MAYDAY = "mayday"
@@ -259,6 +262,45 @@ class EntradaBitacora:
     perfil: str
     tipo: str
     detalle: dict[str, Any] | None
+
+
+@dataclass(frozen=True)
+class Clima:
+    id: int
+    incidente_id: int | None
+    temp_c: float | None
+    humedad_pct: float | None
+    viento_kmh: float | None
+    viento_dir: str | None
+    observacion: str | None
+    fuente: str
+    ts_lectura: datetime
+    ts_registro: datetime
+    perfil: str
+
+
+@dataclass(frozen=True)
+class PmPosicion:
+    id: int
+    incidente_id: int | None
+    modo: str  # "manual" o "gateway"
+    lat: float | None
+    lon: float | None
+    alt_m: float | None
+    ts: datetime
+    perfil: str
+
+
+@dataclass(frozen=True)
+class InfraPosicion:
+    id: int
+    dispositivo_id: str
+    modo: str  # "manual" o "gnss"
+    lat: float | None
+    lon: float | None
+    alt_m: float | None
+    ts: datetime
+    perfil: str
 
 
 def desde_fila[T](cls: type[T], fila: Any) -> T:

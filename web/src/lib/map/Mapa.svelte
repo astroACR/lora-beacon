@@ -53,18 +53,36 @@
     enfocado: string | null;
     onenfocar: (clave: string | null) => void;
     antiguos: boolean;
+    seleccionando?: boolean;
+    onclicmapa?: (lat: number, lon: number) => void;
+    oncancelarseleccion?: () => void;
     superpuesto?: Snippet; // rótulos sobre el mapa (DATOS SIMULADOS)
     derecha?: Snippet; // controles arriba a la derecha (rastro y rotación)
     tarjeta?: Snippet; // tarjeta de inspección
   }
-  let { marcadores, rastros, zona, zonaUtm, hemisferio, enfocado, onenfocar, antiguos, superpuesto, derecha, tarjeta }: Props = $props();
+  let {
+    marcadores,
+    rastros,
+    zona,
+    zonaUtm,
+    hemisferio,
+    enfocado,
+    onenfocar,
+    antiguos,
+    seleccionando = false,
+    onclicmapa,
+    oncancelarseleccion,
+    superpuesto,
+    derecha,
+    tarjeta,
+  }: Props = $props();
 
   let ancho = $state(0);
   let alto = $state(0);
 
   // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
   // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
-  const RADIO_TOQUE = 14;
+  const RADIO_TOQUE = 12;
   // Zoom máximo al encuadrar y margen alrededor de las posiciones (px): arriba quedan los rótulos y
   // los selectores; a la izquierda, los botones del mapa; abajo, "Armar cuadrilla".
   const ZOOM_ENCUADRE = 16;
@@ -300,7 +318,8 @@
     mayday: 5,
   };
   const esInfra = (m: Marcador) => m.clase === 'repetidor' || m.clase === 'gateway';
-  const ordenados = $derived([...marcadores].sort((a, b) => (esInfra(a) ? 0 : PESO[a.estado]) - (esInfra(b) ? 0 : PESO[b.estado])));
+  const prioridadDibujo = (m: Marcador) => (m.clase === 'gateway' ? 2 : m.clase === 'repetidor' ? 0 : PESO[m.estado]);
+  const ordenados = $derived([...marcadores].sort((a, b) => prioridadDibujo(a) - prioridadDibujo(b)));
 
   function destacado(m: Marcador): boolean {
     return m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.estado === 'inmovil' || m.estado === 'termica' || m.estado === 'bateria_baja';
@@ -318,6 +337,23 @@
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onenfocar(clave);
+    }
+  }
+
+  function manejarClicLienzo(e: MouseEvent): void {
+    if (!seleccionando || !onclicmapa) return;
+    const el = e.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    if (modo === 'topografico' && mapa && listo) {
+      const ll = mapa.unproject([px, py]);
+      onclicmapa(Number(ll.lat.toFixed(7)), Number(ll.lng.toFixed(7)));
+      return;
+    }
+    if (vistaGrilla) {
+      const [lon, lat] = desdeUtm(vistaGrilla.eDesdeX(px), vistaGrilla.nDesdeY(py), zonaUtm, hemisferio);
+      onclicmapa(Number(lat.toFixed(7)), Number(lon.toFixed(7)));
     }
   }
 
@@ -376,7 +412,7 @@
           {@const [x, y] = proyeccion.marcador(m)}
           <g
             transform="translate({x}, {y})"
-            class="cursor-pointer outline-none pointer-events-auto"
+            class="outline-none {seleccionando ? 'pointer-events-none' : 'cursor-pointer pointer-events-auto'}"
             role="button"
             tabindex="0"
             aria-label={m.etiqueta}
@@ -385,6 +421,7 @@
             data-marcador={m.clave}
             data-forma={esInfra(m) ? m.clase : m.estado}
           >
+            <desc>{m.etiqueta}</desc>
             <circle r={RADIO_TOQUE} fill="transparent" />
             {#if enfocado === m.clave}
               <circle r="13" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
@@ -414,8 +451,15 @@
             {:else}
               <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="1.5" />
             {/if}
+          </g>
+        {/each}
+        <!-- Rótulos en capa aparte: no desplazan el centro del botón <g> ni tapan marcadores vecinos. -->
+        <g pointer-events="none">
+          {#each ordenados as m (`rotulo:${m.clave}`)}
+            {@const [x, y] = proyeccion.marcador(m)}
             <text
-              y={esInfra(m) ? 24 : -12}
+              x={x}
+              y={y + (esInfra(m) ? 24 : -12)}
               text-anchor="middle"
               font-size="10"
               font-weight={destacado(m) ? 700 : 600}
@@ -423,12 +467,11 @@
               stroke="var(--mapa-fondo)"
               stroke-width="3"
               paint-order="stroke"
-              pointer-events="none"
             >
               {m.etiqueta}
             </text>
-          </g>
-        {/each}
+          {/each}
+        </g>
       {/if}
     </svg>
 
@@ -471,6 +514,34 @@
 
     {#if antiguos}
       <div class="datos-antiguos absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+    {/if}
+
+    {#if seleccionando}
+      <button
+        type="button"
+        class="absolute inset-0 z-10 cursor-crosshair bg-transparent border-0 p-0"
+        aria-label="Toca el mapa para fijar la posición"
+        onclick={manejarClicLienzo}
+        data-testid="capa-seleccion-mapa"
+      ></button>
+      <div
+        class="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-xl bg-superficie border-2 border-accion shadow-lg flex items-center gap-3 text-xs font-bold text-primario"
+        data-testid="aviso-seleccion-mapa"
+      >
+        <span>Toca un punto del mapa para fijar la posición</span>
+        {#if oncancelarseleccion}
+          <button
+            type="button"
+            class="px-2.5 py-1 rounded-md border border-fuerte bg-superficie-alt cursor-pointer"
+            onclick={(e) => {
+              e.stopPropagation();
+              oncancelarseleccion();
+            }}
+          >
+            Cancelar
+          </button>
+        {/if}
+      </div>
     {/if}
 
     {@render tarjeta?.()}

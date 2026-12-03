@@ -13,7 +13,7 @@
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { bomberos, cuadrillas, gateway } from '../vista';
+  import { bomberos, cuadrillas, gateway, pmActual } from '../vista';
 
   interface Props {
     alarma: Alarma;
@@ -28,7 +28,7 @@
   const cuadrilla = $derived<Cuadrilla | null>(
     bombero?.cuadrilla_id == null ? null : (cuadrillas(servidor.entidades).find((c) => c.id === bombero!.cuadrilla_id) ?? null),
   );
-  const pm = $derived<Utm | null>(gateway(servidor.entidades)?.posicion?.utm ?? null);
+  const pm = $derived<Utm | null>(pmActual(servidor.entidades)?.posicion?.utm ?? gateway(servidor.entidades)?.posicion?.utm ?? null);
 
   const titulo = $derived.by(() => {
     if (a.nombre) {

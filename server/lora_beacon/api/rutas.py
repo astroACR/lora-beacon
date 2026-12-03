@@ -15,20 +15,28 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import aiosqlite
+import utm as _utm
 from fastapi import APIRouter, Body, FastAPI, Header, Request
 from fastapi.exceptions import HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
-from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, cuadrillas, incidentes, personal
+from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, incidentes, personal, posiciones
 from ..db import eventos as repo_eventos  # `eventos` es la ruta del SSE
+from ..db.clima import LecturaClima
 from ..db.cuadrillas import BajoMinimo, CuadrillasDesplegadas
 from ..db.modelos import ConfirmadoPor, Evento, MotivoDesenlace, Perfil, TipoDispositivo, TipoEvento, TipoIncidente
 from ..engine.motor import Estado, hora_del_fix
+from ..engine.reproduccion import construir_reproduccion
+from ..export.despliegues_csv import exportar_despliegues
+from ..export.registro_csv import exportar_registro
+from ..export.sci204 import datos_sci204, exportar_sci204
+from ..export.sci211 import datos_sci211, exportar_sci211
+from ..export import resolver_incidente
 from ..geo.utm import a_utm, centroide
 from ..ingest.modelo import EventoRadio
 from ..ingest.procesador import Procesador
@@ -356,7 +364,7 @@ async def cerrar_incidente(
         await accion(ctx, lambda tx, ts: incidentes.cerrar(tx, incidente_id, ts=ts, perfil=perfil, replegar=replegar))
     except CuadrillasDesplegadas as e:
         raise error(409, "cuadrillas_desplegadas", str(e), cuadrillas=aviso_cuadrillas(ctx, e.cuadrilla_ids)) from None
-    return {"seq": ctx.difusor.seq}
+    return {"incidente_id": incidente_id, "seq": ctx.difusor.seq}
 
 
 # --- Enlaces --------------------------------------------------------------------------------
@@ -758,3 +766,198 @@ async def marcar_ajeno(request: Request, node_id: str, cuerpo: MarcaAjeno, x_per
         raise error(404, "nodo_desconocido", f"no llegó ningún paquete de {node_id}")
     cambio = await accion(ctx, lambda tx, ts: personal.marcar_ajeno(tx, nid, cuerpo.ajeno, ts=ts, perfil=perfil))
     return {"cambio": cambio, "seq": ctx.difusor.seq}
+
+
+# --- Clima (A15) y posiciones del PM y de infraestructura (D46, D76, D86) ------------------
+
+
+class NuevoClima(BaseModel):
+    temp_c: float | None = None
+    humedad_pct: float | None = Field(default=None, ge=0, le=100)
+    viento_kmh: float | None = Field(default=None, ge=0)
+    viento_dir: str | None = None
+    observacion: str | None = None
+    ts_lectura: datetime | None = None
+    fuente: str = "manual"
+
+
+class PosicionManual(BaseModel):
+    modo: Literal["manual", "gateway", "gnss"] = "manual"
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    este: float | None = None
+    norte: float | None = None
+    zona: int | None = Field(default=None, ge=1, le=60)
+    hemisferio: Literal["N", "S"] | None = None
+    alt_m: float | None = None
+
+
+def _resolver_latlon(cuerpo: PosicionManual, ctx: Contexto) -> tuple[float, float]:
+    if cuerpo.lat is not None and cuerpo.lon is not None:
+        return cuerpo.lat, cuerpo.lon
+    if cuerpo.este is not None and cuerpo.norte is not None:
+        zona = cuerpo.zona or ctx.parametros.geo.zona_utm
+        hem = cuerpo.hemisferio or ctx.parametros.geo.hemisferio
+        try:
+            lat, lon = _utm.to_latlon(cuerpo.este, cuerpo.norte, zona, northern=(hem == "N"))
+        except Exception as e:
+            raise error(422, "utm_invalida", f"coordenadas UTM inválidas: {e}") from None
+        return round(float(lat), 7), round(float(lon), 7)
+    raise error(422, "coordenadas_requeridas", "indica lat/lon o coordenadas UTM (este y norte)")
+
+
+@router.put("/clima")
+async def actualizar_clima(request: Request, cuerpo: NuevoClima, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Registra condiciones meteorológicas manuales con hora de lectura y perfil (A15, SW-UI-11)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    if (
+        cuerpo.temp_c is None
+        and cuerpo.humedad_pct is None
+        and cuerpo.viento_kmh is None
+        and not (cuerpo.viento_dir or "").strip()
+        and not (cuerpo.observacion or "").strip()
+    ):
+        raise error(422, "clima_vacio", "indica al menos una variable meteorológica")
+    lectura = LecturaClima(
+        temp_c=cuerpo.temp_c,
+        humedad_pct=cuerpo.humedad_pct,
+        viento_kmh=cuerpo.viento_kmh,
+        viento_dir=cuerpo.viento_dir,
+        observacion=cuerpo.observacion,
+        fuente=cuerpo.fuente,
+        ts_lectura=cuerpo.ts_lectura,
+    )
+
+    async def guardar_tx(tx: aiosqlite.Connection, ts: datetime) -> int:
+        inc = await incidentes.abierto(tx)
+        return await clima.registrar(tx, incidente_id=None if inc is None else inc.id, lectura=lectura, ts=ts, perfil=perfil)
+
+    clima_id = await accion(ctx, guardar_tx)
+    return {"id": clima_id, "seq": ctx.difusor.seq}
+
+
+@router.put("/pm")
+async def actualizar_pm(request: Request, cuerpo: PosicionManual, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Fija la posición manual del PM o vuelve a seguir el GNSS del gateway (D76, D86)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    if cuerpo.modo == "gnss":
+        modo = "gateway"
+        lat = lon = None
+    elif cuerpo.modo == "gateway":
+        modo = "gateway"
+        lat = lon = None
+    else:
+        modo = "manual"
+        lat, lon = _resolver_latlon(cuerpo, ctx)
+
+    async def guardar_tx(tx: aiosqlite.Connection, ts: datetime) -> int:
+        inc = await incidentes.abierto(tx)
+        return await posiciones.fijar_pm(
+            tx,
+            incidente_id=None if inc is None else inc.id,
+            modo=modo,
+            lat=lat,
+            lon=lon,
+            alt_m=cuerpo.alt_m,
+            ts=ts,
+            perfil=perfil,
+        )
+
+    pm_id = await accion(ctx, guardar_tx)
+    return {"id": pm_id, "modo": modo, "seq": ctx.difusor.seq}
+
+
+@router.put("/infra/{dispositivo_id}/posicion")
+async def actualizar_infra(
+    request: Request, dispositivo_id: str, cuerpo: PosicionManual, x_perfil: XPerfil = None
+) -> dict[str, Any]:
+    """Fija la posición manual de un repetidor (o vuelve a su GNSS, D46)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    d = await personal.obtener_dispositivo(ctx.bd.lector, dispositivo_id)
+    if d is None:
+        raise error(404, "equipo_desconocido", f"equipo desconocido: {dispositivo_id!r}")
+    if d.tipo not in (TipoDispositivo.REPETIDOR, TipoDispositivo.GATEWAY):
+        raise error(409, "no_es_infraestructura", f"{dispositivo_id} es {d.tipo}: solo infraestructura admite posición manual")
+    if cuerpo.modo in ("gnss", "gateway"):
+        modo = "gnss"
+        lat = lon = None
+    else:
+        modo = "manual"
+        lat, lon = _resolver_latlon(cuerpo, ctx)
+
+    async def guardar_tx(tx: aiosqlite.Connection, ts: datetime) -> int:
+        inc = await incidentes.abierto(tx)
+        return await posiciones.fijar_infra(
+            tx,
+            dispositivo_id,
+            incidente_id=None if inc is None else inc.id,
+            modo=modo,
+            lat=lat,
+            lon=lon,
+            alt_m=cuerpo.alt_m,
+            ts=ts,
+            perfil=perfil,
+        )
+
+    pos_id = await accion(ctx, guardar_tx)
+    return {"id": pos_id, "modo": modo, "seq": ctx.difusor.seq}
+
+
+# --- Exportación CSV (A12, A13, D58, D64) y reproducción (A21, SW-DAT-04) -------------------
+
+
+_EXPORTADORES = {
+    "sci211": ("SCI_211_Control_Recursos.csv", exportar_sci211),
+    "sci204": ("SCI_204_Asignaciones_Tacticas.csv", exportar_sci204),
+    "registro": ("LoRa_Beacon_Registro_Completo.csv", exportar_registro),
+    "despliegues": ("LoRa_Beacon_Despliegues.csv", exportar_despliegues),
+}
+
+
+@router.get("/export/{formato}.csv")
+async def exportar_csv(request: Request, formato: str, incidente_id: int | None = None) -> Response:
+    """Exporta SCI 211, SCI 204, registro completo o registro de despliegues en CSV (UTF-8 con BOM)."""
+    ctx = contexto(request)
+    if formato not in _EXPORTADORES:
+        raise error(404, "formato_desconocido", f"exportación desconocida: {formato!r}")
+    inc = await resolver_incidente(ctx.bd.lector, incidente_id)
+    if inc is None:
+        raise error(404, "sin_incidente", "no hay ningún incidente para exportar")
+    nombre, fn = _EXPORTADORES[formato]
+    contenido = await fn(ctx.bd.lector, inc, ctx.parametros)
+    return Response(
+        content=contenido,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
+    )
+
+
+@router.get("/incidentes/{incidente_id}/resumen")
+async def resumen_incidente(request: Request, incidente_id: int) -> dict[str, Any]:
+    """Vista previa de SCI 211 y SCI 204 para la pantalla de cierre."""
+    ctx = contexto(request)
+    inc = await incidentes.obtener(ctx.bd.lector, incidente_id)
+    if inc is None:
+        raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
+    return {
+        "incidente": {
+            "id": inc.id,
+            "nombre": inc.nombre,
+            "tipo": inc.tipo,
+            "inicio": hora(inc.inicio),
+            "fin": hora(inc.fin),
+            "modo_sombra": inc.modo_sombra,
+        },
+        "sci211": await datos_sci211(ctx.bd.lector, inc, ctx.parametros),
+        "sci204": await datos_sci204(ctx.bd.lector, inc),
+    }
+
+
+@router.get("/incidentes/{incidente_id}/reproduccion")
+async def reproduccion_incidente(request: Request, incidente_id: int) -> dict[str, Any]:
+    """Línea de tiempo real desde `evento.ts_rx` para reproducir el incidente sobre el mapa (A21)."""
+    ctx = contexto(request)
+    inc = await incidentes.obtener(ctx.bd.lector, incidente_id)
+    if inc is None:
+        raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
+    return await construir_reproduccion(ctx.bd.lector, inc, ctx.parametros)

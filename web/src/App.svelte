@@ -11,11 +11,13 @@
   import ModalActivo from './lib/components/ModalActivo.svelte';
   import Toasts from './lib/components/Toasts.svelte';
   import { plataforma } from './lib/plataforma';
+  import Closed from './lib/screens/Closed.svelte';
   import Operational from './lib/screens/Operational.svelte';
   import Prelink from './lib/screens/Prelink.svelte';
   import Profile from './lib/screens/Profile.svelte';
+  import RF from './lib/screens/RF.svelte';
   import { conectar, servidor } from './lib/stores/servidor.svelte';
-  import { sesion } from './lib/stores/sesion.svelte';
+  import { limpiarCerrado, sesion } from './lib/stores/sesion.svelte';
   import { avisar } from './lib/stores/toasts.svelte';
   import { alarmasOrdenadas, incidente, salud } from './lib/vista';
 
@@ -31,14 +33,15 @@
   const pantalla = $derived.by(() => {
     if (!sesion.perfil || sesion.pantalla === 'perfil') return 'perfil';
     if (!servidor.cargado) return 'cargando';
-    if (sesion.pantalla === 'operativa' && inc) return 'operativa';
+    if (sesion.pantalla === 'cerrado' && !inc && sesion.incidenteCerradoId !== null) return 'cerrado';
+    if (inc && sesion.pantalla === 'rf') return 'rf';
+    if (inc && (sesion.pantalla === 'operativa' || sesion.pantalla === 'cerrado')) return 'operativa';
     return 'enlace';
   });
 
-  // Sin incidente abierto se queda en el enlace previo: abrir el incidente no salta a la operativa
-  // sin pasar por el enlace (D32).
+  // Sin incidente abierto se queda en el enlace previo (salvo en pantalla de incidente cerrado).
   $effect(() => {
-    if (pantalla === 'enlace' && sesion.pantalla === 'operativa') sesion.pantalla = 'enlace';
+    if (pantalla === 'enlace' && (sesion.pantalla === 'operativa' || sesion.pantalla === 'rf')) sesion.pantalla = 'enlace';
   });
 
   // --- Sonido del mayday (SW-UI-09, D45) ---------------------------------------------------
@@ -78,7 +81,7 @@
   }
 
   function cambiarPerfil(): void {
-    sesion.pantalla = 'perfil';
+    limpiarCerrado('perfil');
   }
 </script>
 
@@ -93,8 +96,19 @@
       {servidor.conexion === 'sin_conexion' ? 'Sin conexión con el servidor local. Reintentando…' : 'Verificando la conexión con el servidor y los nodos…'}
     </main>
   </div>
+{:else if pantalla === 'cerrado' && sesion.incidenteCerradoId !== null}
+  <Closed
+    incidenteId={sesion.incidenteCerradoId}
+    oncambiarperfil={cambiarPerfil}
+    onnuevoincidente={() => limpiarCerrado('enlace')}
+  />
 {:else if pantalla === 'enlace'}
-  <Prelink oncambiarperfil={cambiarPerfil} oniniciar={() => (sesion.pantalla = 'operativa')} />
+  <Prelink
+    oncambiarperfil={cambiarPerfil}
+    oniniciar={() => (sesion.pantalla = sesion.perfil === 'operador_rf' ? 'rf' : 'operativa')}
+  />
+{:else if pantalla === 'rf'}
+  <RF oncambiarperfil={cambiarPerfil} />
 {:else}
   <Operational oncambiarperfil={cambiarPerfil} />
 {/if}

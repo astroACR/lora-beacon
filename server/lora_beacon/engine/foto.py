@@ -20,12 +20,23 @@ Grupos:
 from __future__ import annotations
 
 from collections.abc import Container, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..db.cuadrillas import CuadrillaVigente
 from ..geo.distancia import distancia_m
-from ..db.modelos import Alarma, Asignacion, Bombero, Cuadrilla, Dispositivo, Incidente, TipoDispositivo
+from ..db.modelos import (
+    Alarma,
+    Asignacion,
+    Bombero,
+    Clima,
+    Cuadrilla,
+    Dispositivo,
+    Incidente,
+    InfraPosicion,
+    PmPosicion,
+    TipoDispositivo,
+)
 from .motor import Estado, EstadoAlarma, EstadoCalculado, EstadoNodo, ParamsMotor, Posicion, alarmas_de, calcular, estado_alarma
 
 
@@ -51,6 +62,7 @@ class FilaBombero:
     # lo que ocurra después. None: no está desplegado.
     desplegado_desde: datetime | None = None
     alerta_t_zona: bool = False  # el tiempo desplegado supera T_zona
+    hora_llegada: datetime | None = None  # D64, SIS-CON-04: primer paquete en el incidente
 
 
 @dataclass(frozen=True)
@@ -108,6 +120,9 @@ class Foto:
     sin_enlazar: tuple[FilaNodo, ...]
     no_identificados: tuple[FilaNodo, ...]
     infraestructura: tuple[FilaNodo, ...]
+    clima: Clima | None = None
+    pm_manual: PmPosicion | None = None
+    infra_manual: Mapping[str, InfraPosicion] = field(default_factory=dict)
 
 
 def componer(
@@ -125,6 +140,10 @@ def componer(
     asignaciones_cerradas: Iterable[Asignacion] = (),
     ajenos: Iterable[int] = (),
     ventana_pista_s: float | None = None,
+    llegadas: Mapping[int, datetime] | None = None,
+    clima: Clima | None = None,
+    pm_manual: PmPosicion | None = None,
+    infra_manual: Mapping[str, InfraPosicion] | None = None,
 ) -> Foto:
     """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
     fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
@@ -177,6 +196,7 @@ def componer(
                 nodo=nodo,
                 desplegado_desde=desplegado,
                 alerta_t_zona=pasa_t_zona(desplegado),
+                hora_llegada=None if llegadas is None else llegadas.get(a.bombero_id),
             )
         )
 
@@ -257,6 +277,9 @@ def componer(
         sin_enlazar=tuple(sorted(sin_enlazar, key=lambda f: f.dispositivo_id or "")),
         no_identificados=tuple(no_identificados),
         infraestructura=tuple(sorted(infraestructura, key=lambda f: f.dispositivo_id or "")),
+        clima=clima,
+        pm_manual=pm_manual,
+        infra_manual=dict(infra_manual) if infra_manual else {},
     )
 
 
