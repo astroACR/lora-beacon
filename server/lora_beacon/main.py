@@ -88,16 +88,27 @@ def es_bd_demo(ruta: Path) -> bool:
 
 
 def _ips_locales() -> list[str]:
-    """Direcciones IPv4 locales distintas de 127.0.0.1 para orientar al operador con --lan."""
+    """Direcciones IPv4 locales distintas de 127.0.0.1 y APIPA (169.254.x.x) para --lan."""
     ips: list[str] = []
     try:
-        _, _, candidatos = socket.gethostbyname_ex(socket.gethostname())
-        for ip in candidatos:
-            if not ip.startswith("127.") and ip not in ips:
+        for _, _, _, _, sockaddr in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = sockaddr[0]
+            if not ip.startswith(("127.", "169.254.")) and ip not in ips:
                 ips.append(ip)
     except OSError:
         pass
     return ips
+
+
+def _log_urls_lan(puerto: int) -> None:
+    ips = _ips_locales()
+    log.info("En esta laptop abre: http://localhost:%d (no abras 0.0.0.0 en el navegador)", puerto)
+    log.info("Pantalla 2 (laptop): http://localhost:%d/?pantalla=secundaria", puerto)
+    if ips:
+        for ip in ips:
+            log.info("Tablet / WiFi local: http://%s:%d", ip, puerto)
+    else:
+        log.info("Tablet / WiFi local: http://<IP-WiFi-de-esta-laptop>:%d", puerto)
 
 
 def crear_app(
@@ -110,6 +121,7 @@ def crear_app(
     ruta_mapas: Path = config.RUTA_MAPAS,
     escena: str = esc.ESCENA_POR_DEFECTO,
     lan: bool = False,
+    puerto_aviso: int | None = None,
 ) -> FastAPI:
     """ruta_bd: la BD que se abre (y migra) al arrancar; None no abre ninguna (pruebas de P0).
 
@@ -127,6 +139,7 @@ def crear_app(
         app.state.cola = cola = asyncio.Queue[EventoRadio]()
         tareas: list[asyncio.Task[None]] = []
         tarea_fuente: asyncio.Task[None] | None = None
+        aviso_lan: asyncio.TimerHandle | None = None
 
         def fuente_conectada() -> bool:
             # SIS-INT-03: sin enlace si la fuente se desconectó del gateway o si su tarea terminó.
@@ -181,8 +194,13 @@ def crear_app(
                     demo=demo,
                 )
                 tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
+            if lan:
+                puerto_lan = puerto_aviso or parametros.servidor.puerto
+                aviso_lan = asyncio.get_running_loop().call_later(0.2, _log_urls_lan, puerto_lan)
             yield
         finally:
+            if aviso_lan is not None:
+                aviso_lan.cancel()
             for t in tareas:
                 t.cancel()
             for t in tareas:
@@ -271,16 +289,13 @@ def cli() -> None:
     parametros = config.cargar(args.config)
     host = "0.0.0.0" if args.lan else parametros.servidor.host
     puerto = args.puerto or parametros.servidor.puerto
-    if args.lan:
-        ips = _ips_locales()
-        urls = ", ".join(f"http://{ip}:{puerto}" for ip in ips) if ips else f"http://<IP-de-esta-laptop>:{puerto}"
-        log.info("modo LAN activo (--lan): abre la tablet o segundo equipo en %s", urls)
     if args.recargar:
         if args.demo:
             os.environ[VARIABLE_DEMO] = "1"
             os.environ[VARIABLE_ESCENA] = args.escena
         if args.lan:
             os.environ[VARIABLE_LAN] = "1"
+            _log_urls_lan(puerto)
         uvicorn.run(
             "lora_beacon.main:fabrica",
             factory=True,
@@ -294,10 +309,24 @@ def cli() -> None:
             ruta_demo = args.bd or config.RUTA_BD_DEMO
             borrar_bd(ruta_demo)
             app = crear_app(
-                parametros, args.web_dist, ruta_demo, demo=True, ruta_mapas=args.mapas, escena=args.escena, lan=args.lan
+                parametros,
+                args.web_dist,
+                ruta_demo,
+                demo=True,
+                ruta_mapas=args.mapas,
+                escena=args.escena,
+                lan=args.lan,
+                puerto_aviso=puerto,
             )
         else:
-            app = crear_app(parametros, args.web_dist, args.bd or config.RUTA_BD, ruta_mapas=args.mapas, lan=args.lan)
+            app = crear_app(
+                parametros,
+                args.web_dist,
+                args.bd or config.RUTA_BD,
+                ruta_mapas=args.mapas,
+                lan=args.lan,
+                puerto_aviso=puerto,
+            )
         uvicorn.run(app, host=host, port=puerto)
 
 
