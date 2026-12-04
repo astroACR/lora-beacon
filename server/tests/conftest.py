@@ -39,6 +39,8 @@ TABLAS_ACTUALES = (
     "clima",  # 0003 (A15)
     "pm_posicion",  # 0003 (D76, D86)
     "infra_posicion",  # 0003 (D46)
+    "companias",  # 0004 (Rediseño CBP)
+    "voluntarios",  # 0004 (Rediseño CBP)
 )
 
 
@@ -153,6 +155,11 @@ async def poblar(bd: db.BaseDatos) -> None:
         )
         await posiciones.fijar_infra(
             tx, "REP-01", incidente_id=inc, modo="manual", lat=-33.55, lon=-70.868, ts=t(24), perfil="operador_rf"
+        )
+        await tx.execute(
+            "INSERT INTO voluntarios (numero_servicio, nombre, compania_id, rango, especialidades) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (301, "P. Rojas", 3, "Capitán", '["GTO Forestal"]'),
         )
 
 

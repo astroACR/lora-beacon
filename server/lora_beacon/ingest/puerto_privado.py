@@ -190,6 +190,8 @@ def interpretar_crudo(crudo: bytes) -> dict[str, Any]:
             "mayday_id": la.mayday_activo or None,
             "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None,
         }
+        if la.numero_servicio:
+            e["numero_servicio"] = la.numero_servicio
     elif c == "inmovilidad":
         e |= {
             "seg_quieto": p.inmovilidad.seg_quieto,
@@ -284,6 +286,7 @@ def decodificar(
             "tiene_clave_gw": la.clave_gateway,
             "mayday_id": la.mayday_activo or None,
             "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None,  # 0 es 0,0 °C (D61)
+            "numero_servicio": la.numero_servicio or None,
         }
     elif c == "inmovilidad":
         campos |= {
@@ -381,6 +384,7 @@ def codificar_latido(
     clave_gateway: bool,
     mayday_activo: int | None = None,
     temp_c: float | None = None,
+    numero_servicio: int | None = None,
     formato: int = FORMATO,
 ) -> bytes:
     """Latido (D51, D61): `temp_c=None` = sin sensor (campo ausente); 0.0 se envía como lectura."""
@@ -394,6 +398,8 @@ def codificar_latido(
     la.mayday_activo = mayday_activo or 0
     if temp_c is not None:
         la.temp_dc = _deci(temp_c)
+    if numero_servicio:
+        la.numero_servicio = numero_servicio
     p.latido.SetInParent()
     return p.SerializeToString()
 

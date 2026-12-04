@@ -35,6 +35,7 @@ _EXTRA = (
     "n_envio",
     "seg_quieto",
     "ts_ultimo_movimiento",
+    "numero_servicio",
 )
 # Campos de `extra` que son horas: se guardan como texto ISO (db/tiempo.py).
 _EXTRA_HORAS = ("ts_fix", "ts_ultimo_movimiento")
@@ -75,6 +76,7 @@ class EventoRadio:
     n_envio: int | None = None  # mayday y cancelación: 0 = primer envío, +1 por repetición (D62)
     seg_quieto: int | None = None  # inmovilidad: segundos sin movimiento al enviar (D62)
     ts_ultimo_movimiento: datetime | None = None  # inmovilidad: reloj del nodo; None = sin hora (D62)
+    numero_servicio: int | None = None  # latido: número único del voluntario (0/None = sin asignar)
 
     def __post_init__(self) -> None:
         if not 0 <= self.node_id <= UINT32_MAX:
@@ -95,7 +97,7 @@ class EventoRadio:
             raise ErrorEvento("lat y lon van juntas")
         if self.ts_fix is not None and self.lat is None:
             raise ErrorEvento("la hora del fix acompaña a una posición")
-        for nombre in ("n_envio", "seg_quieto", "contador"):
+        for nombre in ("n_envio", "seg_quieto", "contador", "numero_servicio"):
             v = getattr(self, nombre)
             if v is not None and v < 0:
                 raise ErrorEvento(f"{nombre} negativo: {v}")

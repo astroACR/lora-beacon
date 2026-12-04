@@ -24,12 +24,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..db.cuadrillas import CuadrillaVigente
+from ..db.padron import inferir_compania_id, info_mando
 from ..geo.distancia import distancia_m
 from ..db.modelos import (
     Alarma,
     Asignacion,
     Bombero,
     Clima,
+    Compania,
     Cuadrilla,
     Dispositivo,
     Incidente,
@@ -63,6 +65,20 @@ class FilaBombero:
     desplegado_desde: datetime | None = None
     alerta_t_zona: bool = False  # el tiempo desplegado supera T_zona
     hora_llegada: datetime | None = None  # D64, SIS-CON-04: primer paquete en el incidente
+    # Rediseño operativo CBP Peñaflor: caracterización, compañía, mando y notificaciones discretas
+    caracterizado: bool = True
+    compania_id: int | None = None
+    compania_nombre: str | None = None
+    compania_nombre_corto: str | None = None
+    compania_color: str | None = None
+    numero_servicio: int | None = None
+    rango: str | None = None
+    codigo_oficial: str | None = None
+    orden_mando: int = 99
+    especialidades: tuple[str, ...] = ()
+    origen_caracterizacion: str | None = None
+    reinicio_sugerencia: tuple[int, str] | None = None
+    conflicto_servicio: tuple[int, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +139,7 @@ class Foto:
     clima: Clima | None = None
     pm_manual: PmPosicion | None = None
     infra_manual: Mapping[str, InfraPosicion] = field(default_factory=dict)
+    companias: tuple[Compania, ...] = ()
 
 
 def componer(
@@ -144,6 +161,7 @@ def componer(
     clima: Clima | None = None,
     pm_manual: PmPosicion | None = None,
     infra_manual: Mapping[str, InfraPosicion] | None = None,
+    companias: Iterable[Compania] = (),
 ) -> Foto:
     """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
     fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
@@ -172,6 +190,9 @@ def componer(
             orden[b] = len(orden)
     asign.sort(key=lambda a: (orden.get(a.bombero_id, len(orden)), a.id))
 
+    lista_companias = tuple(companias)
+    comp_por_id = {c.id: c for c in lista_companias}
+
     filas = []
     for a in asign:
         d = equipos[a.dispositivo_id]
@@ -181,10 +202,24 @@ def componer(
         if cv is not None and cv.despliegue is not None:
             ingreso = cv.ingreso.get(a.bombero_id, cv.despliegue.desde)
             desplegado = max(cv.despliegue.desde, ingreso)  # D56: quien se suma cuenta desde que entra
+        b = bomberos[a.bombero_id]
+        cia_id = b.compania_id if b.compania_id is not None else inferir_compania_id(d.id, lista_companias)
+        cia = comp_por_id.get(cia_id) if cia_id is not None else None
+        orden_mando, codigo_oficial = info_mando(b.rango, cia_id)
+        reinicio_sug = (
+            (a.reinicio_sugerido_servicio, a.reinicio_sugerido_nombre)
+            if a.reinicio_sugerido_servicio is not None and a.reinicio_sugerido_nombre
+            else None
+        )
+        conflicto_sug = (
+            (a.conflicto_servicio, a.conflicto_nombre)
+            if a.conflicto_servicio is not None and a.conflicto_nombre
+            else None
+        )
         filas.append(
             FilaBombero(
                 bombero_id=a.bombero_id,
-                nombre=bomberos[a.bombero_id].nombre,
+                nombre=b.nombre,
                 dispositivo_id=d.id,
                 node_id=d.node_id,
                 asignado_desde=a.desde,
@@ -197,6 +232,19 @@ def componer(
                 desplegado_desde=desplegado,
                 alerta_t_zona=pasa_t_zona(desplegado),
                 hora_llegada=None if llegadas is None else llegadas.get(a.bombero_id),
+                caracterizado=b.caracterizado,
+                compania_id=cia_id,
+                compania_nombre=None if cia is None else cia.nombre,
+                compania_nombre_corto=None if cia is None else cia.nombre_corto,
+                compania_color=None if cia is None else cia.color_hex,
+                numero_servicio=b.numero_servicio,
+                rango=b.rango,
+                codigo_oficial=codigo_oficial,
+                orden_mando=orden_mando,
+                especialidades=b.especialidades,
+                origen_caracterizacion=b.origen_caracterizacion,
+                reinicio_sugerencia=reinicio_sug,
+                conflicto_servicio=conflicto_sug,
             )
         )
 
@@ -280,6 +328,7 @@ def componer(
         clima=clima,
         pm_manual=pm_manual,
         infra_manual=dict(infra_manual) if infra_manual else {},
+        companias=lista_companias,
     )
 
 

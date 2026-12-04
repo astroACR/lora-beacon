@@ -19,11 +19,17 @@ pytestmark = pytest.mark.anyio
 # Columnas de cada tabla según el Anexo B3 (D41). Las tablas sin PK en B3 llevan un id propio.
 # evento y alarma llevan además el node_id de origen (D47, nodo no identificado).
 COLUMNAS_B3 = {
-    "bombero": ["id", "nombre", "rol", "activo"],
+    "bombero": [
+        "id", "nombre", "rol", "activo",
+        "caracterizado", "numero_servicio", "compania_id", "rango", "especialidades", "origen_caracterizacion",
+    ],
     "dispositivo": ["id", "node_id", "tipo", "hw_version"],
     "nodo_historial": ["id", "dispositivo_id", "node_id", "desde", "hasta"],
     "incidente": ["id", "nombre", "tipo", "inicio", "fin", "modo_sombra", "t_zona_min", "t_rastro"],
-    "asignacion": ["id", "incidente_id", "bombero_id", "dispositivo_id", "desde", "hasta"],
+    "asignacion": [
+        "id", "incidente_id", "bombero_id", "dispositivo_id", "desde", "hasta",
+        "reinicio_sugerido_servicio", "reinicio_sugerido_nombre", "conflicto_servicio", "conflicto_nombre",
+    ],
     "evento": [
         "id", "incidente_id", "node_id", "dispositivo_id", "tipo", "ts_rx", "ts_tx", "lat", "lon", "alt_m",
         "presion_hpa", "temp_c", "bat_pct", "rssi", "snr", "hops", "extra",
@@ -44,6 +50,8 @@ COLUMNAS_B3 = {
     ],  # 0003 (A15)
     "pm_posicion": ["id", "incidente_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D76, D86)
     "infra_posicion": ["id", "dispositivo_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D46)
+    "companias": ["id", "nombre", "nombre_corto", "color_hex", "rango_inicio", "rango_fin"],  # 0004
+    "voluntarios": ["numero_servicio", "nombre", "compania_id", "rango", "especialidades", "activo"],  # 0004
 }
 
 # Una fila en cada una de las 12 tablas de la versión 1, escrita en SQL: los repositorios actuales ya

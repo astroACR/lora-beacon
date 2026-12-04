@@ -10,6 +10,13 @@
     lat: number;
     lon: number;
     utm: Utm;
+    dispositivoId?: string | null;
+    nombre?: string | null;
+    caracterizado?: boolean;
+    codigoOficial?: string | null;
+    rango?: string | null;
+    companiaColor?: string | null;
+    companiaNombre?: string | null;
   }
 
   export interface Rastro {
@@ -79,6 +86,8 @@
 
   let ancho = $state(0);
   let alto = $state(0);
+  let mostrarEtiquetas = $state(false);
+  let hoverClave = $state<string | null>(null);
 
   // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
   // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
@@ -318,8 +327,29 @@
     mayday: 5,
   };
   const esInfra = (m: Marcador) => m.clase === 'repetidor' || m.clase === 'gateway';
-  const prioridadDibujo = (m: Marcador) => (m.clase === 'gateway' ? 2 : m.clase === 'repetidor' ? 0 : PESO[m.estado]);
+  const esOficial = (m: Marcador) => m.clase === 'bombero' && Boolean(m.codigoOficial);
+  const prioridadDibujo = (m: Marcador) =>
+    m.clase === 'gateway' ? 2 : m.clase === 'repetidor' ? 0 : PESO[m.estado] + (esOficial(m) ? 0.5 : 0);
   const ordenados = $derived([...marcadores].sort((a, b) => prioridadDibujo(a) - prioridadDibujo(b)));
+  const marcadorHover = $derived(
+    hoverClave ? ordenados.find((m) => m.clave === hoverClave && !esOficial(m) && !esInfra(m)) ?? null : null,
+  );
+
+  function estiloPildoraOficial(estado: Marcador['estado']): { fondo: string; borde: string; texto: string; guion: string } {
+    if (estado === 'mayday') {
+      return { fondo: 'var(--color-estado-mayday-relleno)', borde: 'var(--color-fondo-superficie)', texto: 'var(--color-estado-mayday-sobre-relleno)', guion: '' };
+    }
+    if (estado === 'cancelado_bombero') {
+      return { fondo: 'var(--color-estado-mayday-fondo)', borde: 'var(--color-estado-mayday-relleno)', texto: 'var(--color-estado-mayday-texto)', guion: '4 2' };
+    }
+    if (estado === 'inmovil' || estado === 'termica' || estado === 'bateria_baja') {
+      return { fondo: 'var(--color-estado-alerta-fondo)', borde: 'var(--color-estado-alerta-relleno)', texto: 'var(--color-estado-alerta-texto)', guion: '' };
+    }
+    if (estado === 'sin_reporte') {
+      return { fondo: 'var(--color-fondo-superficie)', borde: 'var(--color-estado-sin-reporte-trazo)', texto: 'var(--color-estado-sin-reporte-texto)', guion: '4 2' };
+    }
+    return { fondo: 'var(--color-fondo-superficie)', borde: 'var(--color-borde-fuerte)', texto: 'var(--color-texto-primario)', guion: '' };
+  }
 
   function destacado(m: Marcador): boolean {
     return m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.estado === 'inmovil' || m.estado === 'termica' || m.estado === 'bateria_baja';
@@ -410,66 +440,101 @@
 
         {#each ordenados as m (m.clave)}
           {@const [x, y] = proyeccion.marcador(m)}
+          {@const oficial = esOficial(m)}
           <g
             transform="translate({x}, {y})"
             class="outline-none {seleccionando ? 'pointer-events-none' : 'cursor-pointer pointer-events-auto'}"
             role="button"
             tabindex="0"
-            aria-label={m.etiqueta}
+            aria-label={oficial ? `${m.rango ?? 'Oficial'} ${m.codigoOficial}` : m.etiqueta}
             onclick={() => onenfocar(m.clave)}
             onkeydown={(e) => tecla(e, m.clave)}
+            onmouseenter={() => (hoverClave = m.clave)}
+            onmouseleave={() => {
+              if (hoverClave === m.clave) hoverClave = null;
+            }}
             data-marcador={m.clave}
-            data-forma={esInfra(m) ? m.clase : m.estado}
+            data-forma={esInfra(m) ? m.clase : oficial ? 'oficial' : m.estado}
+            data-codigo-oficial={m.codigoOficial ?? undefined}
           >
             <desc>{m.etiqueta}</desc>
-            <circle r={RADIO_TOQUE} fill="transparent" />
-            {#if enfocado === m.clave}
-              <circle r="13" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
-            {/if}
-            {#if m.clase === 'gateway'}
-              <polygon points="0,-13 13,0 0,13 -13,0" fill="var(--color-accion-primaria)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
-              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-sobre-primaria)">PM</text>
-            {:else if m.clase === 'repetidor'}
-              <rect x="-11" y="-11" width="22" height="22" rx="4" fill="var(--color-fondo-superficie)" stroke="var(--color-accion-primaria)" stroke-width="2" />
-              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-primaria)">RF</text>
-            {:else if m.estado === 'mayday'}
-              <circle r="15" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.28" />
-              <circle r="8" fill="var(--color-estado-mayday-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
-            {:else if m.estado === 'cancelado_bombero'}
-              <circle r="8" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-mayday-relleno)" stroke-width="2.5" stroke-dasharray="3 2" />
-            {:else if m.estado === 'sin_reporte'}
-              <circle r="7" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-sin-reporte-trazo)" stroke-width="2" stroke-dasharray="3 2" />
-            {:else if m.estado === 'inmovil'}
-              <polygon points="0,-9 8,6 -8,6" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
-            {:else if m.estado === 'termica'}
-              <polygon points="0,-8 8,0 0,8 -8,0" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
-            {:else if m.estado === 'bateria_baja'}
-              <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-estado-alerta-relleno)" stroke-width="3" />
-            {:else if m.estado === 'no_identificado'}
-              <rect x="-8" y="-8" width="16" height="16" rx="3" fill="var(--color-fondo-superficie)" stroke="var(--color-borde-fuerte)" stroke-width="2" />
-              <text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="var(--color-texto-primario)">?</text>
+            {#if oficial}
+              {@const est = estiloPildoraOficial(m.estado)}
+              {@const anchoP = Math.max(46, (m.codigoOficial?.length ?? 2) * 8 + 26)}
+              {#if m.estado === 'mayday'}
+                <rect x={-anchoP / 2 - 4} y="-16" width={anchoP + 8} height="32" rx="16" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.3" />
+              {/if}
+              {#if enfocado === m.clave}
+                <rect x={-anchoP / 2 - 3} y="-15" width={anchoP + 6} height="30" rx="15" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
+              {/if}
+              <rect
+                x={-anchoP / 2}
+                y="-12"
+                width={anchoP}
+                height="24"
+                rx="12"
+                fill={est.fondo}
+                stroke={est.borde}
+                stroke-width="2"
+                stroke-dasharray={est.guion || undefined}
+                data-testid="marcador-oficial"
+              />
+              <circle cx={-anchoP / 2 + 10} cy="0" r="4" fill={m.companiaColor ?? 'var(--color-estado-ok-relleno)'} stroke="var(--color-fondo-superficie)" stroke-width="1" />
+              <text x="5" y="4" text-anchor="middle" font-size="11" font-weight="800" fill={est.texto} font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+                ★{m.codigoOficial}
+              </text>
             {:else}
-              <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="1.5" />
+              <circle r={RADIO_TOQUE} fill="transparent" />
+              {#if enfocado === m.clave}
+                <circle r="13" fill="none" stroke="var(--color-accion-primaria)" stroke-width="2.5" />
+              {/if}
+              {#if m.clase === 'gateway'}
+                <polygon points="0,-13 13,0 0,13 -13,0" fill="var(--color-accion-primaria)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
+                <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-sobre-primaria)">PM</text>
+              {:else if m.clase === 'repetidor'}
+                <rect x="-11" y="-11" width="22" height="22" rx="4" fill="var(--color-fondo-superficie)" stroke="var(--color-accion-primaria)" stroke-width="2" />
+                <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--color-accion-primaria)">RF</text>
+              {:else if m.estado === 'mayday'}
+                <circle r="15" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.28" />
+                <circle r="8" fill="var(--color-estado-mayday-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="2" />
+              {:else if m.estado === 'cancelado_bombero'}
+                <circle r="8" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-mayday-relleno)" stroke-width="2.5" stroke-dasharray="3 2" />
+              {:else if m.estado === 'sin_reporte'}
+                <circle r="7" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-sin-reporte-trazo)" stroke-width="2" stroke-dasharray="3 2" />
+              {:else if m.estado === 'inmovil'}
+                <polygon points="0,-9 8,6 -8,6" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
+              {:else if m.estado === 'termica'}
+                <polygon points="0,-8 8,0 0,8 -8,0" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
+              {:else if m.estado === 'bateria_baja'}
+                <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-estado-alerta-relleno)" stroke-width="3" />
+              {:else if m.estado === 'no_identificado'}
+                <rect x="-8" y="-8" width="16" height="16" rx="3" fill="var(--color-fondo-superficie)" stroke="var(--color-borde-fuerte)" stroke-width="2" />
+                <text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="var(--color-texto-primario)">?</text>
+              {:else}
+                <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-fondo-superficie)" stroke-width="1.5" />
+              {/if}
             {/if}
           </g>
         {/each}
-        <!-- Rótulos en capa aparte: no desplazan el centro del botón <g> ni tapan marcadores vecinos. -->
+        <!-- Rótulos en capa aparte: oficiales ya muestran su píldora; no-oficiales según toggle o alerta crítica. -->
         <g pointer-events="none">
           {#each ordenados as m (`rotulo:${m.clave}`)}
-            {@const [x, y] = proyeccion.marcador(m)}
-            <text
-              x={x}
-              y={y + (esInfra(m) ? 24 : -12)}
-              text-anchor="middle"
-              font-size="10"
-              font-weight={destacado(m) ? 700 : 600}
-              fill={m.estado === 'mayday' || m.estado === 'cancelado_bombero' ? 'var(--color-estado-mayday-texto)' : 'var(--color-texto-primario)'}
-              stroke="var(--mapa-fondo)"
-              stroke-width="3"
-              paint-order="stroke"
-            >
-              {m.etiqueta}
-            </text>
+            {#if !esOficial(m) && (mostrarEtiquetas || esInfra(m) || m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.clase === 'no_identificado')}
+              {@const [x, y] = proyeccion.marcador(m)}
+              <text
+                x={x}
+                y={y + (esInfra(m) ? 24 : -12)}
+                text-anchor="middle"
+                font-size="10"
+                font-weight={destacado(m) ? 700 : 600}
+                fill={m.estado === 'mayday' || m.estado === 'cancelado_bombero' ? 'var(--color-estado-mayday-texto)' : 'var(--color-texto-primario)'}
+                stroke="var(--mapa-fondo)"
+                stroke-width="3"
+                paint-order="stroke"
+              >
+                {m.etiqueta}
+              </text>
+            {/if}
           {/each}
         </g>
       {/if}
@@ -543,6 +608,41 @@
         {/if}
       </div>
     {/if}
+
+    {#if proyeccion && marcadorHover}
+      {@const [hx, hy] = proyeccion.marcador(marcadorHover)}
+      <div
+        class="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg bg-superficie border border-fuerte shadow-md text-[11px] leading-tight whitespace-nowrap"
+        style="left: {hx}px; top: {Math.max(36, hy - 14)}px"
+        data-testid="hover-tarjeta-nodo"
+      >
+        <div class="flex items-center gap-1.5 font-bold text-primario">
+          {#if marcadorHover.companiaColor}
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {marcadorHover.companiaColor}"></span>
+          {/if}
+          <span class="font-mono">Nodo {marcadorHover.dispositivoId ?? marcadorHover.etiqueta}</span>
+          {#if marcadorHover.companiaNombre}
+            <span class="text-secundario font-normal">· {marcadorHover.companiaNombre}</span>
+          {/if}
+        </div>
+        <div class="text-secundario {marcadorHover.caracterizado ? 'font-medium text-primario' : 'italic'}">
+          {marcadorHover.caracterizado ? marcadorHover.nombre : 'Sin caracterizar'}
+        </div>
+      </div>
+    {/if}
+
+    <!-- Toggle de etiquetas sobre nodos no oficiales (disponible tanto en mapa topográfico como en grilla UTM) -->
+    <div class="absolute bottom-3 right-3 z-10 flex items-center gap-1.5">
+      <button
+        type="button"
+        class="btn-base text-xs px-3 shadow {mostrarEtiquetas ? 'btn-primario' : 'btn-secundario'}"
+        aria-pressed={mostrarEtiquetas}
+        onclick={() => (mostrarEtiquetas = !mostrarEtiquetas)}
+        data-testid="toggle-etiquetas-mapa"
+      >
+        {mostrarEtiquetas ? 'Etiquetas: ON' : 'Etiquetas: OFF'}
+      </button>
+    </div>
 
     {@render tarjeta?.()}
   </div>

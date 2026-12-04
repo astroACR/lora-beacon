@@ -11,7 +11,7 @@
   import { servidor } from '../stores/servidor.svelte';
   import { irACerrado } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { alarmasOrdenadas, incidente } from '../vista';
+  import { alarmasOrdenadas, bomberos, incidente } from '../vista';
   import Modal from './Modal.svelte';
 
   interface AvisoCuadrilla {
@@ -25,8 +25,27 @@
 
   const inc = $derived(incidente(servidor.entidades));
   const hayMaydays = $derived(alarmasOrdenadas(servidor.entidades).length > 0);
+  const sinCaracterizar = $derived(bomberos(servidor.entidades).filter((b) => !b.caracterizado));
   let desplegadas = $state<AvisoCuadrilla[] | null>(null);
   let enviando = $state(false);
+  let valoresServicio = $state<Record<string, string>>({});
+  let guardandoNodo = $state<string | null>(null);
+
+  async function caracterizarRapido(dispositivoId: string): Promise<void> {
+    const txt = (valoresServicio[dispositivoId] ?? '').trim();
+    if (!txt) return;
+    guardandoNodo = dispositivoId;
+    try {
+      const cuerpo = /^\d+$/.test(txt) ? { numero_servicio: Number(txt) } : { nombre: txt };
+      await operar('POST', `/api/nodos/${encodeURIComponent(dispositivoId)}/caracterizar`, cuerpo);
+      avisar(`Nodo ${dispositivoId} caracterizado.`, 'ok');
+      valoresServicio[dispositivoId] = '';
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      guardandoNodo = null;
+    }
+  }
 
   async function cerrar(replegar: number[]): Promise<void> {
     if (!inc || enviando || hayMaydays) return;
@@ -76,11 +95,52 @@
         </div>
       </div>
     {:else}
-      <p class="text-sm text-secundario">
-        Se cerrará la contabilidad en vivo de <strong class="text-primario">{inc.nombre}</strong> y se habilitará la descarga de
-        <strong class="text-primario">SCI 211</strong>, <strong class="text-primario">SCI 204</strong>, <strong class="text-primario">registro completo</strong>
-        y <strong class="text-primario">despliegues</strong> en CSV, además de la reproducción histórica del incidente.
-      </p>
+      <div class="space-y-3">
+        <p class="text-sm text-secundario">
+          Se cerrará la contabilidad en vivo de <strong class="text-primario">{inc.nombre}</strong> y se habilitará la descarga de
+          <strong class="text-primario">SCI 211</strong>, <strong class="text-primario">SCI 204</strong>, <strong class="text-primario">registro completo</strong>
+          y <strong class="text-primario">despliegues</strong> en CSV, además de la reproducción histórica del incidente.
+        </p>
+
+        {#if sinCaracterizar.length > 0}
+          <div class="p-3 rounded-xl bg-alerta-fondo border border-alerta text-alerta-texto text-xs space-y-2" data-testid="aviso-sin-caracterizar-cierre">
+            <div class="font-bold">
+              ⚠ Quedan {sinCaracterizar.length} {sinCaracterizar.length === 1 ? 'nodo sin caracterizar' : 'nodos sin caracterizar'}.
+              Puedes ingresar su Nº de servicio ahora o cerrar igualmente (se exportarán como «Sin caracterizar» conservando todos sus tiempos y posiciones).
+            </div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+              {#each sinCaracterizar as b (b.bombero_id)}
+                <form
+                  class="flex items-center gap-1.5 bg-superficie/90 text-primario p-1.5 rounded-lg border border-suave"
+                  onsubmit={(ev) => {
+                    ev.preventDefault();
+                    void caracterizarRapido(b.dispositivo_id);
+                  }}
+                >
+                  <span class="font-mono font-bold text-xs shrink-0">Nodo {b.dispositivo_id}</span>
+                  {#if b.compania_nombre_corto}
+                    <span class="text-[11px] text-secundario shrink-0">({b.compania_nombre_corto})</span>
+                  {/if}
+                  <input
+                    type="text"
+                    class="campo py-0.5 text-xs flex-1 min-w-0"
+                    placeholder="Nº servicio o nombre…"
+                    value={valoresServicio[b.dispositivo_id] ?? ''}
+                    oninput={(ev) => (valoresServicio[b.dispositivo_id] = (ev.target as HTMLInputElement).value)}
+                  />
+                  <button
+                    type="submit"
+                    class="px-2 py-1 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                    disabled={guardandoNodo === b.dispositivo_id || !(valoresServicio[b.dispositivo_id] ?? '').trim()}
+                  >
+                    OK
+                  </button>
+                </form>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      </div>
     {/if}
 
     {#snippet pie()}

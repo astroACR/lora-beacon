@@ -141,7 +141,21 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
         ts_tx=t_tx, modo=Modo.REPETIDOR, estado=EstadoLocal.SIN_DATO, contador=15, clave_gateway=True, temp_c=None
     )
     ev_ln = pp.decodificar(crudo_ln, node_id=NODE_ID, ts_rx=TS_RX)
-    assert ev_ln.temp_c is None and ev_ln.modo is Modo.REPETIDOR
+    assert ev_ln.temp_c is None and ev_ln.modo is Modo.REPETIDOR and ev_ln.numero_servicio is None
+
+    # Latido con numero_servicio (campo 7, rediseño CBP)
+    crudo_ls = pp.codificar_latido(
+        ts_tx=t_tx,
+        modo=Modo.WEARABLE,
+        estado=EstadoLocal.MOVIMIENTO,
+        contador=4,
+        clave_gateway=True,
+        temp_c=31.5,
+        numero_servicio=623,
+    )
+    ev_ls = pp.decodificar(crudo_ls, node_id=NODE_ID, ts_rx=TS_RX)
+    assert ev_ls.numero_servicio == 623
+    assert pp.interpretar_crudo(crudo_ls)["numero_servicio"] == 623
 
     # Inmovilidad y térmica
     crudo_inm = pp.codificar_inmovilidad(ts_tx=t_tx, seg_quieto=165, ts_inicio=t_fix)

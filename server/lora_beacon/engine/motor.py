@@ -141,6 +141,8 @@ class EstadoNodo:
     estado_local: EstadoLocal | None = None
     contador: int | None = None
     tiene_clave_gw: bool | None = None
+    numero_servicio: int | None = None
+    ultimo_reinicio: datetime | None = None
     # Último paquete recibido y telemetría de radio (SIS-DAT-03, SIS-RAD-03)
     rssi: int | None = None
     snr: float | None = None
@@ -189,10 +191,14 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
                 posicion = Posicion(e.lat, e.lon, e.alt_m, ts)
 
     if e.tipo is TipoEvento.LATIDO:
+        if e.contador is not None and n.contador is not None and e.contador < n.contador:
+            cambios["ultimo_reinicio"] = e.ts_rx
         for campo in ("modo", "estado_local", "contador", "tiene_clave_gw"):
             v = getattr(e, campo)
             if v is not None:
                 cambios[campo] = v
+        if e.numero_servicio is not None:
+            cambios["numero_servicio"] = e.numero_servicio
         if e.estado_local is EstadoLocal.MOVIMIENTO:
             inmovil_desde, ref = None, None  # E4
         elif e.estado_local is EstadoLocal.INMOVIL and inmovil_desde is None:

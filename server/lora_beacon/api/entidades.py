@@ -113,6 +113,28 @@ class Serializador:
             "alerta_t_zona": b.alerta_t_zona,
             "hora_llegada": hora(b.hora_llegada),  # D64, SIS-CON-04
             "avisos_enlace": avisos_enlace(b),  # enlace previo (SW-UI-07, SIS-CON-07, SW-INT-03)
+            # Rediseño operativo CBP Peñaflor
+            "caracterizado": b.caracterizado,
+            "compania_id": b.compania_id,
+            "compania_nombre": b.compania_nombre,
+            "compania_nombre_corto": b.compania_nombre_corto,
+            "compania_color": b.compania_color,
+            "numero_servicio": b.numero_servicio,
+            "rango": b.rango,
+            "codigo_oficial": b.codigo_oficial,
+            "orden_mando": b.orden_mando,
+            "especialidades": list(b.especialidades),
+            "origen_caracterizacion": b.origen_caracterizacion,
+            "reinicio_sugerencia": (
+                None
+                if b.reinicio_sugerencia is None
+                else {"numero_servicio": b.reinicio_sugerencia[0], "nombre": b.reinicio_sugerencia[1]}
+            ),
+            "conflicto_servicio": (
+                None
+                if b.conflicto_servicio is None
+                else {"numero_servicio": b.conflicto_servicio[0], "nombre": b.conflicto_servicio[1]}
+            ),
             **self._estado(b.calculado, b.nodo),
         }
 

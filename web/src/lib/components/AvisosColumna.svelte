@@ -1,16 +1,15 @@
 <script lang="ts">
-  // Avisos compactos en la columna del mapa, bajo los banners de mayday (D78): la lista de personal
-  // no cambia de alto (SIS-UI-01).
-  // * Equipos sin enlazar (SW-ASG-05): "Enlazar ahora" abre el modal del nodo tardío.
-  // * No identificados (D47, D77): node_id, edad del último contacto, UTM, batería, modo, RSSI/SNR y
-  //   la pista automática. Tocar la fila abre su tarjeta (Identificar nodo, Marcar ajeno).
-  // * Ajenos (D77): sección plegada con su cantidad a la vista. Sus maydays nunca se ocultan: los
-  //   banners no dependen de esta marca.
-  import type { Nodo } from '../api/tipos';
+  // Avisos compactos y discretos en la columna del mapa, bajo los banners de mayday (D78):
+  // * Píldora agrupada mínima: "N nodos sin caracterizar" (sin interrumpir al CI).
+  // * Píldora de reinicio: "↻ Nodo X reiniciado · ¿Restaurar a Nombre (#N)?" con [Restaurar] [Ignorar].
+  // * Píldora de conflicto telemetría vs. manual con [Mantener PM] [Usar tablet].
+  // * Se mantienen el aviso de gateway desconectado y nodos no identificados / ajenos (D47, D77).
+  import { operar, textoError } from '../acciones';
+  import type { Bombero, Nodo } from '../api/tipos';
   import { edad, horaServidor, textoPista, textoUtm } from '../formato';
-  import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { nodos, salud } from '../vista';
+  import { avisar } from '../stores/toasts.svelte';
+  import { bomberos, nodos, salud } from '../vista';
   import StatusBadge from './StatusBadge.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
@@ -20,18 +19,51 @@
   }
   let { enfocado, onenfocar }: Props = $props();
 
+  const activos = $derived(bomberos(servidor.entidades));
   const sinEnlazar = $derived(nodos(servidor.entidades, 'sin_enlazar'));
+  const sinCaracterizar = $derived(activos.filter((b) => !b.caracterizado));
+  const totalSinCaracterizar = $derived(sinCaracterizar.length + sinEnlazar.length);
+  const conReinicio = $derived(activos.filter((b) => b.reinicio_sugerencia !== null));
+  const conConflicto = $derived(activos.filter((b) => b.conflicto_servicio !== null));
+
   const desconocidos = $derived(nodos(servidor.entidades, 'no_identificado'));
   const noIdentificados = $derived(desconocidos.filter((n) => !n.ajeno));
   const ajenos = $derived(desconocidos.filter((n) => n.ajeno));
   let verAjenos = $state(false);
+  let procesando = $state<string | null>(null);
 
-  // SIS-INT-03: sin enlace gateway–servidor no llega ningún paquete, así que los estados se quedan
-  // quietos hasta que el motor marque SIN REPORTE. Con el servidor perdido (SIS-INT-04), este dato ya
-  // no es confiable y manda el aviso de la barra.
   const enlace = $derived(salud(servidor.entidades));
   const sinGateway = $derived(enlace !== null && !enlace.conectado && servidor.conexion !== 'sin_conexion');
   const umbral = $derived(servidor.parametros?.umbral_sin_reporte_s ?? 0);
+
+  async function resolverReinicio(b: Bombero, accion: 'restaurar' | 'ignorar'): Promise<void> {
+    procesando = `r:${b.dispositivo_id}`;
+    try {
+      await operar('POST', `/api/nodos/${encodeURIComponent(b.dispositivo_id)}/resolver-reinicio`, { accion });
+      avisar(accion === 'restaurar' ? `Caracterización restaurada en Nodo ${b.dispositivo_id}.` : `Aviso de reinicio descartado.`, 'ok');
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      procesando = null;
+    }
+  }
+
+  async function resolverConflicto(b: Bombero, accion: 'mantener_manual' | 'usar_telemetria'): Promise<void> {
+    procesando = `c:${b.dispositivo_id}`;
+    try {
+      await operar('POST', `/api/nodos/${encodeURIComponent(b.dispositivo_id)}/resolver-conflicto`, { accion });
+      avisar(
+        accion === 'usar_telemetria'
+          ? `Nodo ${b.dispositivo_id} actualizado desde tablet OBAC.`
+          : `Se mantiene la asignación manual del PM en Nodo ${b.dispositivo_id}.`,
+        'ok',
+      );
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      procesando = null;
+    }
+  }
 </script>
 
 {#if sinGateway && enlace}
@@ -44,6 +76,85 @@
       </div>
       <div>No llegan paquetes de los nodos: los estados no se actualizan y, a los {umbral} s del último contacto, cada bombero pasa a SIN REPORTE. Revisa el cable USB del gateway.</div>
     </div>
+  </div>
+{/if}
+
+<!-- Píldoras discretas agrupadas (sin caracterizar, reinicios y conflictos) -->
+{#if totalSinCaracterizar > 0 || conReinicio.length > 0 || conConflicto.length > 0}
+  <div class="mx-2.5 mt-2 flex flex-wrap items-center gap-1.5 shrink-0" data-testid="pildoras-avisos">
+    {#if totalSinCaracterizar > 0}
+      <span
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-superficie border border-suave text-secundario shadow-xs"
+        data-testid="pildora-sin-caracterizar"
+      >
+        <span class="w-2 h-2 rounded-full bg-alerta inline-block"></span>
+        <span>
+          <strong class="text-primario">{totalSinCaracterizar}</strong>
+          {totalSinCaracterizar === 1 ? 'nodo sin caracterizar' : 'nodos sin caracterizar'}
+        </span>
+      </span>
+    {/if}
+
+    {#each conReinicio as b (b.bombero_id)}
+      <div
+        class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-superficie border border-alerta text-primario shadow-xs"
+        data-testid="pildora-reinicio"
+        data-equipo={b.dispositivo_id}
+      >
+        <span class="font-semibold">
+          ↻ Nodo <span class="font-mono">{b.dispositivo_id}</span> reiniciado · ¿Restaurar a
+          <strong>{b.reinicio_sugerencia?.nombre}</strong>{b.reinicio_sugerencia?.numero_servicio ? ` (#${b.reinicio_sugerencia.numero_servicio})` : ''}?
+        </span>
+        <button
+          type="button"
+          class="px-2 py-0.5 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          disabled={procesando === `r:${b.dispositivo_id}`}
+          onclick={() => resolverReinicio(b, 'restaurar')}
+          data-testid="btn-restaurar-reinicio"
+        >
+          Restaurar
+        </button>
+        <button
+          type="button"
+          class="px-2 py-0.5 rounded bg-superficie-alt border border-suave text-secundario font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+          disabled={procesando === `r:${b.dispositivo_id}`}
+          onclick={() => resolverReinicio(b, 'ignorar')}
+          data-testid="btn-ignorar-reinicio"
+        >
+          Ignorar
+        </button>
+      </div>
+    {/each}
+
+    {#each conConflicto as b (b.bombero_id)}
+      <div
+        class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-alerta-fondo border border-alerta text-alerta-texto shadow-xs"
+        data-testid="pildora-conflicto"
+        data-equipo={b.dispositivo_id}
+      >
+        <span class="font-semibold">
+          Conflicto en Nodo <span class="font-mono">{b.dispositivo_id}</span>: PM tiene <strong>{b.nombre}</strong> vs. tablet <strong>{b.conflicto_servicio?.nombre} (#{b.conflicto_servicio?.numero_servicio})</strong>
+        </span>
+        <button
+          type="button"
+          class="px-2 py-0.5 rounded bg-superficie border border-suave text-primario font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          disabled={procesando === `c:${b.dispositivo_id}`}
+          onclick={() => resolverConflicto(b, 'mantener_manual')}
+          data-testid="btn-mantener-pm"
+        >
+          Mantener PM
+        </button>
+        <button
+          type="button"
+          class="px-2 py-0.5 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          disabled={procesando === `c:${b.dispositivo_id}`}
+          onclick={() => resolverConflicto(b, 'usar_telemetria')}
+          data-testid="btn-usar-tablet"
+        >
+          Usar tablet
+        </button>
+      </div>
+    {/each}
   </div>
 {/if}
 
@@ -75,29 +186,6 @@
     </span>
   </button>
 {/snippet}
-
-{#each sinEnlazar as n (n.dispositivo_id)}
-  <div class="mx-2.5 mt-2.5 p-2.5 rounded-lg border-2 flex items-center justify-between gap-2 bg-alerta-fondo border-alerta shrink-0" data-testid="sin-enlazar">
-    <div class="text-xs text-alerta-texto flex items-start gap-2">
-      <span aria-hidden="true" class="font-bold">▲</span>
-      <div>
-        <div class="font-bold">Nodo sin enlazar detectado: {n.dispositivo_id}</div>
-        <div>Debe enlazarse y salir en cuadrilla nueva (nunca solo).</div>
-      </div>
-    </div>
-    <div class="flex items-center gap-2 shrink-0">
-      {#if n.estado === 'bateria_baja' || n.insignias.includes('bateria_baja')}<StatusBadge estado="bateria_baja" bat={n.bat_pct} />{/if}
-      <button
-        type="button"
-        class="btn-base btn-primario px-3 text-xs"
-        onclick={() => abrirModal({ tipo: 'nodo_tardio', dispositivo_id: n.dispositivo_id! })}
-        data-testid="enlazar-ahora"
-      >
-        Enlazar ahora
-      </button>
-    </div>
-  </div>
-{/each}
 
 {#if noIdentificados.length}
   <section class="mx-2.5 mt-2.5 rounded-lg border-2 border-fuerte bg-superficie overflow-hidden shrink-0" data-testid="no-identificados">

@@ -7,7 +7,7 @@ from typing import Any
 import aiosqlite
 
 from ..config import Parametros
-from ..db import cuadrillas, personal, tiempo
+from ..db import cuadrillas, incidentes, padron, personal, tiempo
 from ..db._comun import todos
 from ..db.modelos import Cuadrilla, Incidente, desde_fila
 from . import MARCA_PROVISORIA_SCI, a_csv, duracion_texto, hora_local
@@ -16,6 +16,25 @@ from . import MARCA_PROVISORIA_SCI, a_csv, duracion_texto, hora_local
 async def datos_sci204(c: aiosqlite.Connection, inc: Incidente) -> list[dict[str, Any]]:
     """Resumen por cuadrilla del incidente (miembros, líder, tareas y despliegues)."""
     bomberos = {b.id: b for b in await personal.bomberos(c)}
+    comp_por_id = {co.id: co for co in await padron.companias(c)}
+    asigs = await incidentes.asignaciones(c, inc.id)
+    eq_por_bombero: dict[int, str] = {}
+    for a in asigs:
+        eq_por_bombero.setdefault(a.bombero_id, a.dispositivo_id)
+
+    def etiqueta_bombero(bid: int) -> str:
+        b = bomberos.get(bid)
+        if b is None:
+            return str(bid)
+        if not b.caracterizado:
+            cia = comp_por_id.get(b.compania_id) if b.compania_id is not None else None
+            eq_txt = eq_por_bombero.get(bid, str(bid))
+            return (
+                f"Sin caracterizar ({cia.nombre_corto} · Nodo {eq_txt})"
+                if cia is not None
+                else f"Sin caracterizar (Nodo {eq_txt})"
+            )
+        return b.nombre
     filas_cu = await todos(
         c, "SELECT * FROM cuadrilla WHERE incidente_id = ? ORDER BY orden, id", (inc.id,)
     )
@@ -46,20 +65,19 @@ async def datos_sci204(c: aiosqlite.Connection, inc: Incidente) -> list[dict[str
 
         nombres_m = []
         for m in miembros:
-            b = bomberos.get(m["bombero_id"])
-            etq = b.nombre if b else str(m["bombero_id"])
+            etq = etiqueta_bombero(m["bombero_id"])
             if m["bombero_id"] == cu.lider_bombero_id:
                 etq = f"{etq} (Líder)"
             nombres_m.append(etq)
 
-        lider = bomberos.get(cu.lider_bombero_id) if cu.lider_bombero_id is not None else None
+        lider_txt = etiqueta_bombero(cu.lider_bombero_id) if cu.lider_bombero_id is not None else ""
         tarea_actual = tareas_cu[-1].texto if tareas_cu else ""
         resultado.append(
             {
                 "cuadrilla_id": cu.id,
                 "nombre": cu.nombre,
                 "unidad_sci": cu.unidad_sci or "",
-                "lider": lider.nombre if lider else "",
+                "lider": lider_txt,
                 "tarea": tarea_actual,
                 "integrantes": "; ".join(dict.fromkeys(nombres_m)),
                 "cantidad_integrantes": len({m["bombero_id"] for m in miembros}),

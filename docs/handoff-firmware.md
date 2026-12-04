@@ -106,10 +106,16 @@ El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulado
 |---|---|---|
 | Modo informado: wearable, repetidor o gateway | Mostrar el modo de cada nodo; el modo de infraestructura se deduce de la conexión USB de datos (D37) | SIS-CON-08, SW-INT-01 |
 | Estado local: en movimiento, quieto o inmóvil | Terminar la inmovilidad (E4: un latido "en movimiento" o una posición a más de D_mov) e iniciarla como respaldo si el latido dice "inmóvil" y se perdió el aviso (D55) | SIS-CON-03, E4, D55 |
-| Contador | Detectar latidos perdidos y medir la entrega | SIS-DAT-03, H1 |
+| Contador | Detectar latidos perdidos, medir la entrega y detectar reinicios del wearable (`contador` cae respecto al último recibido) | SIS-DAT-03, H1 |
 | ¿Tiene el node_id y la clave pública del gateway? | Avisar antes del despliegue si falta (pantalla de enlace previo) | SW-INT-03, D28, A22 |
 | Mayday activo (id), solo mientras no esté cancelado; 0 = ninguno | Confirma que el wearable sigue en mayday aunque se pierdan sus repeticiones. Para el servidor es una copia más (regla 2 de D50): si el mayday nunca llegó, el latido lo crea | D51, D62 |
 | Temperatura interna, en décimas de °C | Mantener o terminar la alerta térmica con cada lectura (D53) | SIS-CON-06, D61 |
+| `numero_servicio` (`uint32` campo 7, opcional; `0` = sin asignar) | Identificación automática del voluntario contra el padrón offline del CBP en el PM. Dato **volátil** (RAM): se limpia al apagar el wearable. `0` nunca sobreescribe una caracterización manual previa del PM; si `contador` cae (reinicio) y llega `0`, el PM sugiere al CI restaurar el voluntario previo | Rediseño CBP 04-12 |
+
+**Flujo futuro previsto para caracterización automática desde carro (OBAC):**
+- Una app en la **tablet del OBAC** (en ruta al incidente) empareja por **BLE** con el nodo OBAC y envía las asignaciones `(etiqueta/node_id → numero_servicio)` por difusión LoRa en el canal privado.
+- Cada wearable destinatario almacena su `numero_servicio` en memoria volátil (se borra al apagar) y comienza a incluirlo en el campo `numero_servicio` de cada `Latido`.
+- Mientras este flujo no esté implementado en firmware, los wearables simplemente omiten el campo (`0`) y el servidor sigue funcionando con caracterización manual en PM o nodos anónimos.
 
 ## 7. Selector, roles y gateway (D37, Anexo A.4)
 

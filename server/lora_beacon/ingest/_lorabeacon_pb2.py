@@ -87,7 +87,7 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
         _campo(m, "n_envio", 3, _F.TYPE_UINT32)
 
     # message Latido { Modo modo = 1; EstadoLocal estado = 2; uint32 contador = 3; bool clave_gateway = 4;
-    #                  fixed32 mayday_activo = 5; optional sint32 temp_dc = 6; }
+    #                  fixed32 mayday_activo = 5; optional sint32 temp_dc = 6; uint32 numero_servicio = 7; }
     m = a.message_type.add()
     m.name = "Latido"
     _campo(m, "modo", 1, _F.TYPE_ENUM, tipo_nombre="Modo")
@@ -97,6 +97,7 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     _campo(m, "mayday_activo", 5, _F.TYPE_FIXED32)
     m.oneof_decl.add().name = "_temp_dc"  # oneof sintético del `optional` de proto3
     _campo(m, "temp_dc", 6, _F.TYPE_SINT32, oneof=0, opcional_proto3=True)
+    _campo(m, "numero_servicio", 7, _F.TYPE_UINT32)
 
     # message Inmovilidad { uint32 seg_quieto = 1; fixed32 ts_inicio = 2; }
     m = a.message_type.add()

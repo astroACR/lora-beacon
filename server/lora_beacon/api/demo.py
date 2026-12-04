@@ -82,6 +82,13 @@ def enfriar(request: Request, etiqueta: str) -> dict[str, Any]:
     return {"ok": True}
 
 
+@router.post("/reiniciar/{etiqueta}")
+def reiniciar(request: Request, etiqueta: str) -> dict[str, Any]:
+    """Simula un reinicio de wearable (contador vuelve a 0 y numero_servicio en 0)."""
+    _equipo(_sim(request).reiniciar, etiqueta)
+    return {"ok": True}
+
+
 @router.post("/nodo-tardio")
 def nodo_tardio(request: Request) -> dict[str, Any]:
     """LB-21 llega al PM sin enlazar y con batería baja (SW-ASG-05, SIS-CON-07)."""

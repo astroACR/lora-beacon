@@ -226,6 +226,36 @@ async def cambiar_tarea(tx: aiosqlite.Connection, cuadrilla_id: int, texto: str,
     )
 
 
+async def renombrar(tx: aiosqlite.Connection, cuadrilla_id: int, nombre: str, *, ts: datetime, perfil: str) -> None:
+    """Renombra una cuadrilla vigente (edición inline en Panel Personal)."""
+    exigir_tx(tx)
+    cu = await _exigir_vigente(tx, cuadrilla_id)
+    nuevo = texto_no_vacio(nombre, "nombre de la cuadrilla")
+    if nuevo == cu.nombre:
+        return
+    await modificar(tx, "UPDATE cuadrilla SET nombre = ? WHERE id = ?", (nuevo, cuadrilla_id))
+    await bitacora.registrar(
+        tx,
+        incidente_id=cu.incidente_id,
+        ts=ts,
+        perfil=perfil,
+        tipo=TipoBitacora.CUADRILLA_RENOMBRADA,
+        detalle={"cuadrilla_id": cuadrilla_id, "antes": cu.nombre, "despues": nuevo},
+    )
+
+
+async def siguiente_nombre(c: aiosqlite.Connection, incidente_id: int) -> str:
+    """Genera un nombre correlativo 'Cuadrilla N' sin colisionar con cuadrillas vigentes."""
+    filas = await todos(
+        c, "SELECT nombre FROM cuadrilla WHERE incidente_id = ? AND disuelta IS NULL", (incidente_id,)
+    )
+    existentes = {f["nombre"] for f in filas}
+    n = 1
+    while f"Cuadrilla {n}" in existentes:
+        n += 1
+    return f"Cuadrilla {n}"
+
+
 async def disolver(
     tx: aiosqlite.Connection, cuadrilla_id: int, *, ts: datetime, perfil: str, replegar: bool = False
 ) -> None:

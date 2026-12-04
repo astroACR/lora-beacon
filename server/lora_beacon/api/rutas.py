@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
-from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, incidentes, personal, posiciones
+from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, incidentes, padron, personal, posiciones
 from ..db import eventos as repo_eventos  # `eventos` es la ruta del SSE
 from ..db.clima import LecturaClima
 from ..db.cuadrillas import BajoMinimo, CuadrillasDesplegadas
@@ -148,6 +148,17 @@ def estado(request: Request) -> dict[str, Any]:
         "datos_simulados": ctx.demo or ctx.datos_simulados,
         "parametros": parametros_interfaz(ctx.parametros),
         "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
+        "companias": [
+            {
+                "id": c.id,
+                "nombre": c.nombre,
+                "nombre_corto": c.nombre_corto,
+                "color_hex": c.color_hex,
+                "rango_inicio": c.rango_inicio,
+                "rango_fin": c.rango_fin,
+            }
+            for c in ctx.procesador.foto.companias
+        ],
     }
 
 
@@ -554,9 +565,11 @@ async def cambiar_equipo(request: Request, dispositivo_id: str, cuerpo: CambioEq
 
 
 class NuevaCuadrilla(BaseModel):
-    nombre: str
+    nombre: str | None = None
     miembros: list[int] = []
+    dispositivo_ids: list[str] = []
     lider_bombero_id: int | None = None
+    auto_lider: StrictBool = False
     tarea: str | None = None
     unidad_sci: str | None = None
     # Armar y desplegar en la misma transacción (nodo sin enlazar, SW-ASG-05: "Enlazar y desplegar").
@@ -564,7 +577,9 @@ class NuevaCuadrilla(BaseModel):
 
 
 class CambioCuadrilla(BaseModel):
+    nombre: str | None = None
     agregar: list[int] = []
+    agregar_dispositivos: list[str] = []
     retirar: list[int] = []
     lider_bombero_id: int | None = None  # presente y null: quita el líder
     tarea: str | None = None
@@ -584,31 +599,66 @@ def aviso_minimo(aviso: BajoMinimo | None) -> dict[str, int] | None:
 
 
 @router.post("/cuadrillas", status_code=201)
-async def crear_cuadrilla(request: Request, cuerpo: NuevaCuadrilla, x_perfil: XPerfil = None) -> dict[str, Any]:
-    """Arma una cuadrilla (SW-ASG-01). Queda al final de la lista (D57) y replegada (D56), salvo con
-    `desplegar`: entonces se despliega en la misma transacción. Con menos de N_mín_cuadrilla
-    integrantes se arma igual y la respuesta trae `aviso_minimo` (D74, D80)."""
+async def crear_cuadrilla(
+    request: Request,
+    cuerpo: Annotated[NuevaCuadrilla | None, Body()] = None,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Arma una cuadrilla (SW-ASG-01). Permite creación inline sin payload obligatorio (genera
+    nombre correlativo 'Cuadrilla N' y líder automático si corresponde)."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    datos = NuevaCuadrilla() if cuerpo is None else cuerpo
     inc = await _incidente_abierto(ctx.bd.lector)
-    await _exigir_asignados(ctx.bd.lector, inc, [*cuerpo.miembros, *filter(None, [cuerpo.lider_bombero_id])])
+    await _exigir_asignados(ctx.bd.lector, inc, [*datos.miembros, *filter(None, [datos.lider_bombero_id])])
     n_min = ctx.parametros.incidente.n_min_cuadrilla
 
     async def crear_tx(tx: aiosqlite.Connection, ts: datetime) -> tuple[int, BajoMinimo | None]:
+        miembros_ids = list(datos.miembros)
+        for disp_id in dict.fromkeys(datos.dispositivo_ids):
+            d = await personal.obtener_dispositivo(tx, disp_id)
+            if d is None:
+                raise error(404, "equipo_desconocido", f"equipo desconocido: {disp_id!r}")
+            asg = await padron.asegurar_operativo(
+                tx, incidente_id=inc, dispositivo_id=disp_id, ts=ts, perfil=perfil, forzar=True
+            )
+            assert asg is not None
+            miembros_ids.append(asg.bombero_id)
+
+        miembros_unicos = list(dict.fromkeys(miembros_ids))
+        nombre_final = (
+            datos.nombre.strip()
+            if datos.nombre is not None and datos.nombre.strip()
+            else await cuadrillas.siguiente_nombre(tx, inc)
+        )
+
+        lider_final = datos.lider_bombero_id
+        if lider_final is None and miembros_unicos and (datos.auto_lider or datos.nombre is None):
+            # Elegir automáticamente al oficial de mayor precedencia (orden_mando más bajo) o primer miembro.
+            mejor_id = miembros_unicos[0]
+            mejor_orden = 999
+            for bid in miembros_unicos:
+                b = await personal.obtener_bombero(tx, bid)
+                orden_m, _ = padron.info_mando(None if b is None else b.rango, None if b is None else b.compania_id)
+                if orden_m < mejor_orden:
+                    mejor_orden = orden_m
+                    mejor_id = bid
+            lider_final = mejor_id
+
         cuadrilla_id = await cuadrillas.crear(
             tx,
             incidente_id=inc,
-            nombre=cuerpo.nombre,
-            miembros=cuerpo.miembros,
-            lider_bombero_id=cuerpo.lider_bombero_id,
-            tarea=cuerpo.tarea,
-            unidad_sci=cuerpo.unidad_sci,
+            nombre=nombre_final,
+            miembros=miembros_unicos,
+            lider_bombero_id=lider_final,
+            tarea=datos.tarea,
+            unidad_sci=datos.unidad_sci,
             ts=ts,
             perfil=perfil,
         )
-        if cuerpo.desplegar:
+        if datos.desplegar:
             _, aviso = await cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil, n_min=n_min)
             return cuadrilla_id, aviso
-        n = len(dict.fromkeys(cuerpo.miembros))
+        n = len(miembros_unicos)
         return cuadrilla_id, BajoMinimo(n, n_min) if n < n_min else None
 
     cuadrilla_id, aviso = await accion(ctx, crear_tx)
@@ -629,13 +679,24 @@ async def ordenar_cuadrillas(request: Request, cuerpo: OrdenCuadrillas, x_perfil
 async def cambiar_cuadrilla(
     request: Request, cuadrilla_id: int, cuerpo: CambioCuadrilla, x_perfil: XPerfil = None
 ) -> dict[str, Any]:
-    """Integrantes, líder y tarea, en una sola transacción y conservando el historial (SW-ASG-03, 04)."""
+    """Integrantes, nombre, líder y tarea, en una sola transacción y conservando el historial (SW-ASG-03, 04)."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     inc = await _cuadrilla_del_incidente(ctx.bd.lector, cuadrilla_id)
     await _exigir_asignados(ctx.bd.lector, inc, cuerpo.agregar)
     cambia_lider = "lider_bombero_id" in cuerpo.model_fields_set
 
     async def cambiar(tx: aiosqlite.Connection, ts: datetime) -> None:
+        if cuerpo.nombre is not None:
+            await cuadrillas.renombrar(tx, cuadrilla_id, cuerpo.nombre, ts=ts, perfil=perfil)
+        for disp_id in dict.fromkeys(cuerpo.agregar_dispositivos):
+            d = await personal.obtener_dispositivo(tx, disp_id)
+            if d is None:
+                raise error(404, "equipo_desconocido", f"equipo desconocido: {disp_id!r}")
+            asg = await padron.asegurar_operativo(
+                tx, incidente_id=inc, dispositivo_id=disp_id, ts=ts, perfil=perfil, forzar=True
+            )
+            assert asg is not None
+            await cuadrillas.agregar_miembro(tx, cuadrilla_id, asg.bombero_id, ts=ts, perfil=perfil)
         for b in dict.fromkeys(cuerpo.agregar):
             await cuadrillas.agregar_miembro(tx, cuadrilla_id, b, ts=ts, perfil=perfil)
         for b in dict.fromkeys(cuerpo.retirar):
@@ -984,6 +1045,160 @@ async def reproduccion_incidente(request: Request, incidente_id: int) -> dict[st
     if inc is None:
         raise error(404, "incidente_desconocido", f"incidente desconocido: {incidente_id}")
     return await construir_reproduccion(ctx.bd.lector, inc, ctx.parametros)
+
+
+# --- Padrón CBP Peñaflor y Caracterización de Nodos -----------------------------------------
+
+
+class ImportarPadron(BaseModel):
+    csv: str | None = None  # si es None, re-sincroniza desde config/padron_cbp.csv
+
+
+class CaracterizarNodo(BaseModel):
+    numero_servicio: int | None = None
+    nombre: str | None = None
+    compania_id: int | None = None
+    rango: str | None = None
+    especialidades: list[str] | None = None
+
+
+class ResolverReinicio(BaseModel):
+    accion: Literal["restaurar", "ignorar"]
+
+
+class ResolverConflicto(BaseModel):
+    accion: Literal["mantener_manual", "usar_telemetria"]
+
+
+@router.get("/padron")
+async def buscar_padron(request: Request, q: str = "", limite: int = 30) -> dict[str, Any]:
+    """Búsqueda instantánea en el padrón offline por número de servicio o nombre."""
+    ctx = contexto(request)
+    comps = await padron.companias(ctx.bd.lector)
+    comp_por_id = {c.id: c for c in comps}
+    vols = await padron.buscar_voluntarios(ctx.bd.lector, q=q, limite=max(1, min(limite, 200)))
+    return {
+        "voluntarios": [
+            {
+                "numero_servicio": v.numero_servicio,
+                "nombre": v.nombre,
+                "compania_id": v.compania_id,
+                "compania_nombre": comp_por_id[v.compania_id].nombre if v.compania_id in comp_por_id else None,
+                "compania_nombre_corto": (
+                    comp_por_id[v.compania_id].nombre_corto if v.compania_id in comp_por_id else None
+                ),
+                "compania_color": comp_por_id[v.compania_id].color_hex if v.compania_id in comp_por_id else None,
+                "rango": v.rango,
+                "codigo_oficial": padron.info_mando(v.rango, v.compania_id)[1],
+                "orden_mando": padron.info_mando(v.rango, v.compania_id)[0],
+                "especialidades": list(v.especialidades),
+            }
+            for v in vols
+        ],
+        "companias": [
+            {
+                "id": c.id,
+                "nombre": c.nombre,
+                "nombre_corto": c.nombre_corto,
+                "color_hex": c.color_hex,
+                "rango_inicio": c.rango_inicio,
+                "rango_fin": c.rango_fin,
+            }
+            for c in comps
+        ],
+    }
+
+
+@router.post("/padron/importar")
+async def importar_padron(
+    request: Request,
+    cuerpo: Annotated[ImportarPadron | None, Body()] = None,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Recarga el padrón offline desde CSV enviado o desde `config/padron_cbp.csv`."""
+    ctx, _perfil = contexto(request), exigir_perfil(x_perfil)
+    ruta_csv = config.RAIZ_REPO / "config" / "padron_cbp.csv"
+
+    async def importar_tx(tx: aiosqlite.Connection, _ts: datetime) -> int:
+        if cuerpo is not None and cuerpo.csv is not None:
+            return await padron.importar_csv_texto(tx, cuerpo.csv)
+        return await padron.sincronizar_csv(tx, ruta_csv)
+
+    total = await accion(ctx, importar_tx)
+    return {"importados": total, "seq": ctx.difusor.seq}
+
+
+@router.post("/nodos/{dispositivo_id}/caracterizar")
+async def caracterizar_nodo(
+    request: Request,
+    dispositivo_id: str,
+    cuerpo: CaracterizarNodo,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Caracteriza un wearable por `numero_servicio` (contra padrón offline) o `nombre` libre.
+    Nunca exige `cuadrilla_id`."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    d = await personal.obtener_dispositivo(ctx.bd.lector, dispositivo_id)
+    if d is None:
+        raise error(404, "equipo_desconocido", f"equipo desconocido: {dispositivo_id!r}")
+    if d.tipo != TipoDispositivo.WEARABLE:
+        raise error(409, "no_es_wearable", f"{d.id} es un {d.tipo}: solo se caracterizan wearables")
+    bombero_id, asignacion_id = await accion(
+        ctx,
+        lambda tx, ts: padron.caracterizar_nodo(
+            tx,
+            incidente_id=inc,
+            dispositivo_id=d.id,
+            ts=ts,
+            perfil=perfil,
+            origen="manual",
+            numero_servicio=cuerpo.numero_servicio,
+            nombre=cuerpo.nombre,
+            compania_id=cuerpo.compania_id,
+            rango=cuerpo.rango,
+            especialidades=cuerpo.especialidades,
+        ),
+    )
+    return {"bombero_id": bombero_id, "asignacion_id": asignacion_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/nodos/{dispositivo_id}/resolver-reinicio")
+async def resolver_reinicio_nodo(
+    request: Request,
+    dispositivo_id: str,
+    cuerpo: ResolverReinicio,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Resuelve la sugerencia de restauración tras reinicio del wearable (`restaurar` | `ignorar`)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    await accion(
+        ctx,
+        lambda tx, ts: padron.resolver_reinicio(
+            tx, incidente_id=inc, dispositivo_id=dispositivo_id, accion=cuerpo.accion, ts=ts, perfil=perfil
+        ),
+    )
+    return {"seq": ctx.difusor.seq}
+
+
+@router.post("/nodos/{dispositivo_id}/resolver-conflicto")
+async def resolver_conflicto_nodo(
+    request: Request,
+    dispositivo_id: str,
+    cuerpo: ResolverConflicto,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Resuelve conflicto telemetría vs. manual (`mantener_manual` | `usar_telemetria`)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    await accion(
+        ctx,
+        lambda tx, ts: padron.resolver_conflicto(
+            tx, incidente_id=inc, dispositivo_id=dispositivo_id, accion=cuerpo.accion, ts=ts, perfil=perfil
+        ),
+    )
+    return {"seq": ctx.difusor.seq}
 
 
 from . import version as api_version  # noqa: E402

@@ -1,0 +1,23 @@
+numero_servicio,nombre,compania_id,rango,especialidades
+101,C. Morales,1,Capitán,GTO Forestal;Investigador de Incendios
+104,A. Fuenzalida,1,Teniente 1º,Op. Rescate
+115,R. Valenzuela,1,Voluntario,GTO Forestal
+128,J. Sepúlveda,1,Maquinista,Op. Trauma
+202,F. Contreras,2,Capitán,Op. Rescate;Op. Trauma
+209,M. Castro,2,Teniente 3º,Op. Rescate
+218,D. Paredes,2,Voluntario,Op. Trauma
+225,L. Herrera,2,Ayudante,GTO Forestal
+301,P. Rojas,3,Capitán,GTO Forestal;Op. Rescate
+305,V. Soto,3,Teniente 1º,GTO Forestal
+312,M. Muñoz,3,Teniente 2º,Op. Trauma
+319,D. Acuña,3,Voluntario,GTO Forestal;Op. Rescate
+324,K. Araya,3,Secretario,Investigador de Incendios
+403,H. Díaz,4,Capitán,Investigador de Incendios
+411,S. Vargas,4,Teniente 1º,Op. Rescate
+418,T. Lagos,4,Voluntario,Op. Trauma
+501,G. Navarro,5,Capitán,GTO Forestal
+514,E. Espinoza,5,Teniente 2º,GTO Forestal;Op. Trauma
+522,C. Silva,5,Voluntario,GTO Forestal
+602,N. Bravo,6,Capitán,Op. Rescate;Investigador de Incendios
+615,B. Figueroa,6,Teniente 1º,Op. Rescate
+623,I. Tapia,6,Voluntario,Op. Trauma

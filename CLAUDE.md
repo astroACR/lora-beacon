@@ -6,15 +6,14 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 
 ## Lee primero
 
-1. `docs/contexto-proyecto.md`: estado actual, arquitectura, pendientes y lista de documentos.
-2. `docs/especificacion-requerimientos.md`: copia de trabajo de la ERS (ISO/IEC/IEEE 29148). Requisitos, decisiones D1–D80 (Anexo F) y pendientes (Anexo H).
-3. `docs/hitos-v1-v2-v3.md`: calendario por fases y catálogo de tareas (T0.1–T7.1) con criterio de aceptación.
-4. Software del servidor local y la interfaz del CI (T1.2–T1.4): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
-5. Firmware de los nodos (T1.1, T1.6 y la parte de firmware de T1.5, T5.4 y G1): `docs/plan-firmware.md` (fork como submódulo `firmware/`, compilación, configuración versionada, pruebas de banco B-01 a B-11 y fases FW0–FW7; D69–D73). El prompt del chat de firmware está en `docs/prompt-firmware.md`.
+1. **En Notion (fuente viva de gestión, vía Notion MCP):** [LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3) (ERS Viva `LB-SRS`, Decisiones `D1–D89+`, Hitos y Tareas `T0.1–T7.1`, Pendientes GTO, Bitácora de Pruebas y Presupuesto/BOM) y la [Agent Operating Guide](https://app.notion.com/p/42c7541cea5981a79772cae5bea98a64).
+2. `docs/contexto-proyecto.md`: estado actual, arquitectura, pendientes técnicos y lista de documentos del repo.
+3. Software del servidor local y la interfaz del CI (`T1.2–T1.4`): `docs/plan-prototipo-ci.md` (stack D39, ajustes a la maqueta y fases P0–P8). El prompt de cada sesión está en `docs/prompt-prototipo-ci.md`.
+4. Firmware de los nodos (`T1.1`, `T1.6` y parte de firmware de `T1.5`, `T5.4` y `G1`): `docs/plan-firmware.md` (fork como submódulo `firmware/`, compilación, configuración versionada, pruebas de banco B-01 a B-11 y fases FW0–FW7; D69–D73). El prompt del chat de firmware está en `docs/prompt-firmware.md`.
 
-Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/handoff-firmware.md` (lo que el servidor espera del firmware), `docs/prompt-firmware.md` (prompt del chat de firmware), `proto/lorabeacon.proto` (formato de los mensajes propios, D62), `docs/presupuesto/` (costos), `docs/informacion-por-validar.md` (preguntas al GTO), `docs/brainstorming.md` (fuera de alcance).
+Según la tarea: `docs/handoff-ui.md` (interfaz del CI), `docs/handoff-pcb-revb.md` (PCB Rev B), `docs/handoff-firmware.md` (lo que el servidor espera del firmware), `docs/protocolo-nodo-no-identificado.md`, `proto/lorabeacon.proto` (formato de los mensajes propios, D62).
 
-**Jerarquía.** La ERS manda sobre los demás documentos. Tiene dos copias: la viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD) y la del repositorio (`docs/especificacion-requerimientos.md`). Cuando el autor aprueba una decisión, el agente la registra en la copia del repositorio: fila nueva en el Anexo F, los cambios que arrastra (requisitos, anexos, H.1) y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con la ERS viva". El autor la concilia con la viva. Si las dos copias difieren en algo que no está marcado así, pregunta. Los demás archivos de `docs/` que vienen del proyecto "LoRa Beacon" de claude.ai son copias; si difieren, manda el proyecto.
+**Jerarquía.** La **ERS Viva en Notion** manda sobre los demás documentos. El repositorio contiene exclusivamente el código (`server/`, `web/`, `firmware/`), contratos (`proto/`), scripts, mapas, la app `presentacion/` y los handoffs/planes técnicos necesarios para programar. Toda decisión nueva aprobada, cambio de hito o resultado de prueba se registra en Notion (sin duplicar copias de gestión en el repo y sin subir secretos ni PII de voluntarios).
 
 ## Cómo trabajar
 

@@ -22,7 +22,7 @@ import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime
 
-from ..db import BaseDatos, ErrorDatos, alarmas, clima, cuadrillas, eventos, incidentes, personal, posiciones
+from ..db import BaseDatos, ErrorDatos, alarmas, clima, cuadrillas, eventos, incidentes, padron, personal, posiciones
 from ..db.alarmas import ResultadoCancelacion
 from ..db.cuadrillas import CuadrillaVigente
 from ..db.modelos import (
@@ -30,10 +30,12 @@ from ..db.modelos import (
     Asignacion,
     Bombero,
     Clima,
+    Compania,
     Dispositivo,
     Incidente,
     InfraPosicion,
     PmPosicion,
+    TipoDispositivo,
     TipoEvento,
 )
 from ..engine.foto import Foto, Transicion, componer, transiciones
@@ -85,6 +87,7 @@ class Procesador:
         self._clima: Clima | None = None
         self._pm_manual: PmPosicion | None = None
         self._infra_manual: dict[str, InfraPosicion] = {}
+        self._companias: list[Compania] = []
         self._foto: Foto | None = None
 
     @property
@@ -129,10 +132,12 @@ class Procesador:
         clima_actual = await clima.actual(c, inc_id)
         pm_actual = await posiciones.pm_actual(c, inc_id)
         infra_actual = await posiciones.infra_actuales(c)
+        lista_companias = await padron.companias(c)
         self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
         self._ajenos = ajenos
         self._asignaciones, self._cerradas, self._cuadrillas, self._alarmas = asignaciones, cerradas, vigentes, abiertas
         self._llegadas, self._clima, self._pm_manual, self._infra_manual = llegadas, clima_actual, pm_actual, infra_actual
+        self._companias = lista_companias
         return self.evaluar()
 
     def evaluar(self) -> Foto:
@@ -155,6 +160,7 @@ class Procesador:
             clima=self._clima,
             pm_manual=self._pm_manual,
             infra_manual=self._infra_manual,
+            companias=self._companias,
         )
         cambios = transiciones(self._foto, foto)
         self._foto = foto
@@ -168,20 +174,21 @@ class Procesador:
         """Guarda y aplica un lote de eventos. Si la BD rechaza el lote, reintenta uno por uno para
         no perder los demás (SIS-INT-03): solo se descarta, con un error en el registro, el que falla."""
         try:
-            guardados, cambio_alarmas = await self._guardar(lote)
+            guardados, cambio_alarmas, cambio_personal = await self._guardar(lote)
         except ErrorDatos:
             if len(lote) == 1:
                 log.exception("la BD rechazó un evento de %s; se descarta", lote[0].node_id)
                 return self.evaluar()
-            guardados, cambio_alarmas = [], False
+            guardados, cambio_alarmas, cambio_personal = [], False, False
             for e in lote:
                 try:
-                    g, c = await self._guardar([e])
+                    g, c, cp = await self._guardar([e])
                 except ErrorDatos:
                     log.exception("la BD rechazó un evento de %s; se descarta", e.node_id)
                     continue
                 guardados += g
                 cambio_alarmas |= c
+                cambio_personal |= cp
         equipo_por_node = {d.node_id: d.id for d in self._dispositivos if d.node_id is not None}
         asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones}
         for e in guardados:
@@ -195,32 +202,95 @@ class Procesador:
                     prev = self._llegadas.get(asg.bombero_id)
                     if prev is None or e.ts_rx < prev:
                         self._llegadas[asg.bombero_id] = e.ts_rx
+        if cambio_personal:
+            return await self.refrescar()
         if cambio_alarmas:
             self._alarmas = await alarmas.abiertas(self._bd.lector)
         return self.evaluar()
 
-    async def _guardar(self, lote: Sequence[EventoRadio]) -> tuple[list[EventoRadio], bool]:
+    async def _guardar(self, lote: Sequence[EventoRadio]) -> tuple[list[EventoRadio], bool, bool]:
         cambio_alarmas = False
+        cambio_personal = False
+        contadores_prev: dict[int, int | None] = {
+            nid: nodo.contador for nid, nodo in self._nodos.items()
+        }
         async with self._bd.escribir() as tx:
             inc = await incidentes.abierto(tx)
             inc_id = None if inc is None else inc.id
             await eventos.guardar_lote(tx, [e.a_evento_nuevo(inc_id) for e in lote])
+            comps = await padron.companias(tx) if inc_id is not None else []
             for e in lote:
-                if e.mayday_id is None:
-                    continue
-                if e.tipo is TipoEvento.MAYDAY or e.tipo is TipoEvento.LATIDO:
-                    # D50 reglas 1 y 2; D51: un latido con un mayday activo desconocido lo crea.
-                    r = await alarmas.registrar_mayday(
-                        tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
-                    )
-                    cambio_alarmas |= r.nueva
-                elif e.tipo is TipoEvento.CANCELACION:
-                    # D50 reglas 3 y 4; SIS-CON-10.
-                    _, rc = await alarmas.registrar_cancelacion(
-                        tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
-                    )
-                    cambio_alarmas |= rc in (ResultadoCancelacion.CANCELADA, ResultadoCancelacion.SIN_MAYDAY)
-        return list(lote), cambio_alarmas
+                if e.mayday_id is not None:
+                    if e.tipo is TipoEvento.MAYDAY or e.tipo is TipoEvento.LATIDO:
+                        # D50 reglas 1 y 2; D51: un latido con un mayday activo desconocido lo crea.
+                        r = await alarmas.registrar_mayday(
+                            tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
+                        )
+                        cambio_alarmas |= r.nueva
+                    elif e.tipo is TipoEvento.CANCELACION:
+                        # D50 reglas 3 y 4; SIS-CON-10.
+                        _, rc = await alarmas.registrar_cancelacion(
+                            tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
+                        )
+                        cambio_alarmas |= rc in (ResultadoCancelacion.CANCELADA, ResultadoCancelacion.SIN_MAYDAY)
+
+                if inc_id is not None:
+                    disp = await personal.dispositivo_por_node_id(tx, e.node_id)
+                    if disp is not None and disp.tipo == TipoDispositivo.WEARABLE:
+                        asg = await incidentes.asignacion_abierta(tx, inc_id, disp.id)
+                        # Auto-incorporación de wearables CBP (X10+) o con numero_servicio en telemetría.
+                        if asg is None and (
+                            padron.inferir_compania_id(disp.id, comps) is not None
+                            or (e.tipo is TipoEvento.LATIDO and e.numero_servicio is not None)
+                        ):
+                            asg = await padron.asegurar_operativo(
+                                tx, incidente_id=inc_id, dispositivo_id=disp.id, ts=e.ts_rx, perfil="ci"
+                            )
+                            if asg is not None:
+                                cambio_personal = True
+
+                        if e.tipo is TipoEvento.LATIDO and asg is not None:
+                            b = await personal.obtener_bombero(tx, asg.bombero_id)
+                            prev_c = contadores_prev.get(e.node_id)
+                            if e.contador is not None:
+                                contadores_prev[e.node_id] = e.contador
+
+                            if e.numero_servicio is not None and b is not None:
+                                # Precedencia Telemetría vs. Manual
+                                if b.origen_caracterizacion != "manual":
+                                    if not b.caracterizado or b.numero_servicio != e.numero_servicio:
+                                        await padron.caracterizar_nodo(
+                                            tx,
+                                            incidente_id=inc_id,
+                                            dispositivo_id=disp.id,
+                                            ts=e.ts_rx,
+                                            perfil="ci",
+                                            origen="telemetria",
+                                            numero_servicio=e.numero_servicio,
+                                        )
+                                        cambio_personal = True
+                                elif b.numero_servicio != e.numero_servicio and asg.conflicto_servicio != e.numero_servicio:
+                                    vol = await padron.obtener_voluntario(tx, e.numero_servicio)
+                                    nombre_conf = vol.nombre if vol is not None else f"Voluntario #{e.numero_servicio}"
+                                    await padron.registrar_conflicto_servicio(
+                                        tx, asg.id, numero_servicio=e.numero_servicio, nombre=nombre_conf
+                                    )
+                                    cambio_personal = True
+                            elif (
+                                e.numero_servicio is None
+                                and b is not None
+                                and b.caracterizado
+                                and prev_c is not None
+                                and e.contador is not None
+                                and e.contador < prev_c
+                            ):
+                                # Detección de reinicio: contador bajó y numero_servicio llegó en 0.
+                                # Nunca borra la asignación del PM; sugiere restaurar discretamente.
+                                await padron.registrar_sugerencia_reinicio(
+                                    tx, asg.id, numero_servicio=b.numero_servicio, nombre=b.nombre
+                                )
+                                cambio_personal = True
+        return list(lote), cambio_alarmas, cambio_personal
 
     async def ejecutar(self, cola: asyncio.Queue[EventoRadio]) -> None:
         """Consume la cola hasta que lo cancelen. Sin eventos, evalúa cada periodo."""

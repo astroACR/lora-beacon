@@ -49,14 +49,15 @@ Toda prueba con personas parte con la autorización del comité de ética y de l
 
 ## Documentación
 
+La documentación de gestión, la **ERS Viva**, decisiones (`D1–D89+`), hitos, presupuesto, bitácora de pruebas y validación con el GTO viven en **Notion** ([LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)). El repositorio conserva únicamente el código, contratos y guías técnicas de desarrollo:
+
 | Documento | Contenido |
 |---|---|
-| `docs/contexto-proyecto.md` | Estado actual, arquitectura y pendientes. Es el punto de partida. |
-| `docs/especificacion-requerimientos.md` | Especificación de requerimientos (ERS): requisitos, decisiones y pendientes. Es una exportación: el documento maestro es [la ERS en línea](https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). |
-| `docs/hitos-v1-v2-v3.md` | Calendario por fases y catálogo de tareas. |
-| `docs/presupuesto/` | Presupuesto de prototipado ([planilla](https://claude.ai/artifact/HM77QhHeYNyTrwANenDZCx)). |
+| `CLAUDE.md` | Contexto, reglas de frontera (Git vs. Notion) e instrucciones para asistentes de IA. |
+| `docs/contexto-proyecto.md` | Estado actual, arquitectura y pendientes técnicos. |
 | `docs/handoff-ui.md` | Diseño de la interfaz del CI. |
+| `docs/handoff-firmware.md` | Contrato y expectativas del servidor hacia el firmware. |
 | `docs/handoff-pcb-revb.md` | Diseño de la placa propia (Rev B). |
-| `docs/informacion-por-validar.md` | Preguntas para la reunión con el GTO. |
-| `docs/brainstorming.md` | Ideas fuera del alcance actual. |
-| `CLAUDE.md` | Contexto e instrucciones para asistentes de IA. |
+| `docs/plan-prototipo-ci.md` | Plan por fases (`P0–P8`) del servidor local y la interfaz del CI. |
+| `docs/plan-firmware.md` | Plan por fases (`FW0–FW7`) del firmware y pruebas de banco. |
+| `presentacion/` | Presentación web interactiva offline (Svelte 5 + Vite). |

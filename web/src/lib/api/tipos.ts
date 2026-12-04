@@ -63,6 +63,33 @@ interface EstadoNodo {
   air_util_tx: number | null;
 }
 
+export interface Compania {
+  id: number;
+  nombre: string;
+  nombre_corto: string;
+  color_hex: string;
+  rango_inicio: number;
+  rango_fin: number;
+}
+
+export interface VoluntarioPadron {
+  numero_servicio: number;
+  nombre: string;
+  compania_id: number;
+  compania_nombre: string | null;
+  compania_nombre_corto: string | null;
+  compania_color: string | null;
+  rango: string;
+  codigo_oficial: string | null;
+  orden_mando: number;
+  especialidades: string[];
+}
+
+export interface SugerenciaServicio {
+  numero_servicio: number;
+  nombre: string;
+}
+
 export interface Bombero extends EstadoNodo {
   tipo: 'bombero';
   orden: number; // cuadrillas en el orden del CI (D57), líder primero
@@ -78,6 +105,20 @@ export interface Bombero extends EstadoNodo {
   alerta_t_zona: boolean;
   hora_llegada: string | null; // D64, SIS-CON-04
   avisos_enlace: AvisoEnlace[];
+  // Rediseño operativo CBP Peñaflor
+  caracterizado: boolean;
+  compania_id: number | null;
+  compania_nombre: string | null;
+  compania_nombre_corto: string | null;
+  compania_color: string | null;
+  numero_servicio: number | null;
+  rango: string | null;
+  codigo_oficial: string | null;
+  orden_mando: number;
+  especialidades: string[];
+  origen_caracterizacion: 'telemetria' | 'manual' | null;
+  reinicio_sugerencia: SugerenciaServicio | null;
+  conflicto_servicio: SugerenciaServicio | null;
 }
 
 export interface Cuadrilla {
@@ -300,6 +341,7 @@ export interface RespuestaEstado extends Foto {
   datos_simulados?: boolean;
   parametros: Parametros;
   pantallas_secundarias?: number;
+  companias?: Compania[];
 }
 
 export interface Cambios {

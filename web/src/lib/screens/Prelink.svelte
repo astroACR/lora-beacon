@@ -1,26 +1,20 @@
 <script lang="ts">
-  // Pantalla 2: apertura del incidente y enlace previo obligatorio (SW-UI-07, D32), camino a la
-  // vista operativa. Se enlazan solo los equipos que se activarán, sin exigir N_bomberos.
-  // * A3: el modo sombra es un atributo del incidente al abrirlo; después no se cambia.
-  // * T_zona no tiene valor por defecto (tabla 4.1): el CI lo elige; las opciones vienen de
-  //   config/parametros.toml.
-  // * A22: batería, reporte y clave del gateway son avisos que calcula el servidor (SIS-CON-07,
-  //   SW-INT-03). No impiden el enlace ni el inicio de la operación (D32).
-  // * Reasignar un equipo ya enlazado exige confirmación: es un desenlace por error de enlace (D68).
-  // * P5: "Quitar" (desenlazar con motivo, D63, D68), "Cambiar equipo" (D63) y "Armar cuadrilla"
-  //   (el mismo modal de la vista operativa). A26: los maydays se ven también aquí.
+  // Pantalla de Apertura de Incidente (Rediseño operativo CBP Peñaflor):
+  // Los nodos sin caracterizar son la norma. Se configura el incidente y se muestra un resumen
+  // informativo de los beacons ya detectados en el aire por compañía.
+  // "Iniciar Vista Operativa →" queda habilitado apenas el incidente está abierto (0 enlaces obligatorios).
   import { accion, ErrorApi } from '../api/cliente';
-  import type { AvisoEnlace, Bombero } from '../api/tipos';
+  import type { Bombero, Compania } from '../api/tipos';
   import { desbloquear, sonido } from '../audio.svelte';
   import AvisoModoSombra from '../components/AvisoModoSombra.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
-  import { edad, etiquetaPerfil, horaServidor, horasMin } from '../formato';
+  import StatusIcon from '../components/StatusIcon.svelte';
+  import { etiquetaPerfil, horaServidor, horasMin } from '../formato';
   import { plataforma } from '../plataforma';
-  import { segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { abrirModal } from '../stores/modal.svelte';
+  import { servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { bomberos, cuadrillas, incidente, salud } from '../vista';
+  import { bomberos, incidente, nodos, salud } from '../vista';
 
   interface Props {
     oncambiarperfil: () => void;
@@ -29,18 +23,40 @@
   let { oncambiarperfil, oniniciar }: Props = $props();
 
   const TIPOS = [
-    { id: 'forestal', texto: 'Forestal (V1)' },
+    { id: 'forestal', texto: 'Forestal' },
+    { id: 'estructural', texto: 'Estructural' },
     { id: 'entrenamiento', texto: 'Entrenamiento' },
   ];
 
   const inc = $derived(incidente(servidor.entidades));
   const enlace = $derived(salud(servidor.entidades));
-  const enlazados = $derived(bomberos(servidor.entidades));
-  const nombresCuadrilla = $derived(new Map(cuadrillas(servidor.entidades).map((c) => [c.id, c.tarea ? `${c.nombre} · ${c.tarea}` : c.nombre])));
-  const listos = $derived(enlazados.filter((b) => b.avisos_enlace.length === 0).length);
-  const conAvisos = $derived(enlazados.length - listos);
+  const activos = $derived(bomberos(servidor.entidades));
+  const libres = $derived(nodos(servidor.entidades, 'sin_enlazar'));
   const opcionesTZona = $derived(servidor.parametros?.t_zona_opciones_min ?? []);
   const pedirSonido = $derived(!sonido.desbloqueado && !plataforma.audioSinGesto);
+
+  // Resumen de beacons detectados agrupados por compañía CBP
+  const resumenCompanias = $derived.by(() => {
+    const mapa = new Map<number | string, { compania: Compania | null; total: number; caracterizados: number; nodos: Bombero[] }>();
+    for (const c of servidor.companias) {
+      mapa.set(c.id, { compania: c, total: 0, caracterizados: 0, nodos: [] });
+    }
+    for (const b of activos) {
+      const k = b.compania_id ?? 'otra';
+      let grupo = mapa.get(k);
+      if (!grupo) {
+        grupo = { compania: null, total: 0, caracterizados: 0, nodos: [] };
+        mapa.set(k, grupo);
+      }
+      grupo.total += 1;
+      if (b.caracterizado) grupo.caracterizados += 1;
+      grupo.nodos.push(b);
+    }
+    return [...mapa.values()].filter((g) => g.total > 0);
+  });
+
+  const totalDetectados = $derived(activos.length + libres.length);
+  const totalCaracterizados = $derived(activos.filter((b) => b.caracterizado).length);
 
   // 1. Incidente
   let nombre = $state('');
@@ -50,38 +66,9 @@
   let abriendo = $state(false);
   const puedeAbrir = $derived(nombre.trim() !== '' && tZona !== '' && !abriendo);
 
-  // 2. Enlace
-  let codigo = $state('');
-  let nombreBombero = $state('');
-  let enlazando = $state(false);
-  let campoCodigo = $state<HTMLInputElement | null>(null);
-  type Aviso = { condiciones?: string[]; cuadrilla?: string | null; desplegado_desde?: string | null; ultimo_contacto?: string | null };
-  let reasignar = $state<{ dispositivo_id: string; nombre: string; mensaje: string; aviso: Aviso | null } | null>(null);
-  const puedeEnlazar = $derived(inc !== null && codigo.trim() !== '' && nombreBombero.trim() !== '' && !enlazando);
-
-  function textoAviso(a: AvisoEnlace, b?: Bombero): string {
-    switch (a) {
-      case 'sin_reporte':
-        return b?.ultimo_contacto ? `Sin reporte (último contacto hace ${edad(segundosDesde(b.ultimo_contacto))})` : 'Sin reporte: aún no envía paquetes';
-      case 'bateria_baja':
-        return b?.bat_pct != null ? `Batería baja (${b.bat_pct}% < B_baja ${servidor.parametros?.b_baja_pct ?? ''}%)` : 'Batería baja';
-      case 'sin_clave_gateway':
-        return 'Sin clave del gateway';
-      case 'clave_gateway_sin_informar':
-        return 'Clave del gateway sin informar';
-    }
-  }
-
-  function mensajeError(e: unknown, equipo = ''): string {
+  function mensajeError(e: unknown): string {
     if (!(e instanceof ErrorApi)) return 'No se pudo contactar al servidor local.';
-    switch (e.codigo) {
-      case 'equipo_desconocido':
-        return `El equipo ${equipo} no está registrado. Revisa la etiqueta impresa en la carcasa.`;
-      case 'mayday_abierto':
-        return `${equipo} tiene un mayday sin cerrar: ciérralo con "Emergencia superada" antes de reasignarlo.`;
-      default:
-        return e.message;
-    }
+    return e.message;
   }
 
   async function abrir(): Promise<void> {
@@ -95,40 +82,11 @@
         modo_sombra: modoSombra,
         t_zona_min: Number(tZona),
       });
-      avisar('Incidente abierto. Enlaza los wearables que se activarán.', 'ok');
+      avisar('Incidente abierto. Ya puedes iniciar la Vista Operativa.', 'ok');
     } catch (e) {
       avisar(mensajeError(e), 'danger');
     } finally {
       abriendo = false;
-    }
-  }
-
-  async function enlazar(confirmarReasignacion = false): Promise<void> {
-    if (!sesion.perfil) return;
-    const dispositivo_id = (confirmarReasignacion && reasignar ? reasignar.dispositivo_id : codigo).trim().toUpperCase();
-    const nombreNuevo = (confirmarReasignacion && reasignar ? reasignar.nombre : nombreBombero).trim();
-    if (!dispositivo_id || !nombreNuevo) return;
-    enlazando = true;
-    try {
-      const r = await accion<{ avisos: AvisoEnlace[] }>(sesion.perfil, 'POST', '/api/enlaces', {
-        dispositivo_id,
-        nombre: nombreNuevo,
-        reasignar: confirmarReasignacion,
-      });
-      if (r.avisos.length) avisar(`${dispositivo_id} enlazado con ${nombreNuevo}. Revisa: ${r.avisos.map((a) => textoAviso(a)).join(', ')}.`, 'warn');
-      else avisar(`${dispositivo_id} enlazado con ${nombreNuevo}: batería y clave OK.`, 'ok');
-      codigo = '';
-      nombreBombero = '';
-      reasignar = null;
-      campoCodigo?.focus();
-    } catch (e) {
-      if (e instanceof ErrorApi && e.codigo === 'equipo_asignado') {
-        reasignar = { dispositivo_id, nombre: nombreNuevo, mensaje: e.message, aviso: (e.detalle.aviso as Aviso | null) ?? null };
-      } else {
-        avisar(mensajeError(e, dispositivo_id), e instanceof ErrorApi && e.codigo === 'equipo_desconocido' ? 'warn' : 'danger');
-      }
-    } finally {
-      enlazando = false;
     }
   }
 </script>
@@ -140,7 +98,7 @@
     <div class="flex items-center gap-3 min-w-0">
       <button type="button" class="text-sm font-semibold text-secundario hover:text-primario cursor-pointer shrink-0" onclick={oncambiarperfil}>← Cambiar perfil</button>
       <span class="text-suave">|</span>
-      <span class="font-bold text-primario truncate">Apertura de Incidente y Enlace Previo Obligatorio</span>
+      <span class="font-bold text-primario truncate">Apertura de Incidente</span>
       {#if inc?.modo_sombra}<AvisoModoSombra />{/if}
       {#if servidor.datosSimulados || servidor.demo}
         <span
@@ -171,7 +129,7 @@
   <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5" data-testid="pantalla-enlace">
     <!-- 1. Incidente -->
     <section class="bg-superficie border border-suave rounded-xl p-4 sm:p-5">
-      <h2 class="text-base font-bold text-primario mb-3">1. Configuración del Incidente (V1 Forestal)</h2>
+      <h2 class="text-base font-bold text-primario mb-3">1. Configuración del Incidente</h2>
       {#if inc}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="incidente-abierto">
           <div>
@@ -224,139 +182,72 @@
       {/if}
     </section>
 
-    <!-- 2. Enlace -->
-    <section class="bg-superficie border border-suave rounded-xl p-4 sm:p-5 {inc ? '' : 'opacity-60'}">
+    <!-- 2. Resumen informativo de beacons detectados en el aire -->
+    <section class="bg-superficie border border-suave rounded-xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h2 class="text-base font-bold text-primario">2. Enlace de Wearables por Código de Equipo</h2>
+          <h2 class="text-base font-bold text-primario">2. Beacons detectados en el aire</h2>
           <p class="text-xs text-secundario">
-            Se enlazan solo los equipos que se activarán. Verifica batería (&gt; {servidor.parametros?.b_baja_pct ?? ''}%) y clave del gateway antes de desplegar.
+            Los nodos que transmitan aparecen automáticamente en la Vista Operativa y en Panel Personal. La caracterización es opcional y puede hacerse durante la emergencia.
           </p>
         </div>
-        <button
-          type="button"
-          class="btn-base btn-secundario text-sm"
-          disabled={enlazados.length === 0}
-          onclick={() => abrirModal({ tipo: 'cuadrilla', destino: 'nueva', preseleccion: [] })}
-          data-testid="armar-cuadrilla-enlace"
-        >
-          Armar cuadrilla
-        </button>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-superficie-alt border border-suave text-primario" data-testid="resumen-beacons-conteo">
+          {totalDetectados} detectados · {totalCaracterizados} caracterizados
+        </span>
       </div>
 
-      <form
-        class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4 p-3 rounded-lg bg-superficie-alt border border-suave"
-        onsubmit={(e) => {
-          e.preventDefault();
-          void enlazar();
-        }}
-      >
-        <input
-          type="text"
-          class="campo"
-          placeholder="Código (ej. LB-08)"
-          bind:value={codigo}
-          bind:this={campoCodigo}
-          disabled={!inc}
-          autocomplete="off"
-          aria-label="Código del equipo"
-          data-testid="enlace-codigo"
-        />
-        <input
-          type="text"
-          class="campo"
-          placeholder="Nombre bombero (texto libre)"
-          bind:value={nombreBombero}
-          disabled={!inc}
-          autocomplete="off"
-          aria-label="Nombre del bombero"
-          data-testid="enlace-nombre"
-        />
-        <button type="submit" class="btn-base btn-primario w-full" disabled={!puedeEnlazar} data-testid="enlazar">+ Enlazar equipo</button>
-      </form>
-
-      {#if reasignar}
-        <div class="mb-4 p-3 rounded-lg border-2 border-alerta bg-alerta-fondo text-alerta-texto text-sm space-y-2" role="alertdialog" data-testid="confirmar-reasignar">
-          <p class="font-bold">{reasignar.mensaje}</p>
-          <p class="text-xs">
-            Reasignarlo a <strong>{reasignar.nombre}</strong> saca a la persona anterior de la lista y de su cuadrilla (error de enlace).
-            {#if reasignar.aviso?.condiciones?.includes('cuadrilla_desplegada')}
-              Está en la cuadrilla {reasignar.aviso.cuadrilla ?? ''}, desplegada desde las {horaServidor(reasignar.aviso.desplegado_desde)}.
-            {/if}
-            {#if reasignar.aviso?.condiciones?.includes('sin_reporte')}
-              Está sin reporte{reasignar.aviso.ultimo_contacto ? ` (último contacto ${horaServidor(reasignar.aviso.ultimo_contacto)})` : ''}.
-            {/if}
-          </p>
-          <div class="flex gap-2 justify-end">
-            <button type="button" class="btn-base btn-secundario" onclick={() => (reasignar = null)}>Cancelar</button>
-            <button type="button" class="btn-base btn-primario" disabled={enlazando} onclick={() => enlazar(true)} data-testid="reasignar">
-              Reasignar a {reasignar.nombre}
-            </button>
-          </div>
-        </div>
-      {/if}
-
-      {#if enlazados.length}
-        <div class="divide-y divide-suave border border-suave rounded-lg overflow-hidden" data-testid="lista-enlazados">
-          {#each enlazados as b (b.bombero_id)}
-            <div class="p-3 flex flex-wrap items-center justify-between gap-3 bg-superficie" data-testid="enlazado" data-equipo={b.dispositivo_id}>
-              <div class="flex items-center gap-3">
-                <span class="px-2.5 py-1 rounded font-mono text-xs font-bold bg-superficie-alt text-primario border border-suave">{b.dispositivo_id}</span>
-                <div>
-                  <div class="font-bold text-sm text-primario">{b.nombre}</div>
-                  <div class="text-xs text-secundario">{(b.cuadrilla_id !== null && nombresCuadrilla.get(b.cuadrilla_id)) || 'Sin asignar · en PM'}</div>
-                </div>
+      {#if resumenCompanias.length > 0}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="resumen-companias">
+          {#each resumenCompanias as g (g.compania?.id ?? 'otra')}
+            <div class="rounded-lg border border-suave bg-superficie-alt/50 overflow-hidden">
+              <div
+                class="px-3 py-1.5 flex items-center justify-between text-xs font-bold text-white"
+                style="background-color: {g.compania?.color_hex ?? '#4B5563'}"
+              >
+                <span>{g.compania?.nombre ?? 'Sin compañía'}</span>
+                <span>{g.total}</span>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                {#if b.avisos_enlace.length === 0}
-                  <span class="px-2.5 py-1 rounded text-xs font-semibold bg-ok-fondo text-ok-texto">
-                    ✓ {b.bat_pct !== null ? `Batería ${b.bat_pct}% y clave OK` : 'Clave OK'}
+              <div class="p-2.5 flex flex-wrap gap-1.5">
+                {#each g.nodos as b (b.bombero_id)}
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-superficie border border-suave text-primario">
+                    <StatusIcon estado={b.estado} />
+                    <span class="font-mono font-bold">{b.codigo_oficial ?? b.dispositivo_id}</span>
+                    {#if b.caracterizado}
+                      <span class="truncate max-w-[110px]">{b.nombre}</span>
+                    {:else}
+                      <span class="text-secundario italic">Sin caract.</span>
+                    {/if}
                   </span>
-                {:else}
-                  {#each b.avisos_enlace as a (a)}
-                    <span class="px-2.5 py-1 rounded text-xs font-semibold bg-alerta-fondo text-alerta-texto border border-alerta" data-aviso={a}>⚠ {textoAviso(a, b)}</span>
-                  {/each}
-                  <button
-                    type="button"
-                    class="btn-base btn-secundario px-3 text-xs"
-                    onclick={() => abrirModal({ tipo: 'cambiar_equipo', dispositivo_id: b.dispositivo_id })}
-                    data-testid="cambiar-equipo"
-                  >
-                    Cambiar equipo
-                  </button>
-                {/if}
-                <button
-                  type="button"
-                  class="w-11 h-11 rounded-lg text-secundario hover:text-primario font-bold cursor-pointer"
-                  title="Quitar"
-                  aria-label="Quitar {b.nombre} ({b.dispositivo_id})"
-                  onclick={() => abrirModal({ tipo: 'quitar', dispositivo_id: b.dispositivo_id })}
-                  data-testid="quitar"
-                >
-                  ✕
-                </button>
+                {/each}
               </div>
             </div>
           {/each}
         </div>
-      {:else if inc}
-        <p class="text-sm text-secundario">Aún no hay equipos enlazados.</p>
-      {:else}
-        <p class="text-sm text-secundario">Abre el incidente para enlazar equipos.</p>
-      {/if}
-
-      {#if conAvisos > 0}
-        <div class="mt-3 p-3 rounded-lg text-xs font-semibold bg-alerta-fondo text-alerta-texto" data-testid="aviso-equipos">
-          Hay {conAvisos === 1 ? 'un equipo' : `${conAvisos} equipos`} con avisos de batería, reporte o clave. Revísalos antes de desplegar (SIS-CON-07).
+      {:else if libres.length > 0}
+        <div class="flex flex-wrap gap-2" data-testid="resumen-libres">
+          {#each libres as n (n.dispositivo_id)}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-superficie-alt border border-suave text-primario">
+              <StatusIcon estado={n.estado} />
+              {n.dispositivo_id}
+            </span>
+          {/each}
         </div>
+      {:else}
+        <p class="text-sm text-secundario">
+          Aún no se han recibido latidos de wearables. Puedes iniciar la Vista Operativa y los nodos se incorporarán apenas transmitan.
+        </p>
       {/if}
     </section>
 
     <div class="flex items-center justify-between pt-2">
       <span class="text-xs text-secundario">
-        Equipos listos para despliegue: <strong class="text-primario">{listos}</strong>{#if enlazados.length}&nbsp;de {enlazados.length}{/if}
+        {#if inc}
+          Incidente activo · listo para pasar al Mapa Principal sin enlaces obligatorios.
+        {:else}
+          Abre el incidente para habilitar la Vista Operativa.
+        {/if}
       </span>
-      <button type="button" class="btn-base btn-primario px-6" disabled={!inc || enlazados.length === 0} onclick={oniniciar} data-testid="iniciar-operativa">
+      <button type="button" class="btn-base btn-primario px-6" disabled={!inc} onclick={oniniciar} data-testid="iniciar-operativa">
         Iniciar Vista Operativa →
       </button>
     </div>

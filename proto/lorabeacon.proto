@@ -69,6 +69,7 @@ message Latido {
   bool clave_gateway = 4;         // tiene el node_id y la clave pública del gateway (SW-INT-03)
   fixed32 mayday_activo = 5;      // id del mayday activo, solo mientras no esté cancelado; 0 = ninguno (D51)
   optional sint32 temp_dc = 6;    // temperatura interna en décimas de °C; ausente = sin sensor (D61)
+  uint32 numero_servicio = 7;     // 0 = sin asignar (volátil, se borra al apagar); varint 2 bytes en rango típico
 }
 
 message Inmovilidad {

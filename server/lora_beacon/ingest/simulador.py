@@ -488,6 +488,25 @@ class Simulador:
         """La temperatura vuelve a la normal: la alerta termina con la próxima lectura (D53)."""
         self._por_etiqueta(etiqueta).temp_forzada = None
 
+    def reiniciar(self, etiqueta: str) -> None:
+        """Simula el reinicio de un wearable: contador vuelve a 0 y numero_servicio se borra (0)."""
+        n, t = self._por_etiqueta(etiqueta), self._cursor
+        n.contador = 0
+        ev = self._evento(
+            n,
+            TipoEvento.LATIDO,
+            t,
+            modo=n.modo,
+            estado_local=self._estado_local(n, t) if n.modo is Modo.WEARABLE else EstadoLocal.SIN_DATO,
+            contador=0,
+            tiene_clave_gw=n.tiene_clave_gw,
+            mayday_id=n.mayday_id,
+            temp_c=round(n.temp_c, 1),
+            numero_servicio=None,
+        )
+        n.contador = 1
+        self._programar(t, n, "evento", ev)
+
     def nodo_tardio(self) -> str:
         """LB-21 llega al PM encendido y sin enlazar (SW-ASG-05), con batería baja."""
         b = esc.TARDIO

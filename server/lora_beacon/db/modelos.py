@@ -92,9 +92,33 @@ class TipoBitacora(StrEnum):
     CLIMA_ACTUALIZADO = "clima_actualizado"  # A15: registro manual o de estación portátil
     PM_POSICION_CAMBIADA = "pm_posicion_cambiada"  # D76, D86: fijar PM manual o volver a GNSS
     INFRA_POSICION_CAMBIADA = "infra_posicion_cambiada"  # D46: posición manual o GNSS de repetidor
+    NODO_CARACTERIZADO = "nodo_caracterizado"  # Rediseño CBP: caracterización manual o por telemetría
+    REINICIO_RESUELTO = "reinicio_resuelto"  # Rediseño CBP: sugerencia de reinicio aceptada/ignorada
+    CONFLICTO_RESUELTO = "conflicto_resuelto"  # Rediseño CBP: conflicto telemetría vs. manual resuelto
+    CUADRILLA_RENOMBRADA = "cuadrilla_renombrada"  # Rediseño CBP: edición inline de nombre de cuadrilla
 
 
 TIPO_ALARMA_MAYDAY = "mayday"
+
+
+@dataclass(frozen=True)
+class Compania:
+    id: int
+    nombre: str
+    nombre_corto: str
+    color_hex: str
+    rango_inicio: int
+    rango_fin: int
+
+
+@dataclass(frozen=True)
+class Voluntario:
+    numero_servicio: int
+    nombre: str
+    compania_id: int
+    rango: str
+    especialidades: tuple[str, ...] = ()
+    activo: bool = True
 
 
 @dataclass(frozen=True)
@@ -103,6 +127,12 @@ class Bombero:
     nombre: str
     rol: str | None
     activo: bool
+    caracterizado: bool = True
+    numero_servicio: int | None = None
+    compania_id: int | None = None
+    rango: str | None = None
+    especialidades: tuple[str, ...] = ()
+    origen_caracterizacion: str | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +172,10 @@ class Asignacion:
     dispositivo_id: str
     desde: datetime
     hasta: datetime | None
+    reinicio_sugerido_servicio: int | None = None
+    reinicio_sugerido_nombre: str | None = None
+    conflicto_servicio: int | None = None
+    conflicto_nombre: str | None = None
 
 
 @dataclass(frozen=True)
@@ -317,6 +351,8 @@ def desde_fila[T](cls: type[T], fila: Any) -> T:
             v = bool(v)
         elif tipo.startswith("dict[") and v is not None:
             v = json.loads(v)
+        elif tipo.startswith("tuple[") and isinstance(v, str):
+            v = tuple(json.loads(v))
         valores[f.name] = v
     return cls(**valores)
 

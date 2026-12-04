@@ -48,6 +48,7 @@ from .mdns import AnunciadorMDNS
 log = logging.getLogger("lora_beacon")
 
 RUTA_INVENTARIO = config.RAIZ_REPO / "config" / "nodos" / "inventario.csv"
+RUTA_PADRON = config.RAIZ_REPO / "config" / "padron_cbp.csv"
 
 # Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
 VARIABLE_DEMO = "LORA_BEACON_DEMO"
@@ -193,6 +194,13 @@ def crear_app(
 
         try:
             if app.state.bd is not None:
+                if RUTA_PADRON.exists():
+                    from .db import padron as db_padron
+
+                    async with app.state.bd.escribir() as tx:
+                        n_vol = await db_padron.sincronizar_csv(tx, RUTA_PADRON)
+                    if n_vol:
+                        log.info("padrón CBP sincronizado: %d voluntarios desde %s", n_vol, RUTA_PADRON.name)
                 procesador = Procesador(
                     app.state.bd,
                     ParamsMotor.desde(parametros),

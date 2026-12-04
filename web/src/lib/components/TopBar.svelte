@@ -149,7 +149,7 @@
             onclick={() => (sesion.pantalla = 'cuadrillas')}
             data-testid="nav-cuadrillas"
           >
-            Cuadrillas
+            Personal
           </button>
           <button
             type="button"

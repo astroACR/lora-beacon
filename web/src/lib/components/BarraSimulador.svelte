@@ -61,6 +61,9 @@
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`mover/${elegido}`, `${elegido} se mueve`)}>Se mueve</button>
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`termica/${elegido}`, `${elegido} sobre ${uTerm} °C`)}>Térmica (&gt;{uTerm}°C)</button>
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`enfriar/${elegido}`, `${elegido} se enfría`)}>Se enfría</button>
+  <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`reiniciar/${elegido}`, `${elegido} se reinició (contador 0)`)} data-testid="sim-reiniciar">
+    ↻ Reiniciar nodo
+  </button>
   <button type="button" class={BOTON} onclick={() => sim('nodo-tardio', 'llega un nodo sin enlazar')} data-testid="sim-nodo-tardio">+ Llega nodo "Sin enlazar"</button>
   <button type="button" class={BOTON} onclick={() => sim('no-identificado', 'reporta un nodo no identificado')} data-testid="sim-no-identificado">+ Nodo no identificado</button>
   <button type="button" class={BOTON} onclick={() => sim('no-identificado/mayday', 'mayday de un nodo no identificado')}>Mayday no identificado</button>

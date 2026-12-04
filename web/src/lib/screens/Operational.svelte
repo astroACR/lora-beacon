@@ -87,11 +87,38 @@
     for (const b of bomberos(servidor.entidades)) {
       if (!b.posicion) continue;
       const sufijo = b.estado === 'sin_reporte' ? ` (${edad(segundosDesde(b.ultimo_contacto))})` : '';
-      r.push({ clave: `bombero:${b.bombero_id}`, clase: 'bombero', estado: b.estado, etiqueta: b.nombre + sufijo, ...b.posicion });
+      const etq = b.codigo_oficial
+        ? b.codigo_oficial
+        : b.caracterizado
+          ? b.nombre + sufijo
+          : `${b.dispositivo_id}${sufijo}`;
+      r.push({
+        clave: `bombero:${b.bombero_id}`,
+        clase: 'bombero',
+        estado: b.estado,
+        etiqueta: etq,
+        dispositivoId: b.dispositivo_id,
+        nombre: b.nombre,
+        caracterizado: b.caracterizado,
+        codigoOficial: b.codigo_oficial,
+        rango: b.rango,
+        companiaColor: b.compania_color,
+        companiaNombre: b.compania_nombre_corto,
+        ...b.posicion,
+      });
     }
     for (const n of nodos(servidor.entidades, 'sin_enlazar')) {
       if (!n.posicion) continue;
-      r.push({ clave: `sin_enlazar:${n.dispositivo_id}`, clase: 'sin_enlazar', estado: n.estado, etiqueta: `${n.dispositivo_id} (sin enlazar)`, ...n.posicion });
+      r.push({
+        clave: `sin_enlazar:${n.dispositivo_id}`,
+        clase: 'sin_enlazar',
+        estado: n.estado,
+        etiqueta: `${n.dispositivo_id}`,
+        dispositivoId: n.dispositivo_id,
+        nombre: null,
+        caracterizado: false,
+        ...n.posicion,
+      });
     }
     for (const n of nodos(servidor.entidades, 'no_identificado')) {
       if (!n.posicion) continue;
@@ -240,15 +267,6 @@
           {:else if enfocado}
             <TarjetaInspeccion clave={enfocado} oncerrar={() => (enfocado = null)} />
           {/if}
-          <!-- D78: "Armar cuadrilla" va en la columna del mapa y abre el modal de selección. -->
-          <button
-            type="button"
-            class="absolute bottom-3 right-3 z-10 btn-base btn-primario px-4 shadow-lg"
-            onclick={() => abrirModal({ tipo: 'cuadrilla', destino: 'nueva', preseleccion: [] })}
-            data-testid="armar-cuadrilla"
-          >
-            + Armar cuadrilla
-          </button>
         {/snippet}
       </Mapa>
       {#if servidor.demo}<BarraSimulador {enfocado} />{/if}

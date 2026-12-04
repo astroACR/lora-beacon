@@ -4,7 +4,7 @@
   // opción de vista dividida en pantallas anchas (>= 1440 px). El beep sonoro corre solo en Pantalla 1,
   // pero Pantalla 2 conserva la alerta visual completa (tarjeta roja en Panel 2 + PilaMayday si está
   // abierto Panel 3, en vista dividida o ante un mayday sin cuadrilla asignada).
-  import PanelCuadrillas from '../components/PanelCuadrillas.svelte';
+  import PanelPersonal from '../components/PanelPersonal.svelte';
   import PanelRF from '../components/PanelRF.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
   import TopBar from '../components/TopBar.svelte';
@@ -54,7 +54,7 @@
         }}
         data-testid="tab-sec-cuadrillas"
       >
-        Panel 2 · Asignación y Cuadrillas
+        Panel 2 · Personal y Cuadrillas
       </button>
       <button
         type="button"
@@ -99,14 +99,14 @@
     {#if vistaDividida}
       <div class="flex-1 min-h-0 grid grid-cols-[minmax(0,1.35fr)_minmax(380px,0.9fr)] overflow-hidden" data-testid="sec-vista-dividida">
         <div class="min-w-0 min-h-0 flex flex-col overflow-hidden">
-          <PanelCuadrillas />
+          <PanelPersonal />
         </div>
         <div class="min-w-0 min-h-0 overflow-y-auto border-l border-suave p-4">
           <PanelRF compacto={true} />
         </div>
       </div>
     {:else if sesion.secTab === 'cuadrillas'}
-      <PanelCuadrillas />
+      <PanelPersonal />
     {:else}
       <div class="flex-1 min-h-0 overflow-y-auto">
         <div class="max-w-6xl w-full mx-auto p-4 sm:p-6">

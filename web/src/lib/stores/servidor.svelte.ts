@@ -14,6 +14,7 @@
 import { obtener, url } from '../api/cliente';
 import type {
   Cambios,
+  Compania,
   Entidad,
   EventoPantallas,
   Foto,
@@ -41,6 +42,7 @@ export const servidor = $state({
   demo: false,
   datosSimulados: false,
   parametros: null as Parametros | null,
+  companias: [] as Compania[],
   instancia: '',
   seq: 0,
   entidades: {} as Record<string, Entidad>,
@@ -141,6 +143,7 @@ async function cargarEstado(): Promise<boolean> {
     servidor.demo = e.demo;
     servidor.datosSimulados = Boolean(e.datos_simulados ?? e.demo);
     servidor.parametros = e.parametros;
+    servidor.companias = Array.isArray(e.companias) ? e.companias : [];
     servidor.pantallasSecundarias = e.pantallas_secundarias ?? 0;
     aplicarFoto(e);
     servidor.cargado = true;

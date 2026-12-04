@@ -7,7 +7,7 @@ from typing import Any
 import aiosqlite
 
 from ..config import Parametros
-from ..db import eventos, incidentes, personal, tiempo
+from ..db import eventos, incidentes, padron, personal, tiempo
 from ..db._comun import todos
 from ..db.modelos import Incidente
 from . import MARCA_PROVISORIA_SCI, a_csv, hora_local, texto_utm
@@ -20,6 +20,7 @@ async def datos_sci211(
     llegadas = await eventos.llegadas_bomberos(c, inc.id)
     asigs = await incidentes.asignaciones(c, inc.id)
     bomberos = {b.id: b for b in await personal.bomberos(c)}
+    comp_por_id = {co.id: co for co in await padron.companias(c)}
 
     por_bombero: dict[int, list[Any]] = {}
     for a in asigs:
@@ -59,19 +60,31 @@ async def datos_sci211(
     filas = []
     for bid, lista in sorted(por_bombero.items(), key=lambda kv: (kv[1][0].desde, kv[0])):
         b = bomberos.get(bid)
-        nombre = b.nombre if b else f"Bombero {bid}"
         equipos = list(dict.fromkeys(a.dispositivo_id for a in lista))
+        if b is None:
+            nombre = f"Bombero {bid}"
+        elif not b.caracterizado:
+            cia = comp_por_id.get(b.compania_id) if b.compania_id is not None else None
+            eq_txt = equipos[0] if equipos else str(bid)
+            nombre = (
+                f"Sin caracterizar ({cia.nombre_corto} · Nodo {eq_txt})"
+                if cia is not None
+                else f"Sin caracterizar (Nodo {eq_txt})"
+            )
+        else:
+            nombre = b.nombre
         llegada = llegadas.get(bid)
         pos = ult_pos.get(bid)
         zb, este, norte, utm_txt = texto_utm(pos[0] if pos else None, pos[1] if pos else None, p)
         estado_enlace = "Enlazado al cierre" if any(a.hasta is None for a in lista) else "Desenlazado"
         if inc.fin is not None and all(a.hasta is not None and a.hasta == inc.fin for a in lista):
             estado_enlace = "Cerrado con el incidente"
+        rol_txt = (b.rango or b.rol) if b else None
         filas.append(
             {
                 "bombero_id": bid,
                 "nombre": nombre,
-                "rol": b.rol if b and b.rol else "Bombero",
+                "rol": rol_txt or "Bombero",
                 "equipos": " -> ".join(equipos),
                 "cuadrilla": cuadrilla_de.get(bid, "Sin asignar (PM)"),
                 "hora_enlace": hora_local(lista[0].desde),

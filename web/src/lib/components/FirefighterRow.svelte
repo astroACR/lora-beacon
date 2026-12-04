@@ -1,7 +1,6 @@
 <script lang="ts">
-  // Fila de 28 px (U2): ícono por forma, ★ del líder, nombre, insignia del estado (más las
-  // condiciones secundarias, D43), antigüedad del último contacto (SIS-CON-01) y tiempo desplegado
-  // (SIS-CON-05). La alerta de T_zona es el tiempo en ámbar con un reloj (A9, forma + color).
+  // Fila compacta (handoff-ui.md): ícono por forma, código oficial o ★ líder, nombre (o Nodo sin
+  // caracterizar), primera especialidad, insignia de estado, último contacto y tiempo desplegado.
   import type { Bombero } from '../api/tipos';
   import { duracion, edad } from '../formato';
   import { segundosDesde } from '../stores/servidor.svelte';
@@ -12,40 +11,72 @@
     bombero: Bombero;
     enfocado?: boolean;
     onenfocar?: () => void;
+    mostrarCompania?: boolean;
   }
-  let { bombero: b, enfocado = false, onenfocar }: Props = $props();
+  let { bombero: b, enfocado = false, onenfocar, mostrarCompania = false }: Props = $props();
 
   const enMayday = $derived(b.estado === 'mayday' || b.estado === 'cancelado_bombero');
   const contacto = $derived(segundosDesde(b.ultimo_contacto));
   const desplegado = $derived(segundosDesde(b.desplegado_desde));
+  const primeraEsp = $derived(b.especialidades?.[0] ?? null);
 </script>
 
 <button
   type="button"
-  class="fila-bombero w-full h-[28px] px-3 flex items-center justify-between gap-2 border-b border-suave/40 text-left cursor-pointer select-none {enMayday
+  class="fila-bombero w-full min-h-[30px] px-3 py-0.5 flex items-center justify-between gap-2 border-b border-suave/40 text-left cursor-pointer select-none {enMayday
     ? 'bg-mayday-fondo'
     : ''} {enfocado ? 'ring-2 ring-inset ring-accion' : ''}"
   onclick={onenfocar}
   data-testid="fila-bombero"
   data-estado={b.estado}
-  aria-label="{b.nombre}, {b.estado}"
+  data-caracterizado={b.caracterizado}
+  aria-label="{b.caracterizado ? b.nombre : `Nodo ${b.dispositivo_id} sin caracterizar`}, {b.estado}"
 >
-  <span class="flex items-center gap-2 min-w-0">
+  <span class="flex items-center gap-1.5 min-w-0">
     <StatusIcon estado={b.estado} />
+    {#if mostrarCompania && b.compania_color}
+      <span
+        class="w-2 h-2 rounded-full shrink-0"
+        style="background-color: {b.compania_color}"
+        title={b.compania_nombre ?? ''}
+      ></span>
+    {/if}
     {#if b.lider}<span class="text-xs font-bold text-primario shrink-0" title="Líder de cuadrilla">★</span>{/if}
-    <span class="text-[14px] truncate {enMayday ? 'font-bold text-mayday-texto' : 'font-medium text-primario'}">{b.nombre}</span>
+    {#if b.codigo_oficial}
+      <span
+        class="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-superficie-alt border border-fuerte/50 text-primario shrink-0"
+        title="{b.rango ?? 'Oficial'} ({b.compania_nombre_corto ?? ''})"
+        data-testid="codigo-oficial"
+      >
+        {b.codigo_oficial}
+      </span>
+    {/if}
+    {#if b.caracterizado}
+      <span class="text-[13.5px] truncate {enMayday ? 'font-bold text-mayday-texto' : 'font-medium text-primario'}">
+        {b.nombre}
+      </span>
+    {:else}
+      <span class="text-[13px] truncate italic text-secundario">
+        Nodo <strong class="not-italic font-mono text-primario">{b.dispositivo_id}</strong> · Sin caracterizar
+      </span>
+    {/if}
+    {#if primeraEsp}
+      <span class="hidden sm:inline-block px-1.5 py-0.2 rounded text-[10px] font-semibold bg-superficie-alt text-secundario border border-suave/70 truncate max-w-[92px] shrink-0">
+        {primeraEsp}
+      </span>
+    {/if}
   </span>
 
-  <span class="flex items-center gap-2.5 shrink-0">
+  <span class="flex items-center gap-2 shrink-0">
     <span class="flex items-center gap-1">
       <StatusBadge estado={b.estado} bat={b.bat_pct} temp={b.temp_c} />
       {#each b.insignias as i (i)}<StatusBadge estado={i} bat={b.bat_pct} temp={b.temp_c} secundaria />{/each}
     </span>
-    <span class="text-[13px] text-secundario w-11 text-right tabular-nums" title="Último contacto" data-testid="ultimo-contacto">
+    <span class="text-[12.5px] text-secundario w-10 text-right tabular-nums" title="Último contacto" data-testid="ultimo-contacto">
       {edad(contacto)}
     </span>
     <span
-      class="text-[13px] w-[58px] flex items-center justify-end gap-0.5 tabular-nums {b.alerta_t_zona ? 'font-semibold text-alerta-texto' : 'text-secundario'}"
+      class="text-[12.5px] w-[54px] flex items-center justify-end gap-0.5 tabular-nums {b.alerta_t_zona ? 'font-semibold text-alerta-texto' : 'text-secundario'}"
       title={b.alerta_t_zona ? 'Tiempo desplegado: supera T_zona' : 'Tiempo desplegado'}
       data-alerta-t-zona={b.alerta_t_zona}
     >
