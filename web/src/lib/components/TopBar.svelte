@@ -38,7 +38,21 @@
 
 <header class="h-[56px] w-full bg-superficie border-b border-suave flex items-center justify-between gap-1.5 pr-2.5 shrink-0 select-none z-20" data-testid="barra-superior">
   <div class="flex items-center h-full gap-2.5 min-w-0">
-    <div class="w-2 h-full shrink-0 bg-institucional" title="Identidad institucional" data-testid="franja-institucional"></div>
+    <div
+      class="w-2 h-full shrink-0 bg-institucional"
+      style={servidor.cuerpo?.color_institucional ? `background-color: ${servidor.cuerpo.color_institucional}` : ''}
+      title={servidor.cuerpo ? `${servidor.cuerpo.nombre} (${servidor.cuerpo.sigla})` : 'Identidad institucional'}
+      data-testid="franja-institucional"
+    ></div>
+    <button
+      type="button"
+      class="px-2 py-1 rounded-md text-xs font-bold border border-suave bg-superficie-alt text-primario hover:border-accion cursor-pointer whitespace-nowrap shrink-0"
+      title={servidor.cuerpo ? `${servidor.cuerpo.nombre} — Configurar Cuerpo / Importar Excel` : 'Configurar Cuerpo de Bomberos (.xlsx)'}
+      onclick={() => abrirModal({ tipo: 'configurar_cuerpo' })}
+      data-testid="boton-cuerpo"
+    >
+      {servidor.cuerpo ? servidor.cuerpo.sigla : 'Configurar Cuerpo'}
+    </button>
     <div class="flex items-center gap-2 min-w-0">
       <span class="font-bold text-[15px] lg:text-[17px] tracking-tight truncate text-primario min-w-0" data-testid="nombre-incidente">{inc?.nombre ?? 'Sin incidente abierto'}</span>
       {#if inc}
@@ -58,12 +72,21 @@
 
   <div class="flex items-center gap-1.5 shrink-0">
     <div class="hidden md:flex items-center gap-1 mr-0.5" data-testid="contadores">
-      <span class="px-2 py-1 rounded text-xs font-semibold bg-ok-fondo text-ok-texto" data-testid="contador-ok">{cuenta.ok} OK</span>
-      <span class="px-2 py-1 rounded text-xs font-semibold bg-superficie-alt text-primario border border-suave" data-testid="contador-alerta">
+      <span class="px-2 py-1 rounded text-xs font-semibold bg-ok-fondo text-ok-texto" data-testid="contador-ok" title="Beacons RF en estado OK">{cuenta.ok} OK</span>
+      <span class="px-2 py-1 rounded text-xs font-semibold bg-superficie-alt text-primario border border-suave" data-testid="contador-alerta" title="Beacons RF en alerta">
         {cuenta.alerta} en alerta
       </span>
       {#if cuenta.mayday > 0}
         <span class="px-2 py-1 rounded text-xs font-bold bg-mayday text-sobre-mayday" data-testid="contador-mayday">{cuenta.mayday} mayday</span>
+      {/if}
+      {#if cuenta.sinEquipo > 0}
+        <span
+          class="px-2 py-1 rounded text-xs font-semibold bg-superficie-alt text-secundario border border-dashed border-fuerte/60"
+          data-testid="contador-sin-equipo"
+          title="Personal contabilizado sin wearable RF (dotación total: {cuenta.dotacionTotal})"
+        >
+          +{cuenta.sinEquipo} sin equipo · Total {cuenta.dotacionTotal}
+        </span>
       {/if}
     </div>
 

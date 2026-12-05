@@ -12,7 +12,8 @@ export type EstadoBombero =
   | 'termica'
   | 'sin_reporte'
   | 'bateria_baja'
-  | 'ok';
+  | 'ok'
+  | 'sin_equipo'; // D93: personal nominal sin wearable (no cuenta como OK RF)
 
 export type EstadoAlarma = 'activa' | 'reconocida' | 'cancelada';
 
@@ -63,25 +64,77 @@ interface EstadoNodo {
   air_util_tx: number | null;
 }
 
+export interface Cuerpo {
+  nombre: string;
+  sigla: string;
+  comuna: string | null;
+  region: string | null;
+  color_institucional: string | null;
+  zona_utm: '18S' | '19S' | 'auto';
+}
+
+export interface Oficialidad {
+  id: number;
+  cargo: string;
+  ambito: 'comandancia' | 'compania';
+  tipo: 'operativo' | 'administrativo';
+  orden_mando: number;
+  patron_clave_radial: string | null;
+}
+
+export interface Especialidad {
+  id: number;
+  nombre: string;
+  abreviatura: string;
+  mostrar_en_filtro: boolean;
+}
+
+export interface ErrorFilaXlsx {
+  hoja: string;
+  fila: number;
+  campo: string;
+  mensaje: string;
+}
+
+export interface ResultadoImportarCuerpo {
+  valido: boolean;
+  errores: ErrorFilaXlsx[];
+  advertencias: string[];
+  cuerpo: Cuerpo | null;
+  resumen: {
+    companias: number;
+    oficialidad: number;
+    especialidades: number;
+    padron_total: number;
+    padron_nuevos: number;
+    padron_actualizados: number;
+    padron_bajas_logicas: number;
+  };
+  aplicado?: boolean;
+  seq?: number;
+}
+
 export interface Compania {
   id: number;
+  codigo?: string;
   nombre: string;
   nombre_corto: string;
   color_hex: string;
-  rango_inicio: number;
-  rango_fin: number;
+  rango_inicio: number | null;
+  rango_fin: number | null;
 }
 
 export interface VoluntarioPadron {
   numero_servicio: number;
   nombre: string;
-  compania_id: number;
+  compania_id: number | null;
   compania_nombre: string | null;
   compania_nombre_corto: string | null;
   compania_color: string | null;
   rango: string;
   codigo_oficial: string | null;
   orden_mando: number;
+  ambito_mando?: 'comandancia' | 'compania';
   especialidades: string[];
 }
 
@@ -95,7 +148,7 @@ export interface Bombero extends EstadoNodo {
   orden: number; // cuadrillas en el orden del CI (D57), líder primero
   bombero_id: number;
   nombre: string;
-  dispositivo_id: string;
+  dispositivo_id: string | null; // D93: null para personal nominal sin wearable
   node_id: number | null;
   node_id_texto: string | null;
   asignado_desde: string;
@@ -115,6 +168,7 @@ export interface Bombero extends EstadoNodo {
   rango: string | null;
   codigo_oficial: string | null;
   orden_mando: number;
+  ambito_mando?: 'comandancia' | 'compania';
   especialidades: string[];
   origen_caracterizacion: 'telemetria' | 'manual' | null;
   reinicio_sugerencia: SugerenciaServicio | null;
@@ -132,6 +186,12 @@ export interface Cuadrilla {
   miembros: number[];
   desplegada_desde: string | null;
   alerta_t_zona: boolean; // "Rotar"
+  // D93: coexistencia wearable individual, por cuadrilla y sin wearable
+  sin_nominar?: number;
+  con_wearable?: number;
+  sin_wearable?: number;
+  dotacion_total?: number;
+  sin_tracking_rf?: boolean;
 }
 
 export interface Alarma {
@@ -154,6 +214,8 @@ export interface Alarma {
   ack_por: Perfil | null;
   ts_cancelacion: string | null;
   cancelado_por: string | null;
+  cuadrilla_dotacion?: number | null;
+  cuadrilla_sin_wearable?: number;
 }
 
 /** Pista automática de un nodo no identificado (D77): sugiere un cambio de node_id, no lo decide. */
@@ -341,7 +403,10 @@ export interface RespuestaEstado extends Foto {
   datos_simulados?: boolean;
   parametros: Parametros;
   pantallas_secundarias?: number;
+  cuerpo?: Cuerpo | null;
   companias?: Compania[];
+  oficialidad?: Oficialidad[];
+  especialidades?: Especialidad[];
 }
 
 export interface Cambios {

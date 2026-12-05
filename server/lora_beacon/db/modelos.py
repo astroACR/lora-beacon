@@ -96,9 +96,48 @@ class TipoBitacora(StrEnum):
     REINICIO_RESUELTO = "reinicio_resuelto"  # Rediseño CBP: sugerencia de reinicio aceptada/ignorada
     CONFLICTO_RESUELTO = "conflicto_resuelto"  # Rediseño CBP: conflicto telemetría vs. manual resuelto
     CUADRILLA_RENOMBRADA = "cuadrilla_renombrada"  # Rediseño CBP: edición inline de nombre de cuadrilla
+    CUERPO_IMPORTADO = "cuerpo_importado"  # D92: carga/actualización de .xlsx de Cuerpo de Bomberos
+    NOMINAL_AGREGADO = "nominal_agregado"  # D93: incorporación de bombero nominal sin wearable
+    NOMINAL_PROMOVIDO = "nominal_promovido"  # D93: enlace de wearable a bombero nominal existente
+    SIN_NOMINAR_CAMBIADO = "sin_nominar_cambiado"  # D93: ajuste de conteo +N sin nominar en cuadrilla
 
 
 TIPO_ALARMA_MAYDAY = "mayday"
+
+
+@dataclass(frozen=True)
+class Cuerpo:
+    """Identidad y configuración geográfica del Cuerpo de Bomberos instalado (D92)."""
+
+    id: int
+    nombre: str
+    sigla: str
+    comuna: str | None
+    region: str | None
+    color_institucional: str | None
+    zona_utm: str = "auto"  # '18S' | '19S' | 'auto'
+
+
+@dataclass(frozen=True)
+class Oficialidad:
+    """Catálogo configurable de cargos, jerarquía y patrón de clave radial (D92)."""
+
+    id: int
+    cargo: str
+    ambito: str  # 'comandancia' | 'compania'
+    tipo: str  # 'operativo' | 'administrativo'
+    orden_mando: int = 99
+    patron_clave_radial: str | None = None
+
+
+@dataclass(frozen=True)
+class Especialidad:
+    """Catálogo maestro de especialidades del Cuerpo (D92)."""
+
+    id: int
+    nombre: str
+    abreviatura: str
+    mostrar_en_filtro: bool = True
 
 
 @dataclass(frozen=True)
@@ -109,14 +148,24 @@ class Compania:
     color_hex: str
     rango_inicio: int
     rango_fin: int
+    codigo: str | None = None
+
+    @property
+    def codigo_efectivo(self) -> str:
+        return self.codigo if self.codigo else str(self.id)
+
+    @property
+    def tiene_rango(self) -> bool:
+        return self.rango_inicio > 0 and self.rango_fin >= self.rango_inicio
 
 
 @dataclass(frozen=True)
 class Voluntario:
     numero_servicio: int
     nombre: str
-    compania_id: int
+    compania_id: int | None
     rango: str
+    clave_radial: str | None = None
     especialidades: tuple[str, ...] = ()
     activo: bool = True
 
@@ -131,6 +180,7 @@ class Bombero:
     numero_servicio: int | None = None
     compania_id: int | None = None
     rango: str | None = None
+    clave_radial: str | None = None
     especialidades: tuple[str, ...] = ()
     origen_caracterizacion: str | None = None
 
@@ -169,7 +219,7 @@ class Asignacion:
     id: int
     incidente_id: int
     bombero_id: int
-    dispositivo_id: str
+    dispositivo_id: str | None
     desde: datetime
     hasta: datetime | None
     reinicio_sugerido_servicio: int | None = None
@@ -256,6 +306,7 @@ class Cuadrilla:
     creada: datetime
     disuelta: datetime | None
     orden: int  # posición en la lista que fija el CI (D57)
+    sin_nominar: int = 0  # D93: conteo rápido +N sin nominar
 
 
 @dataclass(frozen=True)

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..db.cuadrillas import CuadrillaVigente
-from ..db.padron import inferir_compania_id, info_mando
+from ..db.padron import inferir_compania_id, info_mando_detalle
 from ..geo.distancia import distancia_m
 from ..db.modelos import (
     Alarma,
@@ -33,9 +33,12 @@ from ..db.modelos import (
     Clima,
     Compania,
     Cuadrilla,
+    Cuerpo,
     Dispositivo,
+    Especialidad,
     Incidente,
     InfraPosicion,
+    Oficialidad,
     PmPosicion,
     TipoDispositivo,
 )
@@ -51,7 +54,7 @@ def etiqueta_node_id(node_id: int) -> str:
 class FilaBombero:
     bombero_id: int
     nombre: str
-    dispositivo_id: str
+    dispositivo_id: str | None  # D93: None para personal nominal sin wearable
     node_id: int | None
     asignado_desde: datetime
     cuadrilla_id: int | None
@@ -65,7 +68,7 @@ class FilaBombero:
     desplegado_desde: datetime | None = None
     alerta_t_zona: bool = False  # el tiempo desplegado supera T_zona
     hora_llegada: datetime | None = None  # D64, SIS-CON-04: primer paquete en el incidente
-    # Rediseño operativo CBP Peñaflor: caracterización, compañía, mando y notificaciones discretas
+    # Rediseño operativo + D92/D93: caracterización, compañía, mando, ámbito y notificaciones
     caracterizado: bool = True
     compania_id: int | None = None
     compania_nombre: str | None = None
@@ -75,6 +78,7 @@ class FilaBombero:
     rango: str | None = None
     codigo_oficial: str | None = None
     orden_mando: int = 99
+    ambito_mando: str = "compania"  # 'comandancia' | 'compania' (D92)
     especialidades: tuple[str, ...] = ()
     origen_caracterizacion: str | None = None
     reinicio_sugerencia: tuple[int, str] | None = None
@@ -88,6 +92,11 @@ class VistaCuadrilla:
     miembros: tuple[int, ...]  # ids de bombero, líder primero
     desplegada_desde: datetime | None  # despliegue en curso (D56); None: replegada
     alerta_t_zona: bool  # su despliegue en curso supera T_zona ("Rotar")
+    sin_nominar: int = 0  # D93: conteo rápido +N sin nominar
+    con_wearable: int = 0  # D93: integrantes con wearable real
+    sin_wearable: int = 0  # D93: nominales sin wearable + sin_nominar
+    dotacion_total: int = 0  # D93: len(miembros) + sin_nominar
+    sin_tracking_rf: bool = False  # D93: True si con_wearable == 0
 
 
 @dataclass(frozen=True)
@@ -124,6 +133,8 @@ class VistaAlarma:
     # cuándo. El equipo podría seguir en manos de esa persona.
     ultimo_usuario: str | None = None
     desenlazado: datetime | None = None
+    cuadrilla_dotacion: int | None = None  # D93: total integrantes de la cuadrilla en alerta
+    cuadrilla_sin_wearable: int = 0  # D93: integrantes sin wearable en esa cuadrilla
 
 
 @dataclass(frozen=True)
@@ -140,6 +151,9 @@ class Foto:
     pm_manual: PmPosicion | None = None
     infra_manual: Mapping[str, InfraPosicion] = field(default_factory=dict)
     companias: tuple[Compania, ...] = ()
+    cuerpo: Cuerpo | None = None
+    oficialidad: tuple[Oficialidad, ...] = ()
+    especialidades: tuple[Especialidad, ...] = ()
 
 
 def componer(
@@ -162,6 +176,9 @@ def componer(
     pm_manual: PmPosicion | None = None,
     infra_manual: Mapping[str, InfraPosicion] | None = None,
     companias: Iterable[Compania] = (),
+    cuerpo: Cuerpo | None = None,
+    oficialidad: Iterable[Oficialidad] = (),
+    especialidades: Iterable[Especialidad] = (),
 ) -> Foto:
     """`asignaciones`: las abiertas del incidente abierto. `cuadrillas`: las vigentes, en el orden que
     fija el CI (D57). `node_ids_registrados`: todos los node_id que tuvo algún equipo
@@ -191,21 +208,43 @@ def componer(
     asign.sort(key=lambda a: (orden.get(a.bombero_id, len(orden)), a.id))
 
     lista_companias = tuple(companias)
+    lista_oficialidad = tuple(oficialidad)
+    lista_especialidades = tuple(especialidades)
     comp_por_id = {c.id: c for c in lista_companias}
 
     filas = []
     for a in asign:
-        d = equipos[a.dispositivo_id]
-        nodo, calc = estado_equipo(d)
+        if a.dispositivo_id is not None:
+            d = equipos[a.dispositivo_id]
+            nodo, calc = estado_equipo(d)
+            disp_id: str | None = d.id
+            node_id = d.node_id
+        else:
+            nodo = None
+            calc = EstadoCalculado(
+                estado=Estado.SIN_EQUIPO,
+                condiciones=frozenset(),
+                edad_contacto_s=None,
+                edad_posicion_s=None,
+                alimentacion_externa=False,
+            )
+            disp_id = None
+            node_id = None
         cv = cuadrilla_de.get(a.bombero_id)
         desplegado = None
         if cv is not None and cv.despliegue is not None:
             ingreso = cv.ingreso.get(a.bombero_id, cv.despliegue.desde)
             desplegado = max(cv.despliegue.desde, ingreso)  # D56: quien se suma cuenta desde que entra
         b = bomberos[a.bombero_id]
-        cia_id = b.compania_id if b.compania_id is not None else inferir_compania_id(d.id, lista_companias)
+        cia_id = b.compania_id if b.compania_id is not None else inferir_compania_id(disp_id, lista_companias)
         cia = comp_por_id.get(cia_id) if cia_id is not None else None
-        orden_mando, codigo_oficial = info_mando(b.rango, cia_id)
+        orden_mando, codigo_oficial, ambito_mando = info_mando_detalle(
+            b.rango,
+            cia_id,
+            clave_radial=b.clave_radial,
+            lista_oficialidad=lista_oficialidad,
+            compania_codigo=None if cia is None else cia.codigo_efectivo,
+        )
         reinicio_sug = (
             (a.reinicio_sugerido_servicio, a.reinicio_sugerido_nombre)
             if a.reinicio_sugerido_servicio is not None and a.reinicio_sugerido_nombre
@@ -220,8 +259,8 @@ def componer(
             FilaBombero(
                 bombero_id=a.bombero_id,
                 nombre=b.nombre,
-                dispositivo_id=d.id,
-                node_id=d.node_id,
+                dispositivo_id=disp_id,
+                node_id=node_id,
                 asignado_desde=a.desde,
                 cuadrilla_id=None if cv is None else cv.cuadrilla.id,
                 cuadrilla=None if cv is None else cv.cuadrilla.nombre,
@@ -241,6 +280,7 @@ def componer(
                 rango=b.rango,
                 codigo_oficial=codigo_oficial,
                 orden_mando=orden_mando,
+                ambito_mando=ambito_mando,
                 especialidades=b.especialidades,
                 origen_caracterizacion=b.origen_caracterizacion,
                 reinicio_sugerencia=reinicio_sug,
@@ -248,18 +288,31 @@ def componer(
             )
         )
 
-    vistas_cuadrilla = tuple(
-        VistaCuadrilla(
-            cuadrilla=cv.cuadrilla,
-            tarea=cv.tarea,
-            miembros=tuple(cv.miembros),
-            desplegada_desde=None if cv.despliegue is None else cv.despliegue.desde,
-            alerta_t_zona=pasa_t_zona(None if cv.despliegue is None else cv.despliegue.desde),
+    fila_por_bombero = {f.bombero_id: f for f in filas}
+    vistas_cuadrilla_lista: list[VistaCuadrilla] = []
+    for cv in cuadrillas:
+        con_w = sum(1 for bid in cv.miembros if (fb := fila_por_bombero.get(bid)) is not None and fb.dispositivo_id is not None)
+        sin_w_nom = sum(1 for bid in cv.miembros if (fb := fila_por_bombero.get(bid)) is not None and fb.dispositivo_id is None)
+        sin_nom = cv.cuadrilla.sin_nominar
+        dotacion = len(cv.miembros) + sin_nom
+        vistas_cuadrilla_lista.append(
+            VistaCuadrilla(
+                cuadrilla=cv.cuadrilla,
+                tarea=cv.tarea,
+                miembros=tuple(cv.miembros),
+                desplegada_desde=None if cv.despliegue is None else cv.despliegue.desde,
+                alerta_t_zona=pasa_t_zona(None if cv.despliegue is None else cv.despliegue.desde),
+                sin_nominar=sin_nom,
+                con_wearable=con_w,
+                sin_wearable=sin_w_nom + sin_nom,
+                dotacion_total=dotacion,
+                sin_tracking_rf=(con_w == 0),
+            )
         )
-        for cv in cuadrillas
-    )
+    vistas_cuadrilla = tuple(vistas_cuadrilla_lista)
+    vista_cu_por_id = {vc.cuadrilla.id: vc for vc in vistas_cuadrilla}
 
-    asignados = {a.dispositivo_id for a in asign}
+    asignados = {a.dispositivo_id for a in asign if a.dispositivo_id is not None}
     sin_enlazar, infraestructura = [], []
     for d in equipos.values():
         nodo, calc = estado_equipo(d)
@@ -271,7 +324,7 @@ def componer(
 
     registrados = set(node_ids_registrados) | {d.node_id for d in equipos.values() if d.node_id is not None}
     marcados = set(ajenos)
-    nombre_de_equipo = {f.dispositivo_id: f.nombre for f in filas}
+    nombre_de_equipo = {f.dispositivo_id: f.nombre for f in filas if f.dispositivo_id is not None}
     # "Dejó de reportar" = el equipo está SIN REPORTE (D42): uno que sigue latiendo no es candidato.
     callados = {d.id for d in equipos.values() if Estado.SIN_REPORTE in estado_equipo(d)[1].condiciones}
     no_identificados = [
@@ -288,9 +341,11 @@ def componer(
         if nid not in registrados
     ]
 
-    fila_de_equipo = {f.dispositivo_id: f for f in filas}
+    fila_de_equipo = {f.dispositivo_id: f for f in filas if f.dispositivo_id is not None}
     ultima_cerrada: dict[str, Asignacion] = {}
     for a in asignaciones_cerradas:
+        if a.dispositivo_id is None:
+            continue
         previa = ultima_cerrada.get(a.dispositivo_id)
         if a.hasta is not None and (previa is None or previa.hasta is None or a.hasta >= previa.hasta):
             ultima_cerrada[a.dispositivo_id] = a
@@ -303,6 +358,7 @@ def componer(
         nodo = nodos.get(al.node_id)
         previa = ultima_cerrada.get(dispositivo) if f is None and dispositivo is not None else None
         anterior = None if previa is None else bomberos.get(previa.bombero_id)
+        vc_al = vista_cu_por_id.get(f.cuadrilla_id) if (f is not None and f.cuadrilla_id is not None) else None
         vistas.append(
             VistaAlarma(
                 alarma=al,
@@ -313,6 +369,8 @@ def componer(
                 posicion=None if nodo is None else nodo.posicion,
                 ultimo_usuario=None if anterior is None else anterior.nombre,
                 desenlazado=None if previa is None else previa.hasta,
+                cuadrilla_dotacion=None if vc_al is None else vc_al.dotacion_total,
+                cuadrilla_sin_wearable=0 if vc_al is None else vc_al.sin_wearable,
             )
         )
 
@@ -329,6 +387,9 @@ def componer(
         pm_manual=pm_manual,
         infra_manual=dict(infra_manual) if infra_manual else {},
         companias=lista_companias,
+        cuerpo=cuerpo,
+        oficialidad=lista_oficialidad,
+        especialidades=lista_especialidades,
     )
 
 
@@ -384,7 +445,8 @@ def _estados(f: Foto) -> dict[str, tuple[str, str]]:
     r: dict[str, tuple[str, str]] = {}
     for b in f.bomberos:
         resumen = _resumen(b.calculado) + ("+t_zona" if b.alerta_t_zona else "")
-        r[f"bombero:{b.bombero_id}:{b.dispositivo_id}"] = (f"{b.nombre} ({b.dispositivo_id})", resumen)
+        eq = b.dispositivo_id or "sin_equipo"
+        r[f"bombero:{b.bombero_id}:{eq}"] = (f"{b.nombre} ({eq})", resumen)
     for c in f.cuadrillas:
         estado = "replegada" if c.desplegada_desde is None else "desplegada"
         r[f"cuadrilla:{c.cuadrilla.id}"] = (f"cuadrilla {c.cuadrilla.nombre}", estado + ("+rotar" if c.alerta_t_zona else ""))

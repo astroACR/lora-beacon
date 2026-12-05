@@ -29,11 +29,20 @@
     sincronizarRolSSE,
   } from './lib/stores/servidor.svelte';
   import { limpiarCerrado, sesion } from './lib/stores/sesion.svelte';
+  import { abrirModal, modal } from './lib/stores/modal.svelte';
   import { avisar } from './lib/stores/toasts.svelte';
   import { alarmasOrdenadas, incidente, salud } from './lib/vista';
 
   let mostrarConexionTablet = $state(plataforma.nombre === 'app' && !plataforma.urlGuardada());
   let mensajeConexionTablet = $state('');
+  let onboardingMostrado = $state(false);
+
+  $effect(() => {
+    if (servidor.cargado && !servidor.demo && servidor.cuerpo === null && sesion.perfil && !onboardingMostrado && !modal.actual) {
+      onboardingMostrado = true;
+      abrirModal({ tipo: 'configurar_cuerpo' });
+    }
+  });
 
   $effect(() => {
     document.documentElement.dataset.theme = sesion.tema;

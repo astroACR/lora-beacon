@@ -10,7 +10,7 @@
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { cuadrillas } from '../vista';
+  import { bomberos, cuadrillas } from '../vista';
   import StatusBadge from './StatusBadge.svelte';
 
   interface Props {
@@ -24,17 +24,25 @@
     const e = entidad;
     if (!e) return '';
     if (e.tipo === 'bombero') {
+      if (e.dispositivo_id === null) return `${e.nombre} (Sin equipo)`;
       return e.caracterizado ? `${e.nombre} (${e.dispositivo_id})` : `Nodo ${e.dispositivo_id} · Sin caracterizar`;
     }
     if (e.tipo === 'no_identificado') return `${e.node_id_texto} · no identificado`;
     if (e.tipo === 'sin_enlazar') return `Nodo ${e.dispositivo_id} · Sin caracterizar`;
     return `${e.dispositivo_id} · ${e.tipo_dispositivo === 'gateway' ? 'gateway (PM)' : 'repetidor'}`;
   });
-  const cuadrilla = $derived.by(() => {
+  const cuadrillaObj = $derived.by(() => {
     const e = entidad;
     if (e?.tipo !== 'bombero' || e.cuadrilla_id === null) return null;
-    const c = cuadrillas(servidor.entidades).find((x) => x.id === e.cuadrilla_id);
-    return c ? (c.tarea ? `${c.nombre} · ${c.tarea}` : c.nombre) : null;
+    return cuadrillas(servidor.entidades).find((x) => x.id === e.cuadrilla_id) ?? null;
+  });
+  const cuadrilla = $derived(
+    cuadrillaObj ? (cuadrillaObj.tarea ? `${cuadrillaObj.nombre} · ${cuadrillaObj.tarea}` : cuadrillaObj.nombre) : null,
+  );
+  const miembrosCuadrilla = $derived.by(() => {
+    if (!cuadrillaObj) return [];
+    const todos = bomberos(servidor.entidades);
+    return cuadrillaObj.miembros.map((id) => todos.find((b) => b.bombero_id === id)).filter((x): x is Bombero => x !== undefined);
   });
 
   let enviando = $state(false);
@@ -156,6 +164,27 @@
         {/if}
 
         <div>Cuadrilla: <strong class="text-primario">{cuadrilla ?? 'Sin asignar · en PM'}{e.lider ? ' (líder)' : ''}</strong></div>
+        {#if cuadrillaObj && (miembrosCuadrilla.length > 0 || (cuadrillaObj.sin_nominar ?? 0) > 0)}
+          <div class="mt-1 p-1.5 rounded-lg bg-superficie-alt border border-suave/80 space-y-0.5" data-testid="tarjeta-dotacion-cuadrilla">
+            <div class="text-[11px] font-bold text-primario">
+              Dotación {cuadrillaObj.nombre}: {cuadrillaObj.dotacion_total ?? (miembrosCuadrilla.length + (cuadrillaObj.sin_nominar ?? 0))}
+              {#if (cuadrillaObj.sin_wearable ?? 0) > 0}
+                <span class="font-normal text-secundario">({cuadrillaObj.con_wearable ?? 0} RF · {cuadrillaObj.sin_wearable} sin equipo)</span>
+              {/if}
+            </div>
+            {#each miembrosCuadrilla as mc (mc.bombero_id)}
+              <div class="text-[11px] flex items-center justify-between gap-1">
+                <span class="truncate text-primario">
+                  {mc.lider ? '★ ' : ''}{mc.codigo_oficial ? `${mc.codigo_oficial} · ` : ''}{mc.nombre}
+                </span>
+                <span class="font-mono text-[10px] text-secundario shrink-0">{mc.dispositivo_id ?? 'Sin equipo'}</span>
+              </div>
+            {/each}
+            {#if (cuadrillaObj.sin_nominar ?? 0) > 0}
+              <div class="text-[11px] italic text-secundario">+{cuadrillaObj.sin_nominar} integrante(s) sin nominar</div>
+            {/if}
+          </div>
+        {/if}
       {/if}
 
       <div>UTM: <strong class="text-primario">{e.posicion ? textoUtm(e.posicion.utm) : 'sin posición'}</strong>{#if e.tipo === 'infra' && e.posicion_fuente}&nbsp;<span class="text-[11px]">({e.posicion_fuente === 'manual' ? 'manual' : 'GNSS'})</span>{/if}</div>
@@ -230,7 +259,8 @@
       {/if}
     {/if}
 
-    {#if e.tipo === 'bombero'}
+    {#if e.tipo === 'bombero' && e.dispositivo_id}
+      {@const dispId = e.dispositivo_id}
       <div class="mt-2.5 grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -240,10 +270,10 @@
         >
           {e.caracterizado ? 'Editar Nº servicio / Voluntario' : 'Caracterizar Nº servicio'}
         </button>
-        <button type="button" class="btn-base btn-secundario text-xs" onclick={() => abrirModal({ tipo: 'cambiar_equipo', dispositivo_id: e.dispositivo_id })} data-testid="cambiar-equipo">
+        <button type="button" class="btn-base btn-secundario text-xs" onclick={() => abrirModal({ tipo: 'cambiar_equipo', dispositivo_id: dispId })} data-testid="cambiar-equipo">
           Cambiar equipo
         </button>
-        <button type="button" class="btn-base btn-secundario text-xs" onclick={() => abrirModal({ tipo: 'quitar', dispositivo_id: e.dispositivo_id })} data-testid="quitar">
+        <button type="button" class="btn-base btn-secundario text-xs" onclick={() => abrirModal({ tipo: 'quitar', dispositivo_id: dispId })} data-testid="quitar">
           Quitar
         </button>
       </div>

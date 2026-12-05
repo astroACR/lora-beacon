@@ -46,6 +46,8 @@ def hora(ts: datetime | None) -> str | None:
 def avisos_enlace(fila: FilaBombero) -> list[str]:
     """Avisos antes del despliegue (SIS-CON-07, SW-INT-03, D32): no impiden el enlace. Van en la
     respuesta de enlazar y en cada bombero, para que la pantalla de enlace previo no los derive."""
+    if fila.dispositivo_id is None:
+        return []
     avisos = []
     if Estado.SIN_REPORTE in fila.calculado.condiciones:
         avisos.append("sin_reporte")
@@ -61,8 +63,21 @@ def avisos_enlace(fila: FilaBombero) -> list[str]:
 
 class Serializador:
     def __init__(self, p: Parametros) -> None:
-        self._zona = p.geo.zona_utm
+        self._zona_defecto = p.geo.zona_utm
+        self._zona: int | None = p.geo.zona_utm
         self._hemisferio = p.geo.hemisferio
+
+    def _aplicar_zona_cuerpo(self, foto: Foto) -> None:
+        if foto.cuerpo is None:
+            self._zona = self._zona_defecto
+            return
+        z = foto.cuerpo.zona_utm
+        if z == "18S":
+            self._zona = 18
+        elif z == "19S":
+            self._zona = 19
+        else:
+            self._zona = None  # auto por GPS (D92)
 
     def posicion(self, pos: Posicion | None) -> Entidad | None:
         if pos is None:
@@ -113,7 +128,7 @@ class Serializador:
             "alerta_t_zona": b.alerta_t_zona,
             "hora_llegada": hora(b.hora_llegada),  # D64, SIS-CON-04
             "avisos_enlace": avisos_enlace(b),  # enlace previo (SW-UI-07, SIS-CON-07, SW-INT-03)
-            # Rediseño operativo CBP Peñaflor
+            # Rediseño operativo + D92/D93
             "caracterizado": b.caracterizado,
             "compania_id": b.compania_id,
             "compania_nombre": b.compania_nombre,
@@ -123,6 +138,7 @@ class Serializador:
             "rango": b.rango,
             "codigo_oficial": b.codigo_oficial,
             "orden_mando": b.orden_mando,
+            "ambito_mando": b.ambito_mando,
             "especialidades": list(b.especialidades),
             "origen_caracterizacion": b.origen_caracterizacion,
             "reinicio_sugerencia": (
@@ -151,6 +167,12 @@ class Serializador:
             "miembros": list(c.miembros),
             "desplegada_desde": hora(c.desplegada_desde),  # D56; None: replegada
             "alerta_t_zona": c.alerta_t_zona,  # "Rotar"
+            # D93: coexistencia wearable individual, por cuadrilla y sin wearable
+            "sin_nominar": c.sin_nominar,
+            "con_wearable": c.con_wearable,
+            "sin_wearable": c.sin_wearable,
+            "dotacion_total": c.dotacion_total,
+            "sin_tracking_rf": c.sin_tracking_rf,
         }
 
     def alarma(self, v: VistaAlarma) -> Entidad:
@@ -175,6 +197,8 @@ class Serializador:
             "ack_por": a.ack_por,
             "ts_cancelacion": hora(a.ts_cancelacion),
             "cancelado_por": None if a.cancelado_por is None else etiqueta_node_id(a.cancelado_por),
+            "cuadrilla_dotacion": v.cuadrilla_dotacion,
+            "cuadrilla_sin_wearable": v.cuadrilla_sin_wearable,
         }
 
     def nodo(self, tipo: str, n: FilaNodo) -> Entidad:
@@ -265,6 +289,7 @@ class Serializador:
         return None
 
     def entidades(self, foto: Foto, salud: Entidad) -> dict[str, Entidad]:
+        self._aplicar_zona_cuerpo(foto)
         r: dict[str, Entidad] = {"salud": salud}
         inc = foto.incidente
         if inc is not None:

@@ -27,6 +27,8 @@
         return 'Cancelado por bombero';
       case 'no_identificado':
         return 'No identificado';
+      case 'sin_equipo':
+        return 'Sin equipo';
       default:
         return '';
     }
@@ -36,6 +38,7 @@
     switch (estado) {
       case 'sin_reporte':
       case 'no_identificado':
+      case 'sin_equipo':
         return 'bg-superficie-alt text-sin-reporte-texto border border-suave';
       case 'inmovil':
       case 'termica':

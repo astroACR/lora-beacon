@@ -48,7 +48,7 @@ from .mdns import AnunciadorMDNS
 log = logging.getLogger("lora_beacon")
 
 RUTA_INVENTARIO = config.RAIZ_REPO / "config" / "nodos" / "inventario.csv"
-RUTA_PADRON = config.RAIZ_REPO / "config" / "padron_cbp.csv"
+CARPETA_CONFIG = config.RAIZ_REPO / "config"
 
 # Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
 VARIABLE_DEMO = "LORA_BEACON_DEMO"
@@ -194,13 +194,23 @@ def crear_app(
 
         try:
             if app.state.bd is not None:
-                if RUTA_PADRON.exists():
-                    from .db import padron as db_padron
+                if not demo:
+                    # D92: doble vía de ingesta — si existe un archivo .xlsx en config/ (no en ejemplos/), se sincroniza al arrancar.
+                    candidatos_xlsx = sorted(
+                        p for p in CARPETA_CONFIG.glob("*.xlsx") if p.is_file() and not p.name.startswith("~$")
+                    )
+                    if candidatos_xlsx:
+                        from .db import cuerpo_xlsx
 
-                    async with app.state.bd.escribir() as tx:
-                        n_vol = await db_padron.sincronizar_csv(tx, RUTA_PADRON)
-                    if n_vol:
-                        log.info("padrón CBP sincronizado: %d voluntarios desde %s", n_vol, RUTA_PADRON.name)
+                        async with app.state.bd.escribir() as tx:
+                            res = await cuerpo_xlsx.sincronizar_archivo_xlsx(tx, candidatos_xlsx[0], ts=reloj())
+                        if res is not None:
+                            log.info(
+                                "Cuerpo sincronizado desde %s: %d compañías, %d voluntarios",
+                                candidatos_xlsx[0].name,
+                                res["companias"],
+                                res["padron_total"],
+                            )
                 procesador = Procesador(
                     app.state.bd,
                     ParamsMotor.desde(parametros),

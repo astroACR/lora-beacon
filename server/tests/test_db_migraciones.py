@@ -22,6 +22,7 @@ COLUMNAS_B3 = {
     "bombero": [
         "id", "nombre", "rol", "activo",
         "caracterizado", "numero_servicio", "compania_id", "rango", "especialidades", "origen_caracterizacion",
+        "clave_radial",
     ],
     "dispositivo": ["id", "node_id", "tipo", "hw_version"],
     "nodo_historial": ["id", "dispositivo_id", "node_id", "desde", "hasta"],
@@ -39,7 +40,7 @@ COLUMNAS_B3 = {
         "id", "incidente_id", "node_id", "mayday_id", "dispositivo_id", "tipo", "ts_inicio", "ts_ack", "ack_por",
         "ts_cancelacion", "cancelado_por", "ts_cierre", "cierre_por", "confirmado_por", "confirmado_texto",
     ],
-    "cuadrilla": ["id", "incidente_id", "nombre", "lider_bombero_id", "unidad_sci", "creada", "disuelta", "orden"],
+    "cuadrilla": ["id", "incidente_id", "nombre", "lider_bombero_id", "unidad_sci", "creada", "disuelta", "orden", "sin_nominar"],
     "miembro_cuadrilla": ["id", "cuadrilla_id", "bombero_id", "desde", "hasta"],
     "tarea": ["id", "cuadrilla_id", "texto", "desde", "perfil"],
     "bitacora": ["id", "incidente_id", "ts", "perfil", "tipo", "detalle"],
@@ -50,8 +51,11 @@ COLUMNAS_B3 = {
     ],  # 0003 (A15)
     "pm_posicion": ["id", "incidente_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D76, D86)
     "infra_posicion": ["id", "dispositivo_id", "modo", "lat", "lon", "alt_m", "ts", "perfil"],  # 0003 (D46)
-    "companias": ["id", "nombre", "nombre_corto", "color_hex", "rango_inicio", "rango_fin"],  # 0004
-    "voluntarios": ["numero_servicio", "nombre", "compania_id", "rango", "especialidades", "activo"],  # 0004
+    "companias": ["id", "nombre", "nombre_corto", "color_hex", "rango_inicio", "rango_fin", "codigo"],  # 0004 + 0005
+    "voluntarios": ["numero_servicio", "nombre", "compania_id", "rango", "clave_radial", "especialidades", "activo"],  # 0004 + 0005
+    "cuerpo": ["id", "nombre", "sigla", "comuna", "region", "color_institucional", "zona_utm"],  # 0005 (D92)
+    "oficialidad": ["id", "cargo", "ambito", "tipo", "orden_mando", "patron_clave_radial"],  # 0005 (D92)
+    "especialidades": ["id", "nombre", "abreviatura", "mostrar_en_filtro"],  # 0005 (D92)
 }
 
 # Una fila en cada una de las 12 tablas de la versión 1, escrita en SQL: los repositorios actuales ya

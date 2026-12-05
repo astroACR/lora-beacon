@@ -98,6 +98,11 @@
 
     <div class="min-w-0 text-mayday-texto">
       <div class="text-[20px] lg:text-[22px] leading-7 font-bold truncate" data-testid="banner-titulo">{titulo}</div>
+      {#if (a.cuadrilla_sin_wearable ?? 0) > 0 && a.cuadrilla_dotacion}
+        <div class="text-xs font-bold mt-0.5 px-2 py-0.5 rounded inline-block bg-mayday text-sobre-mayday" data-testid="banner-impacto-dotacion">
+          {a.cuadrilla ?? 'Cuadrilla'} · {a.cuadrilla_dotacion} integrantes — {a.cuadrilla_sin_wearable} sin wearable
+        </div>
+      {/if}
       <div class="text-[14px] lg:text-[15px] font-medium mt-0.5">{lineaPosicion}</div>
       <div class="text-xs font-medium mt-0.5">
         Activado {horaServidor(a.ts_inicio)}{#if a.incidente_id === null}&nbsp;· sin incidente abierto{/if}

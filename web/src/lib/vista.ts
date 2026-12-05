@@ -70,15 +70,26 @@ export function alarmasOrdenadas(e: Entidades): Alarma[] {
 // D75: el mayday, también el cancelado por el bombero mientras no se cierra (D31), suma a "en alerta".
 const EN_ALERTA: EstadoBombero[] = ['mayday', 'cancelado_bombero', 'sin_reporte', 'inmovil', 'termica', 'bateria_baja'];
 
-/** Contadores de la barra (D66, D75, A29). Solo informan: no filtran la lista (D75). El de mayday
- *  cuenta las alarmas sin cerrar, tengan o no un bombero (D47, D48). OK y "en alerta" cuentan bomberos
- *  por el estado que calculó el motor (D43): "en alerta" = mayday (también cancelado por el bombero),
- *  sin reporte, inmóvil, térmica o batería baja; no cuenta T_zona ni equipos sin enlazar. */
-export function contadores(e: Entidades): { ok: number; alerta: number; mayday: number } {
+/** Contadores de la barra (D66, D75, D93, A29). Solo informan: no filtran la lista (D75).
+ *  Separa estrictamente telemetría RF (`ok` / `alerta` / `mayday` solo cuentan beacons reales) de
+ *  la contabilidad de personal (`sinEquipo` y `dotacionTotal`). */
+export function contadores(e: Entidades): {
+  ok: number;
+  alerta: number;
+  mayday: number;
+  sinEquipo: number;
+  dotacionTotal: number;
+} {
   const lista = bomberos(e);
+  const cuads = cuadrillas(e);
+  const sinNominarTotal = cuads.reduce((acc, c) => acc + (c.sin_nominar ?? 0), 0);
+  const nominalesSinEquipo = lista.filter((b) => b.dispositivo_id === null || b.estado === 'sin_equipo').length;
+  const conEquipo = lista.filter((b) => b.dispositivo_id !== null && b.estado !== 'sin_equipo');
   return {
-    ok: lista.filter((b) => b.estado === 'ok').length,
-    alerta: lista.filter((b) => EN_ALERTA.includes(b.estado)).length,
+    ok: conEquipo.filter((b) => b.estado === 'ok').length,
+    alerta: conEquipo.filter((b) => EN_ALERTA.includes(b.estado)).length,
     mayday: deTipo<Alarma>(e, 'alarma').length,
+    sinEquipo: nominalesSinEquipo + sinNominarTotal,
+    dotacionTotal: lista.length + sinNominarTotal,
   };
 }

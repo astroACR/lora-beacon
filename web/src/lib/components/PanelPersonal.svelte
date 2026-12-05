@@ -1,16 +1,15 @@
 <script lang="ts">
-  // Panel 2 — Panel Personal (Diseño 1: Split 2 columnas, CBP Peñaflor):
-  // * Barra superior de filtros: especialidades (sin ERA), "Sin cuadrilla", "Solo sin caracterizar"
-  //   y botón "+ Nueva cuadrilla" (creación instantánea sin modal).
-  // * Columna izquierda: Personal por Compañía (1ª–6ª con color oficial en encabezado), listando
-  //   todos los beacons activos (caracterizados y sin caracterizar), con caracterización inline
-  //   (+ Nº servicio con autocompletado desde /api/padron) y drag & drop hacia cuadrillas.
-  // * Columna derecha: Tablero de Cuadrillas con edición 100 % inline (nombre, tarea, líder ★,
-  //   Desplegar/Replegar) y tarjeta dropzone "+ Crear cuadrilla" que crea la cuadrilla al soltar
-  //   un beacon/voluntario sobre ella (sin modal).
+  // Panel 2 — Panel Personal (D90–D93):
+  // * Filtros dinámicos desde `servidor.especialidades` (catálogo maestro del Cuerpo, D92).
+  // * Columna izquierda: Comandancia arriba de las Compañías/Brigadas y "Sin compañía" al final;
+  //   muestra personal con wearable y nominales sin equipo (D93), con caracterización inline,
+  //   promoción a wearable libre y drag & drop hacia cuadrillas.
+  // * Columna derecha: Tablero de Cuadrillas 100 % inline con badge "Sin tracking RF", entrada dual
+  //   inline (buscador rápido de personal sin equipo + stepper - / + de sin_nominar) y dropzone
+  //   "+ Crear cuadrilla".
   import { operar, textoError } from '../acciones';
   import { obtener } from '../api/cliente';
-  import type { AvisoMinimo, Bombero, Compania, Cuadrilla, Nodo, VoluntarioPadron } from '../api/tipos';
+  import type { AvisoMinimo, Bombero, Compania, Cuadrilla, VoluntarioPadron } from '../api/tipos';
   import { duracion } from '../formato';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
@@ -18,13 +17,6 @@
   import { bomberos, cuadrillas, nodos } from '../vista';
   import StatusBadge from './StatusBadge.svelte';
   import StatusIcon from './StatusIcon.svelte';
-
-  const ESPECIALIDADES = [
-    'GTO Forestal',
-    'Op. Rescate',
-    'Op. Trauma',
-    'Investigador de Incendios',
-  ] as const;
 
   let filtroEsp = $state<string>('Todas');
   let soloSinCuadrilla = $state(false);
@@ -36,6 +28,14 @@
   let consultaPadron = $state('');
   let sugerenciasPadron = $state<VoluntarioPadron[]>([]);
   let guardandoCar = $state(false);
+
+  // Entrada inline de personal nominal sin wearable por cuadrilla (D93)
+  let consultaNominalPorCu = $state<Record<number, string>>({});
+  let sugerenciasNominalPorCu = $state<Record<number, VoluntarioPadron[]>>({});
+  let agregandoNominalCu = $state<number | null>(null);
+
+  // Promoción inline de nominal -> wearable libre (D93)
+  let promoviendoBombero = $state<number | null>(null);
 
   // Edición inline de cuadrillas (nombre y tarea)
   let editandoNombreCu = $state<number | null>(null);
@@ -54,6 +54,8 @@
   const listaCuadrillas = $derived(cuadrillas(servidor.entidades));
   const bomberoPorId = $derived(new Map(todosBomberos.map((b) => [b.bombero_id, b])));
   const cuadrillaPorId = $derived(new Map(listaCuadrillas.map((c) => [c.id, c])));
+  const especialidadesFiltro = $derived(servidor.especialidades.filter((e) => e.mostrar_en_filtro));
+  const abrevEsp = $derived(new Map(servidor.especialidades.map((e) => [e.nombre, e.abreviatura])));
 
   function coincideFiltros(b: Bombero): boolean {
     if (soloSinCuadrilla && b.cuadrilla_id !== null) return false;
@@ -61,33 +63,71 @@
     if (filtroEsp !== 'Todas' && !b.especialidades.includes(filtroEsp)) return false;
     const q = busqueda.trim().toLowerCase();
     if (q) {
-      const txt = `${b.nombre} ${b.dispositivo_id} ${b.numero_servicio ?? ''} ${b.rango ?? ''} ${b.codigo_oficial ?? ''}`.toLowerCase();
+      const txt = `${b.nombre} ${b.dispositivo_id ?? 'sin equipo'} ${b.numero_servicio ?? ''} ${b.rango ?? ''} ${b.codigo_oficial ?? ''}`.toLowerCase();
       if (!txt.includes(q)) return false;
     }
     return true;
   }
 
-  const gruposCompania = $derived.by(() => {
-    const mapa = new Map<number | string, { compania: Compania | null; items: Bombero[] }>();
+  interface GrupoPersonal {
+    clave: string;
+    titulo: string;
+    color: string;
+    items: Bombero[];
+  }
+
+  // D92: Comandancia agrupada arriba de las compañías; luego compañías/brigadas; al final "Sin compañía".
+  const gruposPersonal = $derived.by((): GrupoPersonal[] => {
+    const comandancia: Bombero[] = [];
+    const mapaCia = new Map<number, { compania: Compania; items: Bombero[] }>();
     for (const c of servidor.companias) {
-      mapa.set(c.id, { compania: c, items: [] });
+      mapaCia.set(c.id, { compania: c, items: [] });
     }
+    const sinCia: Bombero[] = [];
+
     for (const b of todosBomberos) {
       if (!coincideFiltros(b)) continue;
-      const k = b.compania_id ?? 'otra';
-      let g = mapa.get(k);
-      if (!g) {
-        g = { compania: null, items: [] };
-        mapa.set(k, g);
+      if (b.ambito_mando === 'comandancia') {
+        comandancia.push(b);
+      } else if (b.compania_id !== null && mapaCia.has(b.compania_id)) {
+        mapaCia.get(b.compania_id)!.items.push(b);
+      } else {
+        sinCia.push(b);
       }
-      g.items.push(b);
     }
-    const res = [...mapa.values()].filter((g) => g.items.length > 0);
-    for (const g of res) {
-      g.items.sort((a, b) => {
+
+    const ordenar = (arr: Bombero[]): Bombero[] =>
+      arr.sort((a, b) => {
         if (a.orden_mando !== b.orden_mando) return a.orden_mando - b.orden_mando;
         if (a.caracterizado !== b.caracterizado) return a.caracterizado ? -1 : 1;
-        return a.dispositivo_id.localeCompare(b.dispositivo_id, 'es', { numeric: true });
+        return (a.dispositivo_id ?? a.nombre).localeCompare(b.dispositivo_id ?? b.nombre, 'es', { numeric: true });
+      });
+
+    const res: GrupoPersonal[] = [];
+    if (comandancia.length > 0) {
+      res.push({
+        clave: 'comandancia',
+        titulo: servidor.cuerpo ? `Comandancia · ${servidor.cuerpo.sigla}` : 'Comandancia',
+        color: servidor.cuerpo?.color_institucional ?? '#991B1B',
+        items: ordenar(comandancia),
+      });
+    }
+    for (const g of mapaCia.values()) {
+      if (g.items.length > 0) {
+        res.push({
+          clave: `cia:${g.compania.id}`,
+          titulo: g.compania.nombre,
+          color: g.compania.color_hex,
+          items: ordenar(g.items),
+        });
+      }
+    }
+    if (sinCia.length > 0) {
+      res.push({
+        clave: 'sin_cia',
+        titulo: 'Sin compañía asignada',
+        color: '#4B5563',
+        items: ordenar(sinCia),
       });
     }
     return res;
@@ -142,6 +182,71 @@
       await caracterizar(dispositivoId, { numero_servicio: sugerenciasPadron[0].numero_servicio });
     } else {
       await caracterizar(dispositivoId, { nombre: q });
+    }
+  }
+
+  // --- D93: Personal nominal sin wearable y sin_nominar ---
+  async function buscarNominalCu(cuadrillaId: number, q: string): Promise<void> {
+    consultaNominalPorCu[cuadrillaId] = q;
+    if (!q.trim()) {
+      sugerenciasNominalPorCu[cuadrillaId] = [];
+      return;
+    }
+    try {
+      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q.trim())}&limite=5`);
+      sugerenciasNominalPorCu[cuadrillaId] = r.voluntarios;
+    } catch {
+      sugerenciasNominalPorCu[cuadrillaId] = [];
+    }
+  }
+
+  async function incorporarNominal(
+    cuadrillaId: number,
+    payload: { numero_servicio?: number; nombre?: string },
+  ): Promise<void> {
+    agregandoNominalCu = cuadrillaId;
+    try {
+      await operar('POST', '/api/personal/nominal', { ...payload, cuadrilla_id: cuadrillaId });
+      consultaNominalPorCu[cuadrillaId] = '';
+      sugerenciasNominalPorCu[cuadrillaId] = [];
+      avisar('Integrante sin equipo agregado a la cuadrilla.', 'ok');
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      agregandoNominalCu = null;
+    }
+  }
+
+  async function enviarNominalCu(cuadrillaId: number): Promise<void> {
+    const q = (consultaNominalPorCu[cuadrillaId] ?? '').trim();
+    if (!q) return;
+    const sugs = sugerenciasNominalPorCu[cuadrillaId] ?? [];
+    if (/^\d+$/.test(q)) {
+      await incorporarNominal(cuadrillaId, { numero_servicio: Number(q) });
+    } else if (sugs.length === 1) {
+      await incorporarNominal(cuadrillaId, { numero_servicio: sugs[0].numero_servicio });
+    } else {
+      await incorporarNominal(cuadrillaId, { nombre: q });
+    }
+  }
+
+  async function ajustarSinNominar(c: Cuadrilla, delta: number): Promise<void> {
+    const nuevo = Math.max(0, (c.sin_nominar ?? 0) + delta);
+    if (nuevo === (c.sin_nominar ?? 0)) return;
+    try {
+      await operar('PATCH', `/api/cuadrillas/${c.id}`, { sin_nominar: nuevo });
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    }
+  }
+
+  async function promoverConWearable(bomberoId: number, dispositivoId: string): Promise<void> {
+    try {
+      await operar('POST', `/api/personal/${bomberoId}/enlazar-equipo`, { dispositivo_id: dispositivoId });
+      promoviendoBombero = null;
+      avisar(`Equipo ${dispositivoId} enlazado al bombero.`, 'ok');
+    } catch (e) {
+      avisar(textoError(e), 'danger');
     }
   }
 
@@ -303,8 +408,12 @@
               class="w-full px-2 py-1 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer"
               onclick={() => caracterizar(dispositivoId, { numero_servicio: v.numero_servicio })}
             >
-              <span><strong class="font-mono">#{v.numero_servicio}</strong> {v.nombre}</span>
-              <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? ''}</span>
+              <span>
+                <strong class="font-mono">#{v.numero_servicio}</strong>
+                {#if v.codigo_oficial}<span class="font-mono font-bold text-accion ml-1">{v.codigo_oficial}</span>{/if}
+                {v.nombre}
+              </span>
+              <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? 'Comandancia'}</span>
             </button>
           {/each}
         </div>
@@ -314,7 +423,7 @@
 {/snippet}
 
 <div class="flex-1 min-h-0 flex flex-col overflow-hidden bg-lienzo" data-testid="panel-personal">
-  <!-- Barra superior de filtros y botón + Nueva cuadrilla -->
+  <!-- Barra superior de filtros dinámicos (D92) y botón + Nueva cuadrilla -->
   <div class="px-3 sm:px-4 py-2.5 bg-superficie border-b border-suave flex flex-wrap items-center justify-between gap-2 shrink-0">
     <div class="flex flex-wrap items-center gap-1.5">
       <button
@@ -327,16 +436,16 @@
       >
         Todas
       </button>
-      {#each ESPECIALIDADES as esp (esp)}
+      {#each especialidadesFiltro as esp (esp.id)}
         <button
           type="button"
-          class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer {filtroEsp === esp
+          class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer {filtroEsp === esp.nombre
             ? 'bg-accion text-sobre-primaria border-accion'
             : 'bg-superficie-alt text-secundario border-suave hover:text-primario'}"
-          onclick={() => (filtroEsp = esp)}
+          onclick={() => (filtroEsp = esp.nombre)}
           data-testid="filtro-esp"
         >
-          {esp}
+          {esp.nombre}
         </button>
       {/each}
 
@@ -356,7 +465,7 @@
       <input
         type="search"
         class="campo py-1.5 text-xs w-44"
-        placeholder="Buscar nodo o nombre…"
+        placeholder="Buscar nodo, clave o nombre…"
         bind:value={busqueda}
         data-testid="buscar-personal"
       />
@@ -372,17 +481,17 @@
     </div>
   </div>
 
-  <!-- Split 2 columnas (Diseño 1): Izquierda Personal por Compañía · Derecha Tablero de Cuadrillas -->
+  <!-- Split 2 columnas: Izquierda Personal (Comandancia + Compañías) · Derecha Tablero de Cuadrillas -->
   <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(360px,1.05fr)_minmax(420px,1.35fr)] overflow-hidden">
-    <!-- Columna izquierda: Personal por Compañía -->
+    <!-- Columna izquierda: Personal por Comandancia y Compañía -->
     <section class="border-r border-suave overflow-y-auto p-3 space-y-3 bg-superficie/40" data-testid="columna-personal-companias">
-      {#each gruposCompania as g (g.compania?.id ?? 'otra')}
+      {#each gruposPersonal as g (g.clave)}
         <div class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs" data-testid="bloque-compania">
           <div
             class="px-3 py-1.5 flex items-center justify-between text-xs font-bold text-white"
-            style="background-color: {g.compania?.color_hex ?? '#4B5563'}"
+            style="background-color: {g.color}"
           >
-            <span>{g.compania?.nombre ?? 'Sin compañía asignada'}</span>
+            <span>{g.titulo}</span>
             <span class="px-1.5 py-0.5 rounded bg-black/25 text-[11px]">{g.items.length}</span>
           </div>
 
@@ -397,59 +506,88 @@
                 role="listitem"
                 data-testid="tarjeta-personal"
                 data-bombero-id={b.bombero_id}
-                data-equipo={b.dispositivo_id}
+                data-equipo={b.dispositivo_id ?? 'sin_equipo'}
               >
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
-                    {@render editorCaracterizacion(b.dispositivo_id)}
+                    <StatusIcon estado={b.estado} />
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        {#if b.codigo_oficial}
+                          <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[11px] bg-superficie-alt border border-fuerte/40 text-primario">
+                            ★ {b.codigo_oficial}
+                          </span>
+                        {/if}
+                        <span class="text-xs truncate {b.caracterizado ? 'font-bold text-primario' : 'italic text-secundario'}">
+                          {b.caracterizado ? b.nombre : `Nodo ${b.dispositivo_id} · Sin caracterizar`}
+                        </span>
+                        {#if b.dispositivo_id}
+                          <span class="font-mono text-[10px] text-secundario">{b.dispositivo_id}</span>
+                        {:else}
+                          <StatusBadge estado="sin_equipo" secundaria />
+                        {/if}
+                        {#if cuActual}
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accion/10 text-accion">
+                            {cuActual.nombre}
+                          </span>
+                        {/if}
+                      </div>
+                      {#if b.especialidades.length > 0}
+                        <div class="flex flex-wrap gap-1 mt-1">
+                          {#each b.especialidades as esp}
+                            <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-superficie-alt text-secundario border border-suave">
+                              {abrevEsp.get(esp) ?? esp}
+                            </span>
+                          {/each}
+                        </div>
+                      {/if}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    {#if b.dispositivo_id}
+                      <button
+                        type="button"
+                        class="px-2 py-1 rounded-md text-[11px] font-bold border border-suave bg-superficie-alt hover:border-accion text-primario cursor-pointer"
+                        onclick={() => abrirEditorCar(b.dispositivo_id!)}
+                      >
+                        {b.caracterizado ? 'Editar' : '+ Nº servicio'}
+                      </button>
+                    {:else if libres.length > 0}
+                      <button
+                        type="button"
+                        class="px-2 py-1 rounded-md text-[11px] font-bold border border-accion/50 bg-accion/10 text-accion cursor-pointer"
+                        onclick={() => (promoviendoBombero = promoviendoBombero === b.bombero_id ? null : b.bombero_id)}
+                        data-testid="btn-promover-wearable"
+                      >
+                        + Enlazar equipo
+                      </button>
+                    {/if}
                   </div>
                 </div>
 
-                {#if editandoNodo === b.dispositivo_id}
-                  <form
-                    class="mt-2 p-2 rounded-lg bg-superficie-alt border border-suave space-y-1.5"
-                    onsubmit={(ev) => {
-                      ev.preventDefault();
-                      void enviarCar(b.dispositivo_id);
-                    }}
-                    data-testid="editor-inline-car"
-                  >
-                    <div class="flex gap-1.5">
-                      <input
-                        type="text"
-                        class="campo text-xs py-1 flex-1 min-w-0"
-                        placeholder="Nº servicio (ej. 301) o nombre…"
-                        value={consultaPadron}
-                        oninput={(ev) => buscarEnPadron((ev.target as HTMLInputElement).value)}
-                        autocomplete="off"
-                        data-testid="input-inline-car"
-                      />
-                      <button type="submit" class="btn-base btn-primario px-2.5 text-xs" disabled={guardandoCar || !consultaPadron.trim()}>
-                        Guardar
+                {#if b.dispositivo_id}
+                  {@render editorCaracterizacion(b.dispositivo_id)}
+                {:else if promoviendoBombero === b.bombero_id}
+                  <div class="mt-2 p-2 rounded-lg bg-superficie-alt border border-suave flex flex-wrap gap-1.5">
+                    <span class="text-[11px] text-secundario w-full">Asignar wearable disponible (conserva cuadrilla y T_zona):</span>
+                    {#each libres as eq (eq.dispositivo_id)}
+                      <button
+                        type="button"
+                        class="px-2 py-1 rounded text-xs font-mono font-bold border border-suave bg-superficie hover:border-accion cursor-pointer"
+                        onclick={() => promoverConWearable(b.bombero_id, eq.dispositivo_id!)}
+                      >
+                        {eq.dispositivo_id}
                       </button>
-                    </div>
-                    {#if sugerenciasPadron.length > 0}
-                      <div class="max-h-28 overflow-y-auto divide-y divide-suave rounded border border-suave bg-superficie text-xs">
-                        {#each sugerenciasPadron as v (v.numero_servicio)}
-                          <button
-                            type="button"
-                            class="w-full px-2 py-1 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer"
-                            onclick={() => caracterizar(b.dispositivo_id, { numero_servicio: v.numero_servicio })}
-                          >
-                            <span><strong class="font-mono">#{v.numero_servicio}</strong> {v.nombre}</span>
-                            <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? ''}</span>
-                          </button>
-                        {/each}
-                      </div>
-                    {/if}
-                  </form>
+                    {/each}
+                  </div>
                 {/if}
               </div>
             {/each}
           </div>
         </div>
       {:else}
-        <p class="p-4 text-sm text-secundario">No hay beacons que coincidan con los filtros activos.</p>
+        <p class="p-4 text-sm text-secundario">No hay personal que coincida con los filtros activos.</p>
       {/each}
 
       {#if libres.length > 0 && filtroEsp === 'Todas'}
@@ -461,42 +599,45 @@
           <div class="divide-y divide-suave/60">
             {#each libres as n (n.dispositivo_id)}
               <div
-                class="p-2.5 flex items-center justify-between gap-2 cursor-grab"
+                class="p-2.5 cursor-grab"
                 draggable="true"
                 ondragstart={(e) => onDragStartLibre(e, n.dispositivo_id!)}
                 ondragend={onDragEnd}
                 role="listitem"
                 data-testid="tarjeta-libre"
               >
-                <div class="flex items-center gap-2 justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
-                  <StatusIcon estado={n.estado} />
-                  <span class="font-mono text-xs font-bold text-primario">Nodo {n.dispositivo_id}</span>
-                  <span class="text-xs italic text-secundario">Sin caracterizar</span>
+                    <StatusIcon estado={n.estado} />
+                    <span class="font-mono text-xs font-bold text-primario">Nodo {n.dispositivo_id}</span>
+                    <span class="text-xs italic text-secundario">Sin caracterizar</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="px-2 py-1 rounded-md text-[11px] font-bold border border-suave bg-superficie-alt hover:border-accion text-primario cursor-pointer"
+                    onclick={() => abrirEditorCar(n.dispositivo_id!)}
+                  >
+                    + Nº servicio
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="px-2 py-1 rounded-md text-[11px] font-bold border border-suave bg-superficie-alt hover:border-accion text-primario cursor-pointer"
-                  onclick={() => abrirEditorCar(n.dispositivo_id!)}
-                >
-                  + Nº servicio
-                </button>
+                {@render editorCaracterizacion(n.dispositivo_id!)}
               </div>
-              </div>
-              {@render editorCaracterizacion(n.dispositivo_id!)}
             {/each}
           </div>
         </div>
       {/if}
     </section>
 
-    <!-- Columna derecha: Tablero de Cuadrillas (creación y edición 100 % inline) -->
+    <!-- Columna derecha: Tablero de Cuadrillas (creación y edición 100 % inline + D93) -->
     <section class="overflow-y-auto p-3 space-y-3" data-testid="columna-cuadrillas">
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
         {#each listaCuadrillas as c (c.id)}
           {@const miembros = c.miembros.map((id) => bomberoPorId.get(id)).filter((x): x is Bombero => x !== undefined)}
           {@const desplegada = c.desplegada_desde !== null}
           {@const enHover = destinoHover === `cuadrilla:${c.id}`}
+          {@const sinNominar = c.sin_nominar ?? 0}
+          {@const dotacion = c.dotacion_total ?? (miembros.length + sinNominar)}
+          {@const sinTracking = c.sin_tracking_rf ?? miembros.every((m) => m.dispositivo_id === null)}
           <div
             class="rounded-xl border-2 bg-superficie p-3 flex flex-col gap-2.5 transition-colors {enHover
               ? 'border-accion bg-accion/5'
@@ -516,9 +657,9 @@
             data-testid="tarjeta-cuadrilla-personal"
             data-cuadrilla-id={c.id}
           >
-            <!-- Encabezado con edición inline de nombre -->
+            <!-- Encabezado con edición inline de nombre y badge Sin tracking RF -->
             <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
                 {#if editandoNombreCu === c.id}
                   <input
                     type="text"
@@ -541,6 +682,17 @@
                   >
                     {c.nombre}
                   </button>
+                {/if}
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-superficie-alt text-primario border border-suave tabular-nums">
+                  ×{dotacion}
+                </span>
+                {#if sinTracking && dotacion > 0}
+                  <span
+                    class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-alerta-fondo text-alerta-texto border border-alerta/50"
+                    data-testid="badge-sin-tracking-rf"
+                  >
+                    Sin tracking RF
+                  </span>
                 {/if}
               </div>
 
@@ -613,7 +765,13 @@
                     {#if m.compania_color}
                       <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {m.compania_color}"></span>
                     {/if}
-                    <span class="font-mono font-bold text-[11px] shrink-0">{m.codigo_oficial ?? m.dispositivo_id}</span>
+                    {#if m.codigo_oficial}
+                      <span class="font-mono font-bold text-[11px] shrink-0">{m.codigo_oficial}</span>
+                    {:else if m.dispositivo_id}
+                      <span class="font-mono font-bold text-[11px] shrink-0">{m.dispositivo_id}</span>
+                    {:else}
+                      <span class="px-1 rounded text-[10px] font-semibold bg-superficie text-secundario border border-suave shrink-0">Sin equipo</span>
+                    {/if}
                     <span class="truncate {m.caracterizado ? 'font-medium text-primario' : 'italic text-secundario'}">
                       {m.caracterizado ? m.nombre : 'Sin caracterizar'}
                     </span>
@@ -628,15 +786,75 @@
                   </button>
                 </div>
               {:else}
-                <div class="py-3 text-center text-xs text-secundario border border-dashed border-suave rounded-lg">
-                  Arrastra personal aquí para integrar esta cuadrilla
-                </div>
+                {#if sinNominar === 0}
+                  <div class="py-3 text-center text-xs text-secundario border border-dashed border-suave rounded-lg">
+                    Arrastra personal aquí o agrega personal sin equipo abajo
+                  </div>
+                {/if}
               {/each}
+            </div>
+
+            <!-- D93: Entrada dual inline (buscador nominal sin equipo + stepper sin_nominar) -->
+            <div class="pt-2 border-t border-suave/70 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <form
+                  class="flex-1 flex gap-1 min-w-0"
+                  onsubmit={(ev) => {
+                    ev.preventDefault();
+                    void enviarNominalCu(c.id);
+                  }}
+                >
+                  <input
+                    type="text"
+                    class="campo py-1 text-xs flex-1 min-w-0"
+                    placeholder="+ Sin equipo (Nº servicio o nombre)…"
+                    value={consultaNominalPorCu[c.id] ?? ''}
+                    oninput={(ev) => buscarNominalCu(c.id, (ev.target as HTMLInputElement).value)}
+                    disabled={agregandoNominalCu === c.id}
+                    data-testid="input-nominal-cuadrilla"
+                  />
+                </form>
+                <div class="flex items-center gap-1 shrink-0 bg-superficie-alt border border-suave rounded-lg px-1.5 py-0.5 text-xs" data-testid="stepper-sin-nominar">
+                  <span class="text-[10px] text-secundario font-semibold">+N:</span>
+                  <button
+                    type="button"
+                    class="w-6 h-6 rounded font-bold text-primario hover:bg-superficie disabled:opacity-35 cursor-pointer"
+                    disabled={sinNominar <= 0}
+                    onclick={() => ajustarSinNominar(c, -1)}
+                    aria-label="Restar sin nominar"
+                  >
+                    −
+                  </button>
+                  <span class="w-4 text-center font-mono font-bold tabular-nums">{sinNominar}</span>
+                  <button
+                    type="button"
+                    class="w-6 h-6 rounded font-bold text-primario hover:bg-superficie cursor-pointer"
+                    onclick={() => ajustarSinNominar(c, 1)}
+                    aria-label="Sumar sin nominar"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              {#if (sugerenciasNominalPorCu[c.id]?.length ?? 0) > 0}
+                <div class="max-h-24 overflow-y-auto divide-y divide-suave rounded border border-suave bg-superficie text-xs">
+                  {#each sugerenciasNominalPorCu[c.id] as v (v.numero_servicio)}
+                    <button
+                      type="button"
+                      class="w-full px-2 py-1 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer"
+                      onclick={() => incorporarNominal(c.id, { numero_servicio: v.numero_servicio })}
+                    >
+                      <span><strong class="font-mono">#{v.numero_servicio}</strong> {v.nombre}</span>
+                      <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? 'Comandancia'}</span>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
             </div>
           </div>
         {/each}
 
-        <!-- Tarjeta dropzone "+ Crear cuadrilla" (arrastrar un voluntario crea la cuadrilla al instante, sin modal) -->
+        <!-- Tarjeta dropzone "+ Crear cuadrilla" -->
         <button
           type="button"
           class="min-h-[140px] rounded-xl border-2 border-dashed p-4 flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer {destinoHover === 'nueva'

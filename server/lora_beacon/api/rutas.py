@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
-from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, incidentes, padron, personal, posiciones
+from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, cuerpo_xlsx, incidentes, padron, personal, posiciones
 from ..db import eventos as repo_eventos  # `eventos` es la ruta del SSE
 from ..db.clima import LecturaClima
 from ..db.cuadrillas import BajoMinimo, CuadrillasDesplegadas
@@ -142,22 +142,57 @@ def instalar_errores(app: FastAPI) -> None:
 def estado(request: Request) -> dict[str, Any]:
     """Foto completa (entidades) con su seq (B4)."""
     ctx = contexto(request)
+    foto = ctx.procesador.foto
+    cu = foto.cuerpo
     return {
         **ctx.difusor.foto(),
         "demo": ctx.demo,
         "datos_simulados": ctx.demo or ctx.datos_simulados,
         "parametros": parametros_interfaz(ctx.parametros),
         "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
+        "cuerpo": (
+            None
+            if cu is None
+            else {
+                "nombre": cu.nombre,
+                "sigla": cu.sigla,
+                "comuna": cu.comuna,
+                "region": cu.region,
+                "color_institucional": cu.color_institucional,
+                "zona_utm": cu.zona_utm,
+            }
+        ),
         "companias": [
             {
                 "id": c.id,
+                "codigo": c.codigo_efectivo,
                 "nombre": c.nombre,
                 "nombre_corto": c.nombre_corto,
                 "color_hex": c.color_hex,
-                "rango_inicio": c.rango_inicio,
-                "rango_fin": c.rango_fin,
+                "rango_inicio": c.rango_inicio if c.tiene_rango else None,
+                "rango_fin": c.rango_fin if c.tiene_rango else None,
             }
-            for c in ctx.procesador.foto.companias
+            for c in foto.companias
+        ],
+        "oficialidad": [
+            {
+                "id": o.id,
+                "cargo": o.cargo,
+                "ambito": o.ambito,
+                "tipo": o.tipo,
+                "orden_mando": o.orden_mando,
+                "patron_clave_radial": o.patron_clave_radial,
+            }
+            for o in foto.oficialidad
+        ],
+        "especialidades": [
+            {
+                "id": e.id,
+                "nombre": e.nombre,
+                "abreviatura": e.abreviatura,
+                "mostrar_en_filtro": e.mostrar_en_filtro,
+            }
+            for e in foto.especialidades
         ],
     }
 
@@ -572,6 +607,7 @@ class NuevaCuadrilla(BaseModel):
     auto_lider: StrictBool = False
     tarea: str | None = None
     unidad_sci: str | None = None
+    sin_nominar: int = 0  # D93: conteo rápido +N sin nominar
     # Armar y desplegar en la misma transacción (nodo sin enlazar, SW-ASG-05: "Enlazar y desplegar").
     desplegar: StrictBool = False
 
@@ -583,6 +619,7 @@ class CambioCuadrilla(BaseModel):
     retirar: list[int] = []
     lider_bombero_id: int | None = None  # presente y null: quita el líder
     tarea: str | None = None
+    sin_nominar: int | None = None  # D93: ajuste de conteo +N sin nominar
 
 
 class OrdenCuadrillas(BaseModel):
@@ -634,11 +671,20 @@ async def crear_cuadrilla(
         lider_final = datos.lider_bombero_id
         if lider_final is None and miembros_unicos and (datos.auto_lider or datos.nombre is None):
             # Elegir automáticamente al oficial de mayor precedencia (orden_mando más bajo) o primer miembro.
+            lista_of = await padron.oficialidad(tx)
+            comps_map = {c.id: c for c in await padron.companias(tx)}
             mejor_id = miembros_unicos[0]
             mejor_orden = 999
             for bid in miembros_unicos:
                 b = await personal.obtener_bombero(tx, bid)
-                orden_m, _ = padron.info_mando(None if b is None else b.rango, None if b is None else b.compania_id)
+                cia_obj = comps_map.get(b.compania_id) if (b is not None and b.compania_id is not None) else None
+                orden_m, _, _ = padron.info_mando_detalle(
+                    None if b is None else b.rango,
+                    None if b is None else b.compania_id,
+                    clave_radial=None if b is None else b.clave_radial,
+                    lista_oficialidad=lista_of,
+                    compania_codigo=None if cia_obj is None else cia_obj.codigo_efectivo,
+                )
                 if orden_m < mejor_orden:
                     mejor_orden = orden_m
                     mejor_id = bid
@@ -652,13 +698,14 @@ async def crear_cuadrilla(
             lider_bombero_id=lider_final,
             tarea=datos.tarea,
             unidad_sci=datos.unidad_sci,
+            sin_nominar=datos.sin_nominar,
             ts=ts,
             perfil=perfil,
         )
         if datos.desplegar:
             _, aviso = await cuadrillas.desplegar(tx, cuadrilla_id, ts=ts, perfil=perfil, n_min=n_min)
             return cuadrilla_id, aviso
-        n = len(miembros_unicos)
+        n = len(miembros_unicos) + datos.sin_nominar
         return cuadrilla_id, BajoMinimo(n, n_min) if n < n_min else None
 
     cuadrilla_id, aviso = await accion(ctx, crear_tx)
@@ -705,6 +752,8 @@ async def cambiar_cuadrilla(
             await cuadrillas.cambiar_lider(tx, cuadrilla_id, cuerpo.lider_bombero_id, ts=ts, perfil=perfil)
         if cuerpo.tarea is not None:
             await cuadrillas.cambiar_tarea(tx, cuadrilla_id, cuerpo.tarea, ts=ts, perfil=perfil)
+        if cuerpo.sin_nominar is not None:
+            await cuadrillas.cambiar_sin_nominar(tx, cuadrilla_id, cuerpo.sin_nominar, ts=ts, perfil=perfil)
 
     await accion(ctx, cambiar)
     return {"seq": ctx.difusor.seq}
@@ -1059,7 +1108,27 @@ class CaracterizarNodo(BaseModel):
     nombre: str | None = None
     compania_id: int | None = None
     rango: str | None = None
+    clave_radial: str | None = None
     especialidades: list[str] | None = None
+
+
+class NuevoNominal(BaseModel):
+    numero_servicio: int | None = None
+    nombre: str | None = None
+    compania_id: int | None = None
+    rango: str | None = None
+    clave_radial: str | None = None
+    especialidades: list[str] | None = None
+    cuadrilla_id: int | None = None
+
+
+class PromoverNominal(BaseModel):
+    dispositivo_id: str
+
+
+class RetirarPersonal(BaseModel):
+    motivo: MotivoDesenlace = MotivoDesenlace.SALE_DEL_INCIDENTE
+    detalle: str | None = None
 
 
 class ResolverReinicio(BaseModel):
@@ -1070,39 +1139,142 @@ class ResolverConflicto(BaseModel):
     accion: Literal["mantener_manual", "usar_telemetria"]
 
 
+@router.get("/cuerpo")
+async def obtener_cuerpo(request: Request) -> dict[str, Any]:
+    """Identidad y catálogos del Cuerpo de Bomberos instalado (D92)."""
+    ctx = contexto(request)
+    cu = await padron.obtener_cuerpo(ctx.bd.lector)
+    comps = await padron.companias(ctx.bd.lector)
+    ofs = await padron.oficialidad(ctx.bd.lector)
+    esps = await padron.especialidades(ctx.bd.lector)
+    return {
+        "configurado": cu is not None,
+        "cuerpo": (
+            None
+            if cu is None
+            else {
+                "nombre": cu.nombre,
+                "sigla": cu.sigla,
+                "comuna": cu.comuna,
+                "region": cu.region,
+                "color_institucional": cu.color_institucional,
+                "zona_utm": cu.zona_utm,
+            }
+        ),
+        "companias": [
+            {
+                "id": c.id,
+                "codigo": c.codigo_efectivo,
+                "nombre": c.nombre,
+                "nombre_corto": c.nombre_corto,
+                "color_hex": c.color_hex,
+                "rango_inicio": c.rango_inicio if c.tiene_rango else None,
+                "rango_fin": c.rango_fin if c.tiene_rango else None,
+            }
+            for c in comps
+        ],
+        "oficialidad": [
+            {
+                "id": o.id,
+                "cargo": o.cargo,
+                "ambito": o.ambito,
+                "tipo": o.tipo,
+                "orden_mando": o.orden_mando,
+                "patron_clave_radial": o.patron_clave_radial,
+            }
+            for o in ofs
+        ],
+        "especialidades": [
+            {
+                "id": e.id,
+                "nombre": e.nombre,
+                "abreviatura": e.abreviatura,
+                "mostrar_en_filtro": e.mostrar_en_filtro,
+            }
+            for e in esps
+        ],
+    }
+
+
+@router.get("/cuerpo/plantilla.xlsx")
+def descargar_plantilla_cuerpo(ejemplo: bool = False) -> Response:
+    """Descarga la plantilla .xlsx formato tipo (o el ejemplo de CBP Peñaflor si ejemplo=true)."""
+    datos = cuerpo_xlsx.generar_plantilla_xlsx(ejemplo_penaflor=ejemplo)
+    nombre = "cbp_penaflor.xlsx" if ejemplo else "plantilla_cuerpo_bomberos.xlsx"
+    return Response(
+        content=datos,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
+@router.post("/cuerpo/importar")
+async def importar_cuerpo_xlsx(
+    request: Request,
+    dry_run: bool = False,
+    x_perfil: XPerfil = None,
+) -> Any:
+    """Analiza (dry_run=true) o aplica (dry_run=false) un archivo .xlsx de Cuerpo de Bomberos (D92).
+
+    Recibe los bytes crudos del `.xlsx` en el cuerpo de la petición (sin requerir python-multipart).
+    """
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    contenido = await request.body()
+    if not contenido:
+        raise error(400, "archivo_vacio", "envía el contenido del archivo .xlsx en el cuerpo de la petición")
+    analisis = await cuerpo_xlsx.analizar_xlsx(contenido, ctx.bd.lector)
+    if dry_run:
+        return analisis.a_dict()
+    if not analisis.valido:
+        return JSONResponse(status_code=422, content=analisis.a_dict())
+    resumen = await accion(ctx, lambda tx, ts: cuerpo_xlsx.aplicar_xlsx(tx, analisis, ts=ts, perfil=perfil))
+    return {**analisis.a_dict(), "resumen": resumen, "aplicado": True, "seq": ctx.difusor.seq}
+
+
 @router.get("/padron")
 async def buscar_padron(request: Request, q: str = "", limite: int = 30) -> dict[str, Any]:
-    """Búsqueda instantánea en el padrón offline por número de servicio o nombre."""
+    """Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave radial."""
     ctx = contexto(request)
     comps = await padron.companias(ctx.bd.lector)
+    ofs = await padron.oficialidad(ctx.bd.lector)
     comp_por_id = {c.id: c for c in comps}
     vols = await padron.buscar_voluntarios(ctx.bd.lector, q=q, limite=max(1, min(limite, 200)))
-    return {
-        "voluntarios": [
+    resultado_vols = []
+    for v in vols:
+        cia = comp_por_id.get(v.compania_id) if v.compania_id is not None else None
+        orden_m, cod_of, ambito = padron.info_mando_detalle(
+            v.rango,
+            v.compania_id,
+            clave_radial=v.clave_radial,
+            lista_oficialidad=ofs,
+            compania_codigo=None if cia is None else cia.codigo_efectivo,
+        )
+        resultado_vols.append(
             {
                 "numero_servicio": v.numero_servicio,
                 "nombre": v.nombre,
                 "compania_id": v.compania_id,
-                "compania_nombre": comp_por_id[v.compania_id].nombre if v.compania_id in comp_por_id else None,
-                "compania_nombre_corto": (
-                    comp_por_id[v.compania_id].nombre_corto if v.compania_id in comp_por_id else None
-                ),
-                "compania_color": comp_por_id[v.compania_id].color_hex if v.compania_id in comp_por_id else None,
+                "compania_nombre": None if cia is None else cia.nombre,
+                "compania_nombre_corto": None if cia is None else cia.nombre_corto,
+                "compania_color": None if cia is None else cia.color_hex,
                 "rango": v.rango,
-                "codigo_oficial": padron.info_mando(v.rango, v.compania_id)[1],
-                "orden_mando": padron.info_mando(v.rango, v.compania_id)[0],
+                "codigo_oficial": cod_of,
+                "orden_mando": orden_m,
+                "ambito_mando": ambito,
                 "especialidades": list(v.especialidades),
             }
-            for v in vols
-        ],
+        )
+    return {
+        "voluntarios": resultado_vols,
         "companias": [
             {
                 "id": c.id,
+                "codigo": c.codigo_efectivo,
                 "nombre": c.nombre,
                 "nombre_corto": c.nombre_corto,
                 "color_hex": c.color_hex,
-                "rango_inicio": c.rango_inicio,
-                "rango_fin": c.rango_fin,
+                "rango_inicio": c.rango_inicio if c.tiene_rango else None,
+                "rango_fin": c.rango_fin if c.tiene_rango else None,
             }
             for c in comps
         ],
@@ -1157,10 +1329,85 @@ async def caracterizar_nodo(
             nombre=cuerpo.nombre,
             compania_id=cuerpo.compania_id,
             rango=cuerpo.rango,
+            clave_radial=cuerpo.clave_radial,
             especialidades=cuerpo.especialidades,
         ),
     )
     return {"bombero_id": bombero_id, "asignacion_id": asignacion_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/personal/nominal", status_code=201)
+async def agregar_personal_nominal(
+    request: Request,
+    cuerpo: NuevoNominal,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Incorpora un bombero nominal SIN wearable (`dispositivo_id = NULL`) al incidente (D93)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    if cuerpo.cuadrilla_id is not None:
+        await _cuadrilla_del_incidente(ctx.bd.lector, cuerpo.cuadrilla_id)
+    bombero_id, asignacion_id = await accion(
+        ctx,
+        lambda tx, ts: padron.agregar_nominal(
+            tx,
+            incidente_id=inc,
+            ts=ts,
+            perfil=perfil,
+            numero_servicio=cuerpo.numero_servicio,
+            nombre=cuerpo.nombre,
+            compania_id=cuerpo.compania_id,
+            rango=cuerpo.rango,
+            clave_radial=cuerpo.clave_radial,
+            especialidades=cuerpo.especialidades,
+            cuadrilla_id=cuerpo.cuadrilla_id,
+        ),
+    )
+    return {"bombero_id": bombero_id, "asignacion_id": asignacion_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/personal/{bombero_id}/enlazar-equipo")
+async def promover_personal_nominal(
+    request: Request,
+    bombero_id: int,
+    cuerpo: PromoverNominal,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Enlaza un wearable real a un bombero nominal sin perder cuadrilla, T_zona ni llegada SCI 211 (D93)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    asg_id = await accion(
+        ctx,
+        lambda tx, ts: padron.promover_nominal(
+            tx,
+            incidente_id=inc,
+            bombero_id=bombero_id,
+            dispositivo_id=cuerpo.dispositivo_id,
+            ts=ts,
+            perfil=perfil,
+        ),
+    )
+    return {"asignacion_id": asg_id, "avisos": avisos_enlace(ctx, cuerpo.dispositivo_id), "seq": ctx.difusor.seq}
+
+
+@router.post("/personal/{bombero_id}/retirar")
+async def retirar_personal_incidente(
+    request: Request,
+    bombero_id: int,
+    cuerpo: RetirarPersonal | None = None,
+    x_perfil: XPerfil = None,
+) -> dict[str, Any]:
+    """Retira a un bombero (nominal o con wearable) del incidente (D93)."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    inc = await _incidente_abierto(ctx.bd.lector)
+    datos = RetirarPersonal() if cuerpo is None else cuerpo
+    _, cuadrilla_id = await accion(
+        ctx,
+        lambda tx, ts: incidentes.desenlazar_bombero(
+            tx, inc, bombero_id, motivo=datos.motivo, ts=ts, perfil=perfil, detalle=datos.detalle
+        ),
+    )
+    return {"bombero_id": bombero_id, "cuadrilla_id": cuadrilla_id, "seq": ctx.difusor.seq}
 
 
 @router.post("/nodos/{dispositivo_id}/resolver-reinicio")

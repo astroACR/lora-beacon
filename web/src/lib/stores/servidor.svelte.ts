@@ -15,9 +15,12 @@ import { obtener, url } from '../api/cliente';
 import type {
   Cambios,
   Compania,
+  Cuerpo,
   Entidad,
+  Especialidad,
   EventoPantallas,
   Foto,
+  Oficialidad,
   Parametros,
   Pulso,
   RespuestaEstado,
@@ -42,7 +45,10 @@ export const servidor = $state({
   demo: false,
   datosSimulados: false,
   parametros: null as Parametros | null,
+  cuerpo: null as Cuerpo | null,
   companias: [] as Compania[],
+  oficialidad: [] as Oficialidad[],
+  especialidades: [] as Especialidad[],
   instancia: '',
   seq: 0,
   entidades: {} as Record<string, Entidad>,
@@ -143,7 +149,10 @@ async function cargarEstado(): Promise<boolean> {
     servidor.demo = e.demo;
     servidor.datosSimulados = Boolean(e.datos_simulados ?? e.demo);
     servidor.parametros = e.parametros;
+    servidor.cuerpo = e.cuerpo ?? null;
     servidor.companias = Array.isArray(e.companias) ? e.companias : [];
+    servidor.oficialidad = Array.isArray(e.oficialidad) ? e.oficialidad : [];
+    servidor.especialidades = Array.isArray(e.especialidades) ? e.especialidades : [];
     servidor.pantallasSecundarias = e.pantallas_secundarias ?? 0;
     aplicarFoto(e);
     servidor.cargado = true;
@@ -235,6 +244,10 @@ function programarReintento(): void {
     }
     abrirFlujo();
   }, REINTENTO_MS);
+}
+
+export async function recargarEstado(): Promise<boolean> {
+  return cargarEstado();
 }
 
 export async function conectar(rol: RolPantalla = 'principal'): Promise<boolean> {

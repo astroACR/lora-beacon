@@ -14,14 +14,16 @@
   let { enfocado }: Props = $props();
 
   const equipos = $derived([
-    ...bomberos(servidor.entidades).map((b) => ({ id: b.dispositivo_id, texto: `${b.dispositivo_id} · ${b.nombre}` })),
+    ...bomberos(servidor.entidades)
+      .filter((b) => b.dispositivo_id !== null)
+      .map((b) => ({ id: b.dispositivo_id!, texto: `${b.dispositivo_id} · ${b.nombre}` })),
     ...nodos(servidor.entidades, 'sin_enlazar').map((n) => ({ id: n.dispositivo_id!, texto: `${n.dispositivo_id} · sin enlazar` })),
   ]);
   let elegido = $state('');
   // El equipo de la tarjeta abierta, si es un bombero; si no, el primero de la lista.
   $effect(() => {
     const e = enfocado ? servidor.entidades[enfocado] : undefined;
-    if (e?.tipo === 'bombero') elegido = e.dispositivo_id;
+    if (e?.tipo === 'bombero' && e.dispositivo_id) elegido = e.dispositivo_id;
     else if (!equipos.some((x) => x.id === elegido)) elegido = equipos[0]?.id ?? '';
   });
   const conectado = $derived(salud(servidor.entidades)?.conectado ?? false);

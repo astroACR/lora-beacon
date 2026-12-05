@@ -23,8 +23,11 @@ class Utm:
     norte: int  # metros
 
 
-def a_utm(lat: float, lon: float, zona: int, hemisferio: str) -> Utm:
-    este, norte, numero, _ = _utm.from_latlon(lat, lon, force_zone_number=zona, force_northern=hemisferio == "N")
+def a_utm(lat: float, lon: float, zona: int | None, hemisferio: str) -> Utm:
+    if zona is None:
+        este, norte, numero, _ = _utm.from_latlon(lat, lon, force_northern=hemisferio == "N")
+    else:
+        este, norte, numero, _ = _utm.from_latlon(lat, lon, force_zone_number=zona, force_northern=hemisferio == "N")
     # Con el hemisferio forzado, la librería no entrega la banda: se calcula desde la latitud.
     letra = _utm.latitude_to_zone_letter(lat) or "?"
     return Utm(zona=numero, letra=letra, este=round(float(este)), norte=round(float(norte)))

@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 import utm
 
 from .. import config
-from ..db import BaseDatos, cuadrillas, incidentes, personal
+from ..db import BaseDatos, cuadrillas, cuerpo_xlsx, incidentes, padron, personal
 from ..db.modelos import Perfil, TipoEvento
 from . import escenario_maqueta as esc
 from .modelo import UINT32_MAX, EventoRadio
@@ -535,6 +535,11 @@ class Simulador:
         cuadrillas a las horas del escenario. Devuelve el id del incidente."""
         perfil = PERFIL_ESCENARIO
         async with bd.escribir() as tx:
+            if await padron.obtener_cuerpo(tx) is None:
+                analisis = await cuerpo_xlsx.analizar_xlsx(
+                    cuerpo_xlsx.generar_plantilla_xlsx(ejemplo_penaflor=True), tx
+                )
+                await cuerpo_xlsx.aplicar_xlsx(tx, analisis, ts=self._inicio, perfil=perfil.value)
             for b in (*esc.BOMBEROS, esc.TARDIO):
                 await personal.registrar_dispositivo(
                     tx, b.etiqueta, "wearable", self._inicio, node_id=esc.node_id_de(b.etiqueta), hw_version="sim"

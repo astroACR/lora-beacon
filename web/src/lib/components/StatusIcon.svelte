@@ -18,6 +18,7 @@
     mayday: 'Mayday',
     cancelado_bombero: 'Cancelado por bombero',
     no_identificado: 'No identificado',
+    sin_equipo: 'Sin equipo RF',
   };
 </script>
 
@@ -42,6 +43,8 @@
     </span>
   {:else if estado === 'cancelado_bombero'}
     <span class="block w-3.5 h-3.5 rounded-full border-2 border-dashed border-mayday"></span>
+  {:else if estado === 'sin_equipo'}
+    <span class="block w-3 h-3 rounded-full border-[1.5px] border-fuerte/70 bg-superficie-alt"></span>
   {:else}
     <span class="flex w-3.5 h-3.5 items-center justify-center rounded-[3px] border-[1.5px] border-fuerte text-[10px] font-bold leading-none text-primario">?</span>
   {/if}

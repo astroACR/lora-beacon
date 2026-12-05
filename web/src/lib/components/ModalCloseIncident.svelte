@@ -110,32 +110,35 @@
             </div>
             <div class="space-y-1.5 max-h-40 overflow-y-auto">
               {#each sinCaracterizar as b (b.bombero_id)}
-                <form
-                  class="flex items-center gap-1.5 bg-superficie/90 text-primario p-1.5 rounded-lg border border-suave"
-                  onsubmit={(ev) => {
-                    ev.preventDefault();
-                    void caracterizarRapido(b.dispositivo_id);
-                  }}
-                >
-                  <span class="font-mono font-bold text-xs shrink-0">Nodo {b.dispositivo_id}</span>
-                  {#if b.compania_nombre_corto}
-                    <span class="text-[11px] text-secundario shrink-0">({b.compania_nombre_corto})</span>
-                  {/if}
-                  <input
-                    type="text"
-                    class="campo py-0.5 text-xs flex-1 min-w-0"
-                    placeholder="Nº servicio o nombre…"
-                    value={valoresServicio[b.dispositivo_id] ?? ''}
-                    oninput={(ev) => (valoresServicio[b.dispositivo_id] = (ev.target as HTMLInputElement).value)}
-                  />
-                  <button
-                    type="submit"
-                    class="px-2 py-1 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
-                    disabled={guardandoNodo === b.dispositivo_id || !(valoresServicio[b.dispositivo_id] ?? '').trim()}
+                {#if b.dispositivo_id}
+                  {@const dispId = b.dispositivo_id}
+                  <form
+                    class="flex items-center gap-1.5 bg-superficie/90 text-primario p-1.5 rounded-lg border border-suave"
+                    onsubmit={(ev) => {
+                      ev.preventDefault();
+                      void caracterizarRapido(dispId);
+                    }}
                   >
-                    OK
-                  </button>
-                </form>
+                    <span class="font-mono font-bold text-xs shrink-0">Nodo {dispId}</span>
+                    {#if b.compania_nombre_corto}
+                      <span class="text-[11px] text-secundario shrink-0">({b.compania_nombre_corto})</span>
+                    {/if}
+                    <input
+                      type="text"
+                      class="campo py-0.5 text-xs flex-1 min-w-0"
+                      placeholder="Nº servicio o nombre…"
+                      value={valoresServicio[dispId] ?? ''}
+                      oninput={(ev) => (valoresServicio[dispId] = (ev.target as HTMLInputElement).value)}
+                    />
+                    <button
+                      type="submit"
+                      class="px-2 py-1 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                      disabled={guardandoNodo === dispId || !(valoresServicio[dispId] ?? '').trim()}
+                    >
+                      OK
+                    </button>
+                  </form>
+                {/if}
               {/each}
             </div>
           </div>

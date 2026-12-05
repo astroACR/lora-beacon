@@ -191,28 +191,31 @@ async def asignar(
     *,
     incidente_id: int,
     bombero_id: int,
-    dispositivo_id: str,
+    dispositivo_id: str | None,
     ts: datetime,
     perfil: str,
 ) -> int:
-    """Enlaza un equipo con un bombero en el incidente abierto.
+    """Enlaza un equipo (o `None` para personal nominal sin wearable, D93) con un bombero en el incidente abierto.
 
     Un equipo tiene a lo más un bombero y un bombero a lo más un equipo (D41, D63). Si el equipo ya
     es de otro bombero, falla: antes hay que desenlazarlo (`desenlazar`, con su motivo y sus
     reglas). Si el bombero ya tiene otro equipo, falla: eso es `cambiar_equipo`."""
     exigir_tx(tx)
     await _exigir_abierto(tx, incidente_id)
-    previa = await asignacion_abierta(tx, incidente_id, dispositivo_id)
-    if previa is not None:
-        if previa.bombero_id == bombero_id:
-            return previa.id
-        raise ErrorDatos(f"{dispositivo_id} está enlazado con otro bombero: desenlázalo antes (D63)")
+    if dispositivo_id is not None:
+        previa = await asignacion_abierta(tx, incidente_id, dispositivo_id)
+        if previa is not None:
+            if previa.bombero_id == bombero_id:
+                return previa.id
+            raise ErrorDatos(f"{dispositivo_id} está enlazado con otro bombero: desenlázalo antes (D63)")
     otro = await uno(
         tx,
-        "SELECT dispositivo_id FROM asignacion WHERE incidente_id = ? AND bombero_id = ? AND hasta IS NULL",
+        "SELECT id, dispositivo_id FROM asignacion WHERE incidente_id = ? AND bombero_id = ? AND hasta IS NULL",
         (incidente_id, bombero_id),
     )
     if otro is not None:
+        if otro["dispositivo_id"] is None and dispositivo_id is None:
+            return int(otro["id"])
         raise ErrorDatos(f"el bombero {bombero_id} ya tiene el equipo {otro['dispositivo_id']}: usa cambiar_equipo (D63)")
     nombre = await uno(tx, "SELECT nombre FROM bombero WHERE id = ?", (bombero_id,))
     asignacion_id = await insertar(
@@ -312,6 +315,41 @@ async def desenlazar(
         tx, a.id, ts=ts, perfil=perfil, detalle={"motivo": motivo.value, "detalle": texto, "cuadrilla_id": cuadrilla_id}
     )
     return a.bombero_id, cuadrilla_id
+
+
+async def desenlazar_bombero(
+    tx: aiosqlite.Connection,
+    incidente_id: int,
+    bombero_id: int,
+    *,
+    motivo: MotivoDesenlace | str,
+    ts: datetime,
+    perfil: str,
+    detalle: str | None = None,
+) -> tuple[int, int | None]:
+    """Retira un bombero (con o sin wearable, D93) del incidente."""
+    exigir_tx(tx)
+    await _exigir_abierto(tx, incidente_id)
+    fila = await uno(
+        tx,
+        "SELECT * FROM asignacion WHERE incidente_id = ? AND bombero_id = ? AND hasta IS NULL",
+        (incidente_id, bombero_id),
+    )
+    if fila is None:
+        raise ErrorDatos(f"el bombero {bombero_id} no está activo en el incidente {incidente_id}")
+    a = desde_fila(Asignacion, fila)
+    if a.dispositivo_id is not None:
+        return await desenlazar(tx, incidente_id, a.dispositivo_id, motivo=motivo, ts=ts, perfil=perfil, detalle=detalle)
+    try:
+        motivo_enum = MotivoDesenlace(motivo)
+    except ValueError:
+        raise ErrorDatos(f"motivo de desenlace desconocido: {motivo!r}") from None
+    texto = (detalle or "").strip() or None
+    cuadrilla_id = await cuadrillas.sacar(tx, bombero_id, ts=ts, perfil=perfil, motivo=f"retirado: {motivo_enum.value}")
+    await cerrar_asignacion(
+        tx, a.id, ts=ts, perfil=perfil, detalle={"motivo": motivo_enum.value, "detalle": texto, "cuadrilla_id": cuadrilla_id}
+    )
+    return bombero_id, cuadrilla_id
 
 
 async def cambiar_equipo(

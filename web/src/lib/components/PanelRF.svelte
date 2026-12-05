@@ -73,6 +73,7 @@
       });
     }
     for (const b of listaBomberos) {
+      if (!b.dispositivo_id) continue;
       r.push({
         clave: `bombero:${b.bombero_id}`,
         equipo: b.dispositivo_id,

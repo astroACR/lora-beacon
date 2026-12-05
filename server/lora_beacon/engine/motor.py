@@ -84,6 +84,7 @@ class Estado(StrEnum):
     SIN_REPORTE = "sin_reporte"
     BATERIA_BAJA = "bateria_baja"
     OK = "ok"
+    SIN_EQUIPO = "sin_equipo"  # D93: personal nominal sin wearable (no cuenta como OK RF)
 
 
 # D43: de mayor a menor prioridad. OK es la ausencia de condiciones.

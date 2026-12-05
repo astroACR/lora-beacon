@@ -17,6 +17,7 @@
     rango?: string | null;
     companiaColor?: string | null;
     companiaNombre?: string | null;
+    dotacionBadge?: number | null; // D93: badge ×N en beacon de cuadrilla con personal sin wearable
   }
 
   export interface Rastro {
@@ -317,6 +318,7 @@
 
   // Orden de dibujo: infraestructura abajo, el mayday arriba de todo.
   const PESO: Record<Marcador['estado'], number> = {
+    sin_equipo: 0,
     ok: 1,
     bateria_baja: 2,
     sin_reporte: 2,
@@ -460,7 +462,8 @@
             <desc>{m.etiqueta}</desc>
             {#if oficial}
               {@const est = estiloPildoraOficial(m.estado)}
-              {@const anchoP = Math.max(46, (m.codigoOficial?.length ?? 2) * 8 + 26)}
+              {@const textoOf = `★${m.codigoOficial}${m.dotacionBadge ? ` · ×${m.dotacionBadge}` : ''}`}
+              {@const anchoP = Math.max(46, textoOf.length * 7.5 + 22)}
               {#if m.estado === 'mayday'}
                 <rect x={-anchoP / 2 - 4} y="-16" width={anchoP + 8} height="32" rx="16" fill="var(--color-estado-mayday-relleno)" fill-opacity="0.3" />
               {/if}
@@ -481,7 +484,7 @@
               />
               <circle cx={-anchoP / 2 + 10} cy="0" r="4" fill={m.companiaColor ?? 'var(--color-estado-ok-relleno)'} stroke="var(--color-fondo-superficie)" stroke-width="1" />
               <text x="5" y="4" text-anchor="middle" font-size="11" font-weight="800" fill={est.texto} font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
-                ★{m.codigoOficial}
+                {textoOf}
               </text>
             {:else}
               <circle r={RADIO_TOQUE} fill="transparent" />

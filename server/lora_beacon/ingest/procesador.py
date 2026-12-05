@@ -31,9 +31,12 @@ from ..db.modelos import (
     Bombero,
     Clima,
     Compania,
+    Cuerpo,
     Dispositivo,
+    Especialidad,
     Incidente,
     InfraPosicion,
+    Oficialidad,
     PmPosicion,
     TipoDispositivo,
     TipoEvento,
@@ -88,6 +91,9 @@ class Procesador:
         self._pm_manual: PmPosicion | None = None
         self._infra_manual: dict[str, InfraPosicion] = {}
         self._companias: list[Compania] = []
+        self._cuerpo: Cuerpo | None = None
+        self._oficialidad: list[Oficialidad] = []
+        self._especialidades: list[Especialidad] = []
         self._foto: Foto | None = None
 
     @property
@@ -133,11 +139,17 @@ class Procesador:
         pm_actual = await posiciones.pm_actual(c, inc_id)
         infra_actual = await posiciones.infra_actuales(c)
         lista_companias = await padron.companias(c)
+        cuerpo_actual = await padron.obtener_cuerpo(c)
+        lista_oficialidad = await padron.oficialidad(c)
+        lista_especialidades = await padron.especialidades(c)
         self._incidente, self._bomberos, self._dispositivos, self._registrados = incidente, bomberos, dispositivos, registrados
         self._ajenos = ajenos
         self._asignaciones, self._cerradas, self._cuadrillas, self._alarmas = asignaciones, cerradas, vigentes, abiertas
         self._llegadas, self._clima, self._pm_manual, self._infra_manual = llegadas, clima_actual, pm_actual, infra_actual
         self._companias = lista_companias
+        self._cuerpo = cuerpo_actual
+        self._oficialidad = lista_oficialidad
+        self._especialidades = lista_especialidades
         return self.evaluar()
 
     def evaluar(self) -> Foto:
@@ -161,6 +173,9 @@ class Procesador:
             pm_manual=self._pm_manual,
             infra_manual=self._infra_manual,
             companias=self._companias,
+            cuerpo=self._cuerpo,
+            oficialidad=self._oficialidad,
+            especialidades=self._especialidades,
         )
         cambios = transiciones(self._foto, foto)
         self._foto = foto
@@ -190,7 +205,7 @@ class Procesador:
                 cambio_alarmas |= c
                 cambio_personal |= cp
         equipo_por_node = {d.node_id: d.id for d in self._dispositivos if d.node_id is not None}
-        asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones}
+        asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones if a.dispositivo_id is not None}
         for e in guardados:
             self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
             if self.ultimo_paquete is None or e.ts_rx > self.ultimo_paquete:

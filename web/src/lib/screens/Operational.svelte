@@ -21,7 +21,7 @@
   import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
   import { alternarListaManual, resetearListaManual, sesion } from '../stores/sesion.svelte';
-  import { bomberos, climaActual, gateway, incidente, nodos, pmActual } from '../vista';
+  import { bomberos, climaActual, cuadrillas, gateway, incidente, nodos, pmActual } from '../vista';
 
   interface Props {
     oncambiarperfil: () => void;
@@ -84,14 +84,20 @@
         utm: pm.posicion.utm,
       });
     }
+    const cuadPorId = new Map(cuadrillas(servidor.entidades).map((c) => [c.id, c]));
     for (const b of bomberos(servidor.entidades)) {
       if (!b.posicion) continue;
+      const cu = b.cuadrilla_id !== null ? cuadPorId.get(b.cuadrilla_id) : undefined;
+      const mostrarDotacion =
+        cu !== undefined && (cu.sin_wearable ?? 0) > 0 && (b.lider || (cu.con_wearable ?? 0) === 1);
+      const dotacionBadge = mostrarDotacion ? (cu.dotacion_total ?? cu.miembros.length + (cu.sin_nominar ?? 0)) : null;
       const sufijo = b.estado === 'sin_reporte' ? ` (${edad(segundosDesde(b.ultimo_contacto))})` : '';
+      const sufDot = !b.codigo_oficial && dotacionBadge ? ` · ×${dotacionBadge}` : '';
       const etq = b.codigo_oficial
         ? b.codigo_oficial
         : b.caracterizado
-          ? b.nombre + sufijo
-          : `${b.dispositivo_id}${sufijo}`;
+          ? b.nombre + sufDot + sufijo
+          : `${b.dispositivo_id ?? 'Sin equipo'}${sufDot}${sufijo}`;
       r.push({
         clave: `bombero:${b.bombero_id}`,
         clase: 'bombero',
@@ -104,6 +110,7 @@
         rango: b.rango,
         companiaColor: b.compania_color,
         companiaNombre: b.compania_nombre_corto,
+        dotacionBadge,
         ...b.posicion,
       });
     }

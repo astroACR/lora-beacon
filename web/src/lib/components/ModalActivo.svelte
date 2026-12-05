@@ -8,6 +8,7 @@
   import ModalCloseIncident from './ModalCloseIncident.svelte';
   import ModalCloseMayday from './ModalCloseMayday.svelte';
   import ModalConfirmarMovimiento from './ModalConfirmarMovimiento.svelte';
+  import ModalCuerpo from './ModalCuerpo.svelte';
   import ModalDissolveCrew from './ModalDissolveCrew.svelte';
   import ModalIdentifyNode from './ModalIdentifyNode.svelte';
   import ModalLateNode from './ModalLateNode.svelte';
@@ -46,6 +47,8 @@
       <ModalMoverBombero bombero_id={m.bombero_id} />
     {:else if m.tipo === 'confirmar_movimiento'}
       <ModalConfirmarMovimiento bombero_id={m.bombero_id} destino_cuadrilla_id={m.destino_cuadrilla_id} />
+    {:else if m.tipo === 'configurar_cuerpo'}
+      <ModalCuerpo />
     {/if}
   {/key}
 {/if}

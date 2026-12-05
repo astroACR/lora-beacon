@@ -57,9 +57,12 @@ async def crear(
     lider_bombero_id: int | None = None,
     tarea: str | None = None,
     unidad_sci: str | None = None,
+    sin_nominar: int = 0,
 ) -> int:
     """Arma una cuadrilla con sus integrantes, líder y tarea en una sola transacción (SW-ASG-01)."""
     exigir_tx(tx)
+    if isinstance(sin_nominar, bool) or sin_nominar < 0:
+        raise ErrorDatos("sin_nominar debe ser un entero mayor o igual a 0")
     inc = await uno(tx, "SELECT fin FROM incidente WHERE id = ?", (incidente_id,))
     if inc is None:
         raise ErrorDatos(f"incidente desconocido: {incidente_id}")
@@ -72,8 +75,8 @@ async def crear(
     assert ultimo is not None
     cuadrilla_id = await insertar(
         tx,
-        "INSERT INTO cuadrilla (incidente_id, nombre, unidad_sci, creada, orden) VALUES (?, ?, ?, ?, ?)",
-        (incidente_id, nombre, unidad, tiempo.a_texto(ts), ultimo["m"] + 1),
+        "INSERT INTO cuadrilla (incidente_id, nombre, unidad_sci, creada, orden, sin_nominar) VALUES (?, ?, ?, ?, ?, ?)",
+        (incidente_id, nombre, unidad, tiempo.a_texto(ts), ultimo["m"] + 1, sin_nominar),
     )
     await bitacora.registrar(
         tx,
@@ -244,6 +247,27 @@ async def renombrar(tx: aiosqlite.Connection, cuadrilla_id: int, nombre: str, *,
     )
 
 
+async def cambiar_sin_nominar(
+    tx: aiosqlite.Connection, cuadrilla_id: int, sin_nominar: int, *, ts: datetime, perfil: str
+) -> None:
+    """Actualiza el conteo rápido `+N` de personal sin nominar en la cuadrilla (D93)."""
+    exigir_tx(tx)
+    if isinstance(sin_nominar, bool) or sin_nominar < 0:
+        raise ErrorDatos("sin_nominar debe ser un entero mayor o igual a 0")
+    cu = await _exigir_vigente(tx, cuadrilla_id)
+    if sin_nominar == cu.sin_nominar:
+        return
+    await modificar(tx, "UPDATE cuadrilla SET sin_nominar = ? WHERE id = ?", (sin_nominar, cuadrilla_id))
+    await bitacora.registrar(
+        tx,
+        incidente_id=cu.incidente_id,
+        ts=ts,
+        perfil=perfil,
+        tipo=TipoBitacora.SIN_NOMINAR_CAMBIADO,
+        detalle={"cuadrilla_id": cuadrilla_id, "antes": cu.sin_nominar, "despues": sin_nominar},
+    )
+
+
 async def siguiente_nombre(c: aiosqlite.Connection, incidente_id: int) -> str:
     """Genera un nombre correlativo 'Cuadrilla N' sin colisionar con cuadrillas vigentes."""
     filas = await todos(
@@ -322,7 +346,7 @@ async def desplegar(
         "INSERT INTO despliegue (cuadrilla_id, desde, perfil_desde) VALUES (?, ?, ?)",
         (cuadrilla_id, tiempo.a_texto(ts), p.value),
     )
-    n = await integrantes(tx, cuadrilla_id)
+    n = (await integrantes(tx, cuadrilla_id)) + cu.sin_nominar
     aviso = BajoMinimo(n, n_min) if n_min is not None and n < n_min else None
     detalle: dict[str, object] = {
         "cuadrilla_id": cuadrilla_id,

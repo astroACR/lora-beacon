@@ -37,6 +37,7 @@
   const umbral = $derived(servidor.parametros?.umbral_sin_reporte_s ?? 0);
 
   async function resolverReinicio(b: Bombero, accion: 'restaurar' | 'ignorar'): Promise<void> {
+    if (!b.dispositivo_id) return;
     procesando = `r:${b.dispositivo_id}`;
     try {
       await operar('POST', `/api/nodos/${encodeURIComponent(b.dispositivo_id)}/resolver-reinicio`, { accion });
@@ -49,6 +50,7 @@
   }
 
   async function resolverConflicto(b: Bombero, accion: 'mantener_manual' | 'usar_telemetria'): Promise<void> {
+    if (!b.dispositivo_id) return;
     procesando = `c:${b.dispositivo_id}`;
     try {
       await operar('POST', `/api/nodos/${encodeURIComponent(b.dispositivo_id)}/resolver-conflicto`, { accion });

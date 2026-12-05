@@ -41,6 +41,9 @@ TABLAS_ACTUALES = (
     "infra_posicion",  # 0003 (D46)
     "companias",  # 0004 (Rediseño CBP)
     "voluntarios",  # 0004 (Rediseño CBP)
+    "cuerpo",  # 0005 (D92 Pivote nacional)
+    "oficialidad",  # 0005 (D92 Pivote nacional)
+    "especialidades",  # 0005 (D92 Pivote nacional)
 )
 
 
@@ -157,9 +160,21 @@ async def poblar(bd: db.BaseDatos) -> None:
             tx, "REP-01", incidente_id=inc, modo="manual", lat=-33.55, lon=-70.868, ts=t(24), perfil="operador_rf"
         )
         await tx.execute(
-            "INSERT INTO voluntarios (numero_servicio, nombre, compania_id, rango, especialidades) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (301, "P. Rojas", 3, "Capitán", '["GTO Forestal"]'),
+            "INSERT INTO cuerpo (id, nombre, sigla, comuna, region, color_institucional, zona_utm) "
+            "VALUES (1, 'Cuerpo de Bomberos de Prueba', 'CBP', 'Peñaflor', 'Metropolitana', '#B91C1C', '19S')"
+        )
+        await tx.execute(
+            "INSERT OR IGNORE INTO companias (id, nombre, nombre_corto, color_hex, rango_inicio, rango_fin, codigo) "
+            "VALUES (3, '3ª Compañía', '3ª Cía', '#38BDF8', 310, 399, '3')"
+        )
+        await tx.execute(
+            "INSERT OR IGNORE INTO especialidades (nombre, abreviatura, mostrar_en_filtro) "
+            "VALUES ('GTO Forestal', 'GTO', 1)"
+        )
+        await tx.execute(
+            "INSERT INTO voluntarios (numero_servicio, nombre, compania_id, rango, clave_radial, especialidades) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (301, "P. Rojas", 3, "Capitán", "43", '["GTO Forestal"]'),
         )
 
 

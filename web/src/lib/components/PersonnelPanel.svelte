@@ -40,7 +40,7 @@
       g.filas.sort((a, b) => {
         if (a.orden_mando !== b.orden_mando) return a.orden_mando - b.orden_mando;
         if (a.caracterizado !== b.caracterizado) return a.caracterizado ? -1 : 1;
-        return a.dispositivo_id.localeCompare(b.dispositivo_id, 'es', { numeric: true });
+        return (a.dispositivo_id ?? a.nombre).localeCompare(b.dispositivo_id ?? b.nombre, 'es', { numeric: true });
       });
     }
     return resultado;

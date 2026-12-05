@@ -14,7 +14,8 @@ export type Modal =
   | { tipo: 'infra_pos'; dispositivo_id: string; lat?: number; lon?: number } // D46, A17
   | { tipo: 'cerrar_incidente' } // D49, D59
   | { tipo: 'mover_bombero'; bombero_id: number } // D89
-  | { tipo: 'confirmar_movimiento'; bombero_id: number; destino_cuadrilla_id: number | null }; // D89
+  | { tipo: 'confirmar_movimiento'; bombero_id: number; destino_cuadrilla_id: number | null } // D89
+  | { tipo: 'configurar_cuerpo' }; // D92: onboarding e importación .xlsx de Cuerpo de Bomberos
 
 export type DestinoMapa = { tipo: 'pm' } | { tipo: 'infra_pos'; dispositivo_id: string };
 

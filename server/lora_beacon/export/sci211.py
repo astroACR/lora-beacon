@@ -35,7 +35,8 @@ async def datos_sci211(
     )
     asig_por_eq: dict[str, list[tuple[int, Any, Any]]] = {}
     for a in asigs:
-        asig_por_eq.setdefault(a.dispositivo_id, []).append((a.bombero_id, a.desde, a.hasta))
+        if a.dispositivo_id is not None:
+            asig_por_eq.setdefault(a.dispositivo_id, []).append((a.bombero_id, a.desde, a.hasta))
 
     ult_pos: dict[int, tuple[float, float, str]] = {}
     for ev in eventos_inc:
@@ -60,7 +61,7 @@ async def datos_sci211(
     filas = []
     for bid, lista in sorted(por_bombero.items(), key=lambda kv: (kv[1][0].desde, kv[0])):
         b = bomberos.get(bid)
-        equipos = list(dict.fromkeys(a.dispositivo_id for a in lista))
+        equipos = list(dict.fromkeys(a.dispositivo_id for a in lista if a.dispositivo_id is not None))
         if b is None:
             nombre = f"Bombero {bid}"
         elif not b.caracterizado:
@@ -76,6 +77,7 @@ async def datos_sci211(
         llegada = llegadas.get(bid)
         pos = ult_pos.get(bid)
         zb, este, norte, utm_txt = texto_utm(pos[0] if pos else None, pos[1] if pos else None, p)
+        sin_equipo = len(equipos) == 0
         estado_enlace = "Enlazado al cierre" if any(a.hasta is None for a in lista) else "Desenlazado"
         if inc.fin is not None and all(a.hasta is not None and a.hasta == inc.fin for a in lista):
             estado_enlace = "Cerrado con el incidente"
@@ -85,7 +87,7 @@ async def datos_sci211(
                 "bombero_id": bid,
                 "nombre": nombre,
                 "rol": rol_txt or "Bombero",
-                "equipos": " -> ".join(equipos),
+                "equipos": " -> ".join(equipos) if equipos else "Sin dispositivo",
                 "cuadrilla": cuadrilla_de.get(bid, "Sin asignar (PM)"),
                 "hora_enlace": hora_local(lista[0].desde),
                 "hora_llegada": hora_local(llegada),
@@ -94,7 +96,11 @@ async def datos_sci211(
                 "utm_este": este,
                 "utm_norte": norte,
                 "ultima_posicion_utm": utm_txt,
-                "estado": estado_enlace if llegada is not None else f"{estado_enlace} (sin reporte)",
+                "estado": (
+                    f"{estado_enlace} (sin dispositivo)"
+                    if sin_equipo
+                    else (estado_enlace if llegada is not None else f"{estado_enlace} (sin reporte)")
+                ),
             }
         )
     return filas
