@@ -2,7 +2,7 @@
   "formato": 1,
   "puerto": 300,
   "proto": "proto/lorabeacon.proto",
-  "decisiones": "D50, D51, D53, D55, D60, D61, D62 y D67 de la ERS",
+  "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67 y D91 de la ERS",
   "generado_con": {
     "script": "proto/vectores/generar.py",
     "protobuf": "7.36.2",
@@ -349,6 +349,30 @@
         "temp_c": 31.0
       },
       "servidor": "SIS-CON-08: modo gateway."
+    },
+    {
+      "nombre": "latido_con_numero_servicio",
+      "descripcion": "Latido de un wearable caracterizado con número de servicio del padrón CBP (D91).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801155c80216b2a0e08011001182b200130e80538bf02",
+      "bytes": 23,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:01:00Z",
+        "modo": "wearable",
+        "estado_local": "movimiento",
+        "contador": 43,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "temp_c": 37.2,
+        "numero_servicio": 319
+      },
+      "servidor": "D90/D91: identifica automáticamente al voluntario contra el padrón offline (0 = sin asignar, volátil)."
     },
     {
       "nombre": "inmovilidad",

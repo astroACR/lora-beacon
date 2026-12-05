@@ -1,0 +1,72 @@
+name: CI — LoRa Beacon
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server-and-proto:
+    name: Servidor Python + Contrato Proto
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Instalar dependencias del servidor
+        working-directory: server
+        run: uv sync --frozen
+
+      - name: Verificar vectores del contrato protobuf (puerto 300)
+        run: uv run proto/vectores/generar.py --verificar
+
+      - name: Ejecutar pruebas unitarias e integración (pytest)
+        working-directory: server
+        run: uv run pytest
+
+  web-check:
+    name: Interfaz Web (svelte-check + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependencias web
+        working-directory: web
+        run: npm ci
+
+      - name: Type-check y validación Svelte
+        working-directory: web
+        run: npm run check
+
+      - name: Compilar bundle offline
+        working-directory: web
+        run: npm run build
+
+  doc-hygiene:
+    name: Higiene documental y secretos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar ausencia de enlaces a documentos migrados
+        run: |
+          if grep -rnE "docs/especificacion-requerimientos\.md|docs/hitos-v1-v2-v3\.md|docs/informacion-por-validar\.md|docs/brainstorming\.md" README.md CLAUDE.md config/ docs/ proto/; then
+            echo "ERROR: Se encontraron referencias obsoletas a documentos migrados a Notion."
+            exit 1
+          fi
+
+      - name: Verificar que no haya secretos ni llaves versionadas
+        run: |
+          if git ls-files | grep -iE '\.local\.|\.jks$|\.keystore$|keystore\.properties$|\.db$'; then
+            echo "ERROR: Se detectaron archivos prohibidos (secretos, keystores o bases de datos) en Git."
+            exit 1
+          fi

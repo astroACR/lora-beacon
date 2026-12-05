@@ -1,7 +1,7 @@
 # Plan de implementación del firmware de los nodos (V1 forestal)
 
 Versión 0.2, 01-12-2026. Estado: **aprobado por el autor el 01-12-2026** (P-F1 a P-F5 = D69–D73 de la ERS).
-Manda la ERS (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD; copia de trabajo en `docs/especificacion-requerimientos.md`). Lo que el servidor espera del firmware está en `docs/handoff-firmware.md`; el contrato de los mensajes propios, en `proto/`.
+Manda la **ERS Viva** en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407; decisiones en **Decisiones (Anexo F)**). Lo que el servidor espera del firmware está en `docs/handoff-firmware.md`; el contrato de los mensajes propios, en `proto/`.
 Confianza: **Ver.** verificado con fuente (firmware en la etiqueta `v2.7.26.54e0d8d`, salvo que se diga otra cosa), **Inf.** inferencia, **PV** por verificar.
 
 ## 1. Objetivo y alcance

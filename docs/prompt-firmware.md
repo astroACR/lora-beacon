@@ -2,8 +2,8 @@
 
 **Uso.** Pega el bloque de abajo al inicio del chat de firmware y adjunta:
 1. `docs/handoff-firmware.md` (v0.4): la lista de pendientes sale de ahí.
-2. `docs/especificacion-requerimientos.md`: la copia del repositorio trae D47–D68, que aún no están en la ERS viva.
-3. Si el chat no está en el proyecto "LoRa Beacon" de claude.ai, adjunta también `docs/hitos-v1-v2-v3.md` y `docs/contexto-proyecto.md`.
+2. **ERS Viva (`LB-SRS`)** y **Decisiones (Anexo F)** en Notion (`LoRa Beacon — Centro de Proyecto`, vía Notion MCP).
+3. `docs/contexto-proyecto.md` y `docs/plan-firmware.md`.
 
 Lo que el chat apruebe contigo vuelve al repositorio por el autor: las decisiones nuevas van al Anexo F (pendiente de conciliar con la ERS viva), y el `.proto` y los vectores de prueba llegan al servidor en P8.
 
@@ -37,11 +37,11 @@ acelerómetro RAK1904, LiPo 3,7 V. Huecos marcados PV: sensor de temperatura, bo
 
 ## 3. Lee primero
 1. docs/handoff-firmware.md completo. Es tu lista de trabajo.
-2. ERS (docs/especificacion-requerimientos.md): tabla 4.1 de parámetros; requisitos SIS-CON,
+2. ERS Viva en Notion (LB-SRS): tabla 4.1 de parámetros; requisitos SIS-CON,
    SIS-UI, SW-CON, SW-INT, SW-ENE, SIS-ENE, SIS-REG; Anexo A (A.1 y A.4); Anexo B2 (mensajes);
-   Anexo F (decisiones, sobre todo D19, D21, D27, D28, D31, D37, D46 y D47–D55); Anexo H.1.
-   Manda la ERS. Si el traspaso la contradice, avísale al autor.
-3. docs/hitos-v1-v2-v3.md: T1.1, T1.5, T1.6 y G1, con su criterio de aceptación.
+   Decisiones (Anexo F, sobre todo D19, D21, D27, D28, D31, D37, D46, D47–D76 y D91); Pendientes (Anexo H.1).
+   Manda la ERS Viva en Notion. Si el traspaso la contradice, avísale al autor.
+3. Base Hitos y Tareas en Notion: T1.1, T1.5, T1.6 y G1, con su criterio de aceptación.
 
 ## 4. Reglas no negociables
 - Meshtastic 2.7.26 (D21), región ANZ, preset MediumFast fijo (D19). Nunca el canal por defecto.

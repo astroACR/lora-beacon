@@ -2,7 +2,7 @@
 
 Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
-**Jerarquía.** Manda la ERS viva (https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD). Las decisiones D47–D68 están aprobadas por el autor y registradas en el Anexo F de la copia de la ERS del repositorio (`docs/especificacion-requerimientos.md`); el autor las concilia con la ERS viva. Si este documento difiere de la ERS, manda la ERS; avísale al autor.
+**Jerarquía.** Manda la ERS Viva en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407) y la base **Decisiones (Anexo F)** en el [Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3). Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
 
 ## 1. Lo esencial

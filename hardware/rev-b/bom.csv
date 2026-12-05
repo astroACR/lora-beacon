@@ -1,0 +1,17 @@
+Designator,Qty,MPN,Manufacturer,Package,Description,TempRange,Lifecycle,Alternate_MPN,Notes
+U1,1,RAK4631,RAKwireless,WisBlock Core 40-pin,Modulo MCU nRF52840 + LoRa SX1262 (915 MHz),-40..+85C,Active,,Se inserta en J_CORE (ficha A.2)
+U2,1,RAK12501,RAKwireless,WisBlock Sensor 24-pin,Modulo GNSS Quectel L76K,-40..+85C,Active,,Requiere slot con UART; alimentacion cortable (PCB-05)
+U3,1,RAK1904,RAKwireless,WisBlock Sensor 24-pin,Acelerometro 3 ejes LIS3DH,-40..+85C,Active,,Deteccion de inmovilidad (SW-CON-01)
+U4,1,RAK1902,RAKwireless,WisBlock Sensor 24-pin,Barometro LPS22HB (V2 estructural),-40..+85C,Active,,Piso diferencial V2 (H4)
+U5,1,DWM3001C,Qorvo,48-pin Castellated 27.1x19.13mm,Modulo transceptor UWB DW3110 + nRF52833,-40..+85C,Active,,Respondedor RIT V3 (D17); alimentacion cortable (PCB-05) + SWD (PCB-08); falta simbolo/huella KiCad
+U6,1,BQ25170DSGR,Texas Instruments,WSON-8 2x2mm,Cargador lineal 800mA LiFePO4 3.6V,-40..+85C,Active,,VSET para LiFePO4; NTC en pin TS junto a J_BAT
+U7,1,TPS63802DLAR,Texas Instruments,VSON-10 2x3mm,Convertidor buck-boost 3.3V alta eficiencia,-40..+85C,Active,,Confirmar alimentacion VBAT de RAK4631 (pendiente 4 handoff-pcb-revb)
+U8,1,MAX17260SETD+T,Analog Devices,TDFN-14 3x3mm,Medidor combustible bateria (coulomb counter) I2C 0x6C,-40..+85C,Active,,Reemplaza WLP; soldable con aire caliente; EP a GND (PCB-06)
+J_CORE,1,F40S1003K6M,RAKwireless,SMD 40-pin P0.4mm,Socket hembra WisBlock Core (eq. Panasonic A4S AXE540127),-40..+85C,Active,AXE540127,Verificar pinout 1:1 antes de fabricar
+J_SENS,3,F24S1003K6M,RAKwireless,SMD 24-pin P0.4mm,Socket hembra WisBlock Sensor (eq. Panasonic A4S AXE524127),-40..+85C,Active,AXE524127,Verificar asignacion de slots (pendiente 5)
+J_USB,1,2130830005,Molex,USB-C 2.0 SMD RA IPX8,Conector USB-C resistente al agua,-40..+85C,Active,,CC1/CC2 5.1k a GND + ESD; D+/D- a nRF52840 para deteccion USB datos (D37)
+J_BAT,1,S2B-PH-SM4-TB,JST,JST-PH 2-pin P2.0mm SMD,Conector bateria LiFePO4 3.6V,-25..+85C,Active,,RIESGO ACEPTADO: mismo formato que LiPo Rev A; ver FMEA-01
+J_RF,1,CONMHF4-SMD-G-T,Generic,MHF4 SMD,Conector RF 50 ohm para antena LoRa + medicion VNA,-40..+85C,Active,,Incluye punto de prueba 50 ohm y red pi (PCB-01/PCB-02)
+ANT_BLE,1,2450AT18B0100001E,Johanson Technology,Chip SMD 2.4GHz,Antena chip BLE 2.4 GHz,-40..+85C,Active,,Requiere red pi y zona sin cobre segun datasheet
+SW_MD,1,SW_Push_6x6x5mm,Generic,SMD 6x6mm,Pulsador momentaneo de Mayday,-40..+85C,Active,,Con pull-up y antirrebote; validar accionamiento con guantes (T1.6)
+SW_MODO,1,PCM12SMTR,C&K,SPDT SMD,Selector fisico tapado de 2 posiciones (Nodo / Infraestructura),-40..+85C,Active,,Decision D37

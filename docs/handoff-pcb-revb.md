@@ -1,6 +1,6 @@
 # Handoff: PCB Rev B de LoRa Beacon (librería KiCad lista)
 
-Actualizado: 30-11-2026. Ante cualquier diferencia manda la ERS: https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD (decisiones en el Anexo F, pendientes en el Anexo H). No cambies decisiones ni alcance sin preguntar. Español chileno con "tú". Marca la confianza: verificado, inferencia o por verificar.
+Actualizado: 04-12-2026. Ante cualquier diferencia manda la ERS Viva en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407; decisiones en `Decisiones (Anexo F)`, pendientes en `Pendientes y Validación GTO`). No cambies decisiones ni alcance sin preguntar. Español chileno con "tú". Marca la confianza: verificado, inferencia o por verificar.
 
 ## Versión de este diseño
 - **Rev B (ficha A.2 de la ERS):** placa base propia que recibe los módulos WisBlock (RAK4631 en el slot Core; RAK12501, RAK1904 y RAK1902 en slots de sensores de 24 pines). Suma energía LiFePO4 3,6 V (BQ25170 + TPS63802 buck-boost a 3,3 V + MAX17260 como medidor) y UWB con DWM3001C. Es la plataforma final de la tesis (D23). Tarea T5.1, fase F6 (meses 8–10). Criterio de salida: 3 placas pasan las pruebas de F1.

@@ -1,0 +1,2762 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LoRa Beacon",
+    "version": "0.0.1"
+  },
+  "paths": {
+    "/api/estado": {
+      "get": {
+        "summary": "Estado",
+        "description": "Foto completa (entidades) con su seq (B4).",
+        "operationId": "estado_api_estado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Estado Api Estado Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/salud": {
+      "get": {
+        "summary": "Salud",
+        "description": "Enlace gateway–servidor (SIS-INT-03): conectado y segundos desde el último paquete.",
+        "operationId": "salud_api_salud_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Salud Api Salud Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/eventos": {
+      "get": {
+        "summary": "Eventos",
+        "description": "SSE: cambios con `id: <instancia>:<seq>`; con Last-Event-ID (o `?desde=`) reenvía lo pendiente.",
+        "operationId": "eventos_api_eventos_get",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "pantalla",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "principal",
+              "title": "Pantalla"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bitacora": {
+      "get": {
+        "summary": "Ver Bitacora",
+        "description": "Acciones con hora y perfil (D41). Por defecto, las del incidente abierto.",
+        "operationId": "ver_bitacora_api_bitacora_get",
+        "parameters": [
+          {
+            "name": "incidente_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incidente Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Ver Bitacora Api Bitacora Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rastros": {
+      "get": {
+        "summary": "Ver Rastros",
+        "description": "Recorrido de cada bombero durante T_rastro del incidente abierto (SIS-UBI-03).\n\nLa ventana se cuenta hacia atrás desde la hora del servidor (`ahora`); con \"todo\", desde la\napertura. Solo limita lo dibujado: el registro guarda todo el incidente (SIS-DAT-03). Después de\nesta foto, la interfaz agrega las posiciones nuevas que llegan por SSE en cada bombero. Cada\npunto: [hora, lat, lon], en orden de hora; la interfaz los proyecta (UTM al mostrar, D36).",
+        "operationId": "ver_rastros_api_rastros_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ver Rastros Api Rastros Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidentes": {
+      "post": {
+        "summary": "Abrir Incidente",
+        "operationId": "abrir_incidente_api_incidentes_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbrirIncidente"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Abrir Incidente Api Incidentes Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidentes/{incidente_id}": {
+      "patch": {
+        "summary": "Cambiar Incidente",
+        "description": "Cambia T_zona o T_rastro durante el incidente (P5). El modo sombra no se cambia (A3).",
+        "operationId": "cambiar_incidente_api_incidentes__incidente_id__patch",
+        "parameters": [
+          {
+            "name": "incidente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incidente Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioIncidente"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cambiar Incidente Api Incidentes  Incidente Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidentes/{incidente_id}/cerrar": {
+      "post": {
+        "summary": "Cerrar Incidente",
+        "description": "Cierra el incidente. No con maydays sin cerrar (D49, A27). Si hay cuadrillas desplegadas,\nresponde 409 `cuadrillas_desplegadas` con el aviso; al reenviar con `replegar` (sus ids), cada\ndespliegue se cierra a la hora del cierre (D59). La exportación y la retención llegan en P7.",
+        "operationId": "cerrar_incidente_api_incidentes__incidente_id__cerrar_post",
+        "parameters": [
+          {
+            "name": "incidente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incidente Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CerrarIncidente"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cerrar Incidente Api Incidentes  Incidente Id  Cerrar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/enlaces": {
+      "post": {
+        "summary": "Enlazar",
+        "description": "Enlaza un wearable con un bombero (nombre libre) en el incidente abierto y avisa si la batería\nestá baja, si no reporta o si le falta la clave del gateway (no impide el enlace, D32).\n\nSi el equipo ya es de otro bombero, responde 409 `equipo_asignado` con el aviso sobre esa\npersona; con `reasignar` la desenlaza por error de enlace (D63) y enlaza a la nueva. Nunca con un\nmayday abierto de ese equipo.",
+        "operationId": "enlazar_api_enlaces_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoEnlace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Enlazar Api Enlaces Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/enlaces/{dispositivo_id}/desenlazar": {
+      "post": {
+        "summary": "Desenlazar",
+        "description": "El bombero sale de la lista y de su cuadrilla (D63). Motivo obligatorio. Con un mayday sin\ncerrar de ese equipo, 409 `mayday_abierto`: primero se cierra con \"Emergencia superada\". Si está\nen una cuadrilla desplegada o SIN REPORTE, 409 `confirmar_desenlace` con el aviso; al reenviar\ncon `confirmar`, se desenlaza.",
+        "operationId": "desenlazar_api_enlaces__dispositivo_id__desenlazar_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Desenlace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Desenlazar Api Enlaces  Dispositivo Id  Desenlazar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/enlaces/{dispositivo_id}/cambiar": {
+      "post": {
+        "summary": "Cambiar Equipo",
+        "description": "El mismo bombero sigue con otro wearable (D63): conserva su cuadrilla, su rol de líder y su\ntiempo desplegado. Con un mayday sin cerrar del equipo actual, 409 `mayday_abierto`.",
+        "operationId": "cambiar_equipo_api_enlaces__dispositivo_id__cambiar_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioEquipo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cambiar Equipo Api Enlaces  Dispositivo Id  Cambiar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas": {
+      "post": {
+        "summary": "Crear Cuadrilla",
+        "description": "Arma una cuadrilla (SW-ASG-01). Permite creación inline sin payload obligatorio (genera\nnombre correlativo 'Cuadrilla N' y líder automático si corresponde).",
+        "operationId": "crear_cuadrilla_api_cuadrillas_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NuevaCuadrilla"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Crear Cuadrilla Api Cuadrillas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas/orden": {
+      "put": {
+        "summary": "Ordenar Cuadrillas",
+        "description": "El CI fija el orden de la lista (D57): todas las cuadrillas vigentes, cada una una vez.",
+        "operationId": "ordenar_cuadrillas_api_cuadrillas_orden_put",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrdenCuadrillas"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ordenar Cuadrillas Api Cuadrillas Orden Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas/{cuadrilla_id}": {
+      "patch": {
+        "summary": "Cambiar Cuadrilla",
+        "description": "Integrantes, nombre, líder y tarea, en una sola transacción y conservando el historial (SW-ASG-03, 04).",
+        "operationId": "cambiar_cuadrilla_api_cuadrillas__cuadrilla_id__patch",
+        "parameters": [
+          {
+            "name": "cuadrilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cuadrilla Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioCuadrilla"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cambiar Cuadrilla Api Cuadrillas  Cuadrilla Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas/{cuadrilla_id}/desplegar": {
+      "post": {
+        "summary": "Desplegar",
+        "description": "Inicio del tiempo desplegado de la cuadrilla y de sus integrantes (D56); parte de cero (D58).\nBajo N_mín_cuadrilla se despliega igual: el aviso vuelve en `aviso_minimo` y queda en la bitácora\njunto con el despliegue (D80).",
+        "operationId": "desplegar_api_cuadrillas__cuadrilla_id__desplegar_post",
+        "parameters": [
+          {
+            "name": "cuadrilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cuadrilla Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Desplegar Api Cuadrillas  Cuadrilla Id  Desplegar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas/{cuadrilla_id}/replegar": {
+      "post": {
+        "summary": "Replegar",
+        "description": "Fin del despliegue en curso (D56); queda en el registro de despliegues (D58).",
+        "operationId": "replegar_api_cuadrillas__cuadrilla_id__replegar_post",
+        "parameters": [
+          {
+            "name": "cuadrilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cuadrilla Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Replegar Api Cuadrillas  Cuadrilla Id  Replegar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuadrillas/{cuadrilla_id}/disolver": {
+      "post": {
+        "summary": "Disolver",
+        "description": "Disuelve la cuadrilla (agregada en P5): sus integrantes quedan sin cuadrilla, en el PM. Si está\ndesplegada, 409 `cuadrillas_desplegadas` con el aviso de D59; al reenviar con `confirmar`, se\nrepliega a esta hora y se disuelve.",
+        "operationId": "disolver_api_cuadrillas__cuadrilla_id__disolver_post",
+        "parameters": [
+          {
+            "name": "cuadrilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cuadrilla Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Disolucion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Disolver Api Cuadrillas  Cuadrilla Id  Disolver Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alarmas/{alarma_id}/reconocer": {
+      "post": {
+        "summary": "Reconocer",
+        "description": "Registra hora y perfil (SIS-CON-09). No cierra la alarma (SIS-CON-11).",
+        "operationId": "reconocer_api_alarmas__alarma_id__reconocer_post",
+        "parameters": [
+          {
+            "name": "alarma_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Alarma Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reconocer Api Alarmas  Alarma Id  Reconocer Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alarmas/{alarma_id}/cerrar": {
+      "post": {
+        "summary": "Cerrar Alarma",
+        "description": "\"Emergencia superada\" (SIS-CON-11): solo con \"Confirmado por\"; \"otro\" exige texto.",
+        "operationId": "cerrar_alarma_api_alarmas__alarma_id__cerrar_post",
+        "parameters": [
+          {
+            "name": "alarma_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Alarma Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CierreAlarma"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cerrar Alarma Api Alarmas  Alarma Id  Cerrar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodos/{node_id}/identificar": {
+      "post": {
+        "summary": "Identificar",
+        "description": "\"Identificar nodo\" (D47): un equipo registrado cuyo node_id cambió, o un equipo nuevo.",
+        "operationId": "identificar_api_nodos__node_id__identificar_post",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Identificacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Identificar Api Nodos  Node Id  Identificar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodos/{node_id}/ajeno": {
+      "post": {
+        "summary": "Marcar Ajeno",
+        "description": "Marca o desmarca un nodo no identificado como \"ajeno\" (D77; agregada en P5). Pasa a una sección\nplegada de la interfaz, pero sus maydays nunca se ocultan. Queda en la bitácora con hora y perfil\ny vale hasta que alguien la deshaga.",
+        "operationId": "marcar_ajeno_api_nodos__node_id__ajeno_post",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaAjeno"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Marcar Ajeno Api Nodos  Node Id  Ajeno Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/clima": {
+      "put": {
+        "summary": "Actualizar Clima",
+        "description": "Registra condiciones meteorológicas manuales con hora de lectura y perfil (A15, SW-UI-11).",
+        "operationId": "actualizar_clima_api_clima_put",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoClima"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Actualizar Clima Api Clima Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pm": {
+      "put": {
+        "summary": "Actualizar Pm",
+        "description": "Fija la posición manual del PM o vuelve a seguir el GNSS del gateway (D76, D86).",
+        "operationId": "actualizar_pm_api_pm_put",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosicionManual"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Actualizar Pm Api Pm Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/infra/{dispositivo_id}/posicion": {
+      "put": {
+        "summary": "Actualizar Infra",
+        "description": "Fija la posición manual de un repetidor (o vuelve a su GNSS, D46).",
+        "operationId": "actualizar_infra_api_infra__dispositivo_id__posicion_put",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosicionManual"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Actualizar Infra Api Infra  Dispositivo Id  Posicion Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/{formato}.csv": {
+      "get": {
+        "summary": "Exportar Csv",
+        "description": "Exporta SCI 211, SCI 204, registro completo o registro de despliegues en CSV (UTF-8 con BOM).",
+        "operationId": "exportar_csv_api_export__formato__csv_get",
+        "parameters": [
+          {
+            "name": "formato",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "incidente_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incidente Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidentes/{incidente_id}/resumen": {
+      "get": {
+        "summary": "Resumen Incidente",
+        "description": "Vista previa de SCI 211 y SCI 204 para la pantalla de cierre.",
+        "operationId": "resumen_incidente_api_incidentes__incidente_id__resumen_get",
+        "parameters": [
+          {
+            "name": "incidente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incidente Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resumen Incidente Api Incidentes  Incidente Id  Resumen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidentes/{incidente_id}/reproduccion": {
+      "get": {
+        "summary": "Reproduccion Incidente",
+        "description": "Línea de tiempo real desde `evento.ts_rx` para reproducir el incidente sobre el mapa (A21).",
+        "operationId": "reproduccion_incidente_api_incidentes__incidente_id__reproduccion_get",
+        "parameters": [
+          {
+            "name": "incidente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incidente Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reproduccion Incidente Api Incidentes  Incidente Id  Reproduccion Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/padron": {
+      "get": {
+        "summary": "Buscar Padron",
+        "description": "Búsqueda instantánea en el padrón offline por número de servicio o nombre.",
+        "operationId": "buscar_padron_api_padron_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Buscar Padron Api Padron Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/padron/importar": {
+      "post": {
+        "summary": "Importar Padron",
+        "description": "Recarga el padrón offline desde CSV enviado o desde `config/padron_cbp.csv`.",
+        "operationId": "importar_padron_api_padron_importar_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportarPadron"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Importar Padron Api Padron Importar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodos/{dispositivo_id}/caracterizar": {
+      "post": {
+        "summary": "Caracterizar Nodo",
+        "description": "Caracteriza un wearable por `numero_servicio` (contra padrón offline) o `nombre` libre.\nNunca exige `cuadrilla_id`.",
+        "operationId": "caracterizar_nodo_api_nodos__dispositivo_id__caracterizar_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaracterizarNodo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Caracterizar Nodo Api Nodos  Dispositivo Id  Caracterizar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodos/{dispositivo_id}/resolver-reinicio": {
+      "post": {
+        "summary": "Resolver Reinicio Nodo",
+        "description": "Resuelve la sugerencia de restauración tras reinicio del wearable (`restaurar` | `ignorar`).",
+        "operationId": "resolver_reinicio_nodo_api_nodos__dispositivo_id__resolver_reinicio_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolverReinicio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resolver Reinicio Nodo Api Nodos  Dispositivo Id  Resolver Reinicio Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodos/{dispositivo_id}/resolver-conflicto": {
+      "post": {
+        "summary": "Resolver Conflicto Nodo",
+        "description": "Resuelve conflicto telemetría vs. manual (`mantener_manual` | `usar_telemetria`).",
+        "operationId": "resolver_conflicto_nodo_api_nodos__dispositivo_id__resolver_conflicto_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dispositivo Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolverConflicto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resolver Conflicto Nodo Api Nodos  Dispositivo Id  Resolver Conflicto Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/version": {
+      "get": {
+        "summary": "Obtener Version",
+        "description": "Devuelve versión del servidor, versión del contrato B4 y URLs LAN disponibles.",
+        "operationId": "obtener_version_api_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Obtener Version Api Version Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mapas": {
+      "get": {
+        "summary": "Mapas",
+        "operationId": "mapas_api_mapas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mapas Api Mapas Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mapas/{archivo}": {
+      "get": {
+        "summary": "Archivo",
+        "description": "El archivo entero; FileResponse responde 206 a las peticiones Range, que es como la librería\n`pmtiles` lee la cabecera, los directorios y cada tesela.",
+        "operationId": "archivo_mapas__archivo__get",
+        "parameters": [
+          {
+            "name": "archivo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Archivo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AbrirIncidente": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoIncidente",
+            "default": "forestal"
+          },
+          "modo_sombra": {
+            "type": "boolean",
+            "title": "Modo Sombra"
+          },
+          "t_zona_min": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "T Zona Min"
+          },
+          "t_rastro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Rastro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "modo_sombra",
+          "t_zona_min"
+        ],
+        "title": "AbrirIncidente"
+      },
+      "CambioCuadrilla": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "agregar": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Agregar",
+            "default": []
+          },
+          "agregar_dispositivos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Agregar Dispositivos",
+            "default": []
+          },
+          "retirar": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Retirar",
+            "default": []
+          },
+          "lider_bombero_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lider Bombero Id"
+          },
+          "tarea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tarea"
+          }
+        },
+        "type": "object",
+        "title": "CambioCuadrilla"
+      },
+      "CambioEquipo": {
+        "properties": {
+          "nuevo_dispositivo_id": {
+            "type": "string",
+            "title": "Nuevo Dispositivo Id"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nuevo_dispositivo_id"
+        ],
+        "title": "CambioEquipo"
+      },
+      "CambioIncidente": {
+        "properties": {
+          "t_zona_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Zona Min"
+          },
+          "t_rastro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Rastro"
+          }
+        },
+        "type": "object",
+        "title": "CambioIncidente"
+      },
+      "CaracterizarNodo": {
+        "properties": {
+          "numero_servicio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Servicio"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "compania_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compania Id"
+          },
+          "rango": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rango"
+          },
+          "especialidades": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Especialidades"
+          }
+        },
+        "type": "object",
+        "title": "CaracterizarNodo"
+      },
+      "CerrarIncidente": {
+        "properties": {
+          "replegar": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Replegar",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "CerrarIncidente"
+      },
+      "CierreAlarma": {
+        "properties": {
+          "confirmado_por": {
+            "$ref": "#/components/schemas/ConfirmadoPor"
+          },
+          "confirmado_texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmado Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmado_por"
+        ],
+        "title": "CierreAlarma"
+      },
+      "ConfirmadoPor": {
+        "type": "string",
+        "enum": [
+          "radiofrecuencia",
+          "visual",
+          "companero",
+          "otro"
+        ],
+        "title": "ConfirmadoPor",
+        "description": "Vía con que se confirma el cierre de un mayday (D31, SIS-CON-11)."
+      },
+      "Desenlace": {
+        "properties": {
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoDesenlace"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "title": "Desenlace"
+      },
+      "Disolucion": {
+        "properties": {
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Disolucion"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Identificacion": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "title": "Dispositivo Id"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoDispositivo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hw_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hw Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dispositivo_id"
+        ],
+        "title": "Identificacion"
+      },
+      "ImportarPadron": {
+        "properties": {
+          "csv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv"
+          }
+        },
+        "type": "object",
+        "title": "ImportarPadron"
+      },
+      "MarcaAjeno": {
+        "properties": {
+          "ajeno": {
+            "type": "boolean",
+            "title": "Ajeno"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ajeno"
+        ],
+        "title": "MarcaAjeno"
+      },
+      "MotivoDesenlace": {
+        "type": "string",
+        "enum": [
+          "sale_del_incidente",
+          "error_de_enlace"
+        ],
+        "title": "MotivoDesenlace",
+        "description": "Por qué se desenlaza un equipo de un bombero (D63). Obligatorio. El cambio de equipo de un\nbombero que sigue en el incidente no es un desenlace: es `incidentes.cambiar_equipo`."
+      },
+      "NuevaCuadrilla": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "miembros": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Miembros",
+            "default": []
+          },
+          "dispositivo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dispositivo Ids",
+            "default": []
+          },
+          "lider_bombero_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lider Bombero Id"
+          },
+          "auto_lider": {
+            "type": "boolean",
+            "title": "Auto Lider",
+            "default": false
+          },
+          "tarea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tarea"
+          },
+          "unidad_sci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Sci"
+          },
+          "desplegar": {
+            "type": "boolean",
+            "title": "Desplegar",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "NuevaCuadrilla"
+      },
+      "NuevoClima": {
+        "properties": {
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "humedad_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humedad Pct"
+          },
+          "viento_kmh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viento Kmh"
+          },
+          "viento_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viento Dir"
+          },
+          "observacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacion"
+          },
+          "ts_lectura": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts Lectura"
+          },
+          "fuente": {
+            "type": "string",
+            "title": "Fuente",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "title": "NuevoClima"
+      },
+      "NuevoEnlace": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "title": "Dispositivo Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          },
+          "reasignar": {
+            "type": "boolean",
+            "title": "Reasignar",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "dispositivo_id",
+          "nombre"
+        ],
+        "title": "NuevoEnlace"
+      },
+      "OrdenCuadrillas": {
+        "properties": {
+          "cuadrillas": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Cuadrillas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cuadrillas"
+        ],
+        "title": "OrdenCuadrillas"
+      },
+      "PosicionManual": {
+        "properties": {
+          "modo": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "gateway",
+              "gnss"
+            ],
+            "title": "Modo",
+            "default": "manual"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "este": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Este"
+          },
+          "norte": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norte"
+          },
+          "zona": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zona"
+          },
+          "hemisferio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "S"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hemisferio"
+          },
+          "alt_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt M"
+          }
+        },
+        "type": "object",
+        "title": "PosicionManual"
+      },
+      "ResolverConflicto": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "mantener_manual",
+              "usar_telemetria"
+            ],
+            "title": "Accion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion"
+        ],
+        "title": "ResolverConflicto"
+      },
+      "ResolverReinicio": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "restaurar",
+              "ignorar"
+            ],
+            "title": "Accion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion"
+        ],
+        "title": "ResolverReinicio"
+      },
+      "TipoDispositivo": {
+        "type": "string",
+        "enum": [
+          "wearable",
+          "rit",
+          "repetidor",
+          "gateway"
+        ],
+        "title": "TipoDispositivo"
+      },
+      "TipoIncidente": {
+        "type": "string",
+        "enum": [
+          "forestal",
+          "estructural",
+          "entrenamiento"
+        ],
+        "title": "TipoIncidente"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

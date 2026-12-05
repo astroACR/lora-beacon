@@ -119,6 +119,11 @@ VECTORES: list[dict] = [
          servidor="SIS-CON-08: modo gateway.",
          formato=1, ts_tx=t(0), cuerpo="latido", modo="GATEWAY", estado="ESTADO_SIN_DATO", contador=12,
          clave_gateway=False, mayday_activo=0, temp_c=31.0),
+    dict(nombre="latido_con_numero_servicio", paquete=DIFUSION,
+         descripcion="Latido de un wearable caracterizado con número de servicio del padrón CBP (D91).",
+         servidor="D90/D91: identifica automáticamente al voluntario contra el padrón offline (0 = sin asignar, volátil).",
+         formato=1, ts_tx=t(60), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=43,
+         clave_gateway=True, mayday_activo=0, temp_c=37.2, numero_servicio=319),
     dict(nombre="inmovilidad", paquete=DIFUSION,
          descripcion="Inmovilidad al cumplirse T_inmóvil = 150 s, con hora válida.",
          servidor="SIS-CON-03: estado inmóvil desde ts_ultimo_movimiento.",
@@ -186,6 +191,8 @@ def armar(pb, v: dict) -> bytes:
         p.latido.mayday_activo = v["mayday_activo"]
         if v["temp_c"] is not None:
             p.latido.temp_dc = round(v["temp_c"] * 10)
+        if v.get("numero_servicio"):
+            p.latido.numero_servicio = v["numero_servicio"]
         p.latido.SetInParent()
     elif c == "inmovilidad":
         p.inmovilidad.seg_quieto = v["seg_quieto"]
@@ -212,6 +219,8 @@ def esperado(v: dict) -> dict:
     elif c == "latido":
         e |= {"modo": MODO[v["modo"]], "estado_local": ESTADO[v["estado"]], "contador": v["contador"],
               "tiene_clave_gw": v["clave_gateway"], "mayday_id": v["mayday_activo"] or None, "temp_c": v["temp_c"]}
+        if v.get("numero_servicio"):
+            e["numero_servicio"] = v["numero_servicio"]
     elif c == "inmovilidad":
         e |= {"seg_quieto": v["seg_quieto"], "ts_ultimo_movimiento": iso(v["ts_inicio"])}
     elif c == "termica":
@@ -244,6 +253,8 @@ def interpretar(pb, crudo: bytes) -> dict:
         e |= {"modo": MODO[pb.Modo.Name(la.modo)], "estado_local": ESTADO[pb.EstadoLocal.Name(la.estado)],
               "contador": la.contador, "tiene_clave_gw": la.clave_gateway, "mayday_id": la.mayday_activo or None,
               "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None}
+        if la.numero_servicio:
+            e["numero_servicio"] = la.numero_servicio
     elif c == "inmovilidad":
         e |= {"seg_quieto": p.inmovilidad.seg_quieto, "ts_ultimo_movimiento": desde_epoch(p.inmovilidad.ts_inicio)}
     elif c == "termica":
@@ -276,7 +287,7 @@ def generar(pb) -> dict:
         "formato": 1,
         "puerto": 300,
         "proto": "proto/lorabeacon.proto",
-        "decisiones": "D50, D51, D53, D55, D60, D61, D62 y D67 de la ERS",
+        "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67 y D91 de la ERS",
         "generado_con": {
             "script": "proto/vectores/generar.py",
             "protobuf": importlib.metadata.version("protobuf"),

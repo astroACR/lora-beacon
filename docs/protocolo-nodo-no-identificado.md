@@ -1,6 +1,6 @@
 # Protocolo: nodo no identificado (V1 forestal)
 
-Versión 1.0, 01-12-2026. Estado: **aprobado** por el autor (D77, que precisa D47; Anexo F de `docs/especificacion-requerimientos.md`). El requisito es SW-ASG-06. Los pasos del CI se validan con el GTO (`docs/informacion-por-validar.md`); un cambio después de esa validación va como decisión nueva.
+Versión 1.0, 01-12-2026. Estado: **aprobado** por el autor (D77, que precisa D47; **Decisiones (Anexo F)** en Notion). El requisito es SW-ASG-06. Los pasos del CI se validan con el GTO (**Pendientes y Validación GTO** en Notion); un cambio después de esa validación va como decisión nueva.
 Confianza: **Ver.** verificado, **Inf.** inferencia, **PV** por verificar.
 
 ## 1. Qué es un nodo no identificado

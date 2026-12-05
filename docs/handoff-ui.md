@@ -4,7 +4,7 @@ Documento de traspaso para trabajar la interfaz en un chat aparte. La especifica
 
 Autor del proyecto: Diego Acuña (dueño del proyecto y de la cuenta de Figma).
 
-Fuente de verdad de los requisitos: la especificación viva en https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD (cambia seguido; leerla antes de cada sesión). Los IDs citados abajo (SW-UI, SW-ASG, SW-INT, SW-CON, SIS-CON, SIS-UI, SIS-UBI, SIS-DAT, SIS-INT) son de ese documento.
+Fuente de verdad de los requisitos: la **ERS Viva** en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407; cambia seguido, leerla antes de cada sesión). Los IDs citados abajo (SW-UI, SW-ASG, SW-INT, SW-CON, SIS-CON, SIS-UI, SIS-UBI, SIS-DAT, SIS-INT) son de ese documento.
 
 Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
 
@@ -18,9 +18,9 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - 29-11 (D30): la UX se diseña y prototipa en Figma, en la cuenta del autor, con el plan U0–U6. Desde el 30-11 se trabaja en la cuenta de estudiante del autor.
 - 30-11 (D31): cierre del mayday. El bombero cancela con una nueva pulsación de T_cancel (5 s), aceptada pasado T_bloqueo (5 s) desde la activación, también después de que el mayday fue reconocido. El cancelado queda marcado "cancelado por bombero" y, aun así, se cierra en la tablet con el mismo flujo: cualquier perfil elige de forma obligatoria "Confirmado por" (radiofrecuencia, visual, por compañero u otro con texto) y pulsa "Emergencia superada". Reconocer no cierra el mayday. ERS: SIS-UI-06, SIS-CON-10, SIS-CON-11, SW-CON-05.
 - 30-11 (D32): la pantalla de enlace de wearables es obligatoria antes de la vista operativa; se enlazan solo los equipos que se activarán, en el cuartel o en el incidente; un nodo que aparece sin enlazar se muestra "sin enlazar" y se enlaza ahí mismo, con nombre y cuadrilla nueva, antes de desplegarse (nunca solo); al recargar se vuelve a la vista operativa tras verificar la conexión con los nodos y las últimas actualizaciones. ERS: SIS-UI-05 (ampliado), SW-UI-07, SW-UI-08, SW-ASG-05.
-- 30-11 (D33): zonas de seguridad y rutas de escape fuera de V1 (ver docs/brainstorming.md).
+- 30-11 (D33): zonas de seguridad y rutas de escape fuera de V1 (ver **Brainstorming y Fuera de Alcance** en Notion).
 - 30-11 (D34): modos claro y oscuro de alto contraste; rojo institucional solo en identidad, separado del rojo de alarma; mayday con parpadeo (≤ 3 destellos/s, WCAG 2.3.1) y beep no invasivo; lienzo de 1280 × 800 px horizontal, revisado en 1180 × 820. ERS: SW-UI-09, SW-UI-10.
-- 30-11 (D35): el clima sale de la estación portátil del puesto de mando (modelo y conexión en docs/informacion-por-validar.md). ERS: SW-UI-11.
+- 30-11 (D35): el clima sale de la estación portátil del puesto de mando (modelo y conexión en **Pendientes y Validación GTO** en Notion). ERS: SW-UI-11.
 - 30-11 (D36): coordenadas en UTM con datum WGS-84, estándar operativo nacional; zona y dígitos por validar con el GTO. ERS: SIS-UBI-07, SW-UI-04 (grilla UTM).
 - 30-11 (D37): selector de 2 posiciones, nodo e infraestructura; en infraestructura el equipo es gateway con USB de datos y repetidor sin él. Para la UI: la vista técnica de RF y el mapa muestran repetidores y gateway como equipos de infraestructura.
 - 30-11 (D38): el ancla de acceso pasa a brainstorming. No hay "última entrada" automática: en V1 la alarma muestra nombre, cuadrilla y última posición. En V2 la entrada y salida de estructuras se registra a mano en la tablet, con hora, acceso y perfil de quien registra, y actualiza el conteo en zona de peligro (SIS-UBI-08).
@@ -98,11 +98,11 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 - Patrones de vibración o tono distintos para "mayday enviado" y "mayday cancelado": propuesta pendiente del autor (SIS-UI-03).
 
 ## Preguntas abiertas
-- T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (docs/informacion-por-validar.md).
+- T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (ver **Pendientes y Validación GTO** en Notion).
 - Resueltas el 30-11 las preguntas del plan del prototipo que tocaban la interfaz (docs/plan-prototipo-ci.md, sección 9): prioridad del estado mostrado (D43), maydays simultáneos apilados (D44) y chip "Activar sonido" en la laptop tras recargar (D45). "Sin reporte" se marca a los 135 s, con la antigüedad del último contacto siempre visible (D42).
 
 ## Plan de desarrollo UX (adoptado 29-11, D30)
-Alineado con el calendario de docs/hitos-v1-v2-v3.md. Toda prueba con personas espera G0.
+Alineado con el calendario de **Hitos y Tareas** en Notion. Toda prueba con personas espera G0.
 
 | Etapa | Cuándo | Qué | Herramientas | Estado |
 |---|---|---|---|---|

@@ -16,11 +16,10 @@ de edición de archivos.
 1. CLAUDE.md. Para este trabajo, "el plan" es docs/plan-prototipo-ci.md: las fases están en la
    sección 8, el stack (D39) en la 2 y el alcance en la 1.
 2. docs/plan-prototipo-ci.md completo, sobre todo la fase {FASE} y la tabla de ajustes (sección 4).
-3. docs/especificacion-requerimientos.md: tabla 4.1 (parámetros), 4.2 CON, 4.6 UI, 4.7 INT, 4.8 DAT,
-   4.9 SEG, 7.2, 7.3 y Anexo B (B2 mensajes, B3 modelo de datos, B4 API). Manda la ERS ante
-   cualquier diferencia. Es la copia de trabajo del repositorio: trae las decisiones recientes
-   (Anexo F) aunque el autor aún no las concilie con la ERS viva.
-   Para P8, además: proto/lorabeacon.proto (formato 1, D60–D62) y docs/handoff-firmware.md.
+3. ERS Viva en Notion (LB-SRS, vía Notion MCP): tabla 4.1 (parámetros), 4.2 CON, 4.6 UI, 4.7 INT, 4.8 DAT,
+   4.9 SEG, 7.2, 7.3 y Anexo B (B2 mensajes, B3 modelo de datos, B4 API), más la base
+   Decisiones (Anexo F). Manda la ERS Viva ante cualquier diferencia.
+   Para P8, además: proto/lorabeacon.proto (formato 1, D60–D62, D91) y docs/handoff-firmware.md.
 4. docs/handoff-ui.md (decisiones D31–D38 de la interfaz y brechas). Donde diga "PWA", léelo
    como "interfaz web": D40 lo reemplaza (navegador en la laptop y app Android en la tablet).
 5. La REFERENCIA VISUAL es la interfaz ya implementada en web/ (aprobada por el autor en P5) y sus
@@ -54,10 +53,8 @@ de edición de archivos.
   es ambiguo, está marcado PV o está en la sección 9 del plan sin resolver, DETENTE Y PREGUNTA.
   No inventes formatos oficiales (SCI 211/204). El latido y los demás mensajes propios están
   fijados en proto/lorabeacon.proto (D62): no los cambies sin una decisión nueva.
-- No adelantes fases. En docs/especificacion-requerimientos.md
-  solo registras lo que el autor aprueba: fila nueva en el Anexo F (nunca edites una existente),
-  los cambios que arrastra y una fila en Revisiones y en H.3 marcada "pendiente de conciliar con
-  la ERS viva".
+- No adelantes fases. Toda decisión nueva aprobada por el autor se registra en Notion
+  (fila nueva en Decisiones / Anexo F; nunca edites una existente), sin duplicar copias de gestión en Git.
 
 ## 3. Cómo mantener el diseño (la maqueta ya está portada)
 - Solo los tokens de web/src/lib/styles/tokens.css, expuestos a Tailwind con @theme; la paleta por

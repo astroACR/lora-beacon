@@ -1,7 +1,7 @@
 # Parámetros del sistema LoRa Beacon.
 #
-# Copia de la tabla 4.1 de la ERS (exportación del 30-11-2026). Manda la ERS viva:
-# https://claude.ai/artifact/7TfjRgabELhv2z3Sk7zFhD
+# Copia de la tabla 4.1 de la ERS Viva en Notion (LoRa Beacon — Centro de Proyecto):
+# https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407
 # Si la ERS cambia un valor, se cambia aquí (SIS-MNT-02). El código nunca repite estos números.
 #
 # Unidades en el nombre de la clave: _s segundos, _min minutos, _m metros, _pct porcentaje,

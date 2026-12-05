@@ -1,5 +1,7 @@
 # LoRa Beacon
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
 Sistema autónomo y sin internet que le entrega al comandante del incidente (CI) la contabilidad automática del personal desplegado: quién está, desde cuándo, en qué estado y con qué tarea.
 
 Proyecto de título de Diego Acuña, bombero voluntario. Es una tesis de investigación aplicada de la Universidad Andrés Bello (diciembre de 2026 a noviembre de 2027), pensada para llegar a ser un producto.
@@ -26,7 +28,7 @@ LoRa Beacon apoya ese trabajo. **Complementa** el Sistema de Comando de Incident
 | **V2** | Incendio estructural | Registro de entrada y salida de estructuras, piso aproximado dentro del edificio | Etapas finales |
 | **V3** | Búsqueda RIT | Herramienta de distancia y dirección para encontrar a un bombero caído | Etapas finales |
 
-**Fuera de alcance** (ideas para el futuro, en `docs/brainstorming.md`): zonas de seguridad y rutas de escape, modo evacuación y registro automático de accesos.
+**Fuera de alcance** (ideas para el futuro, en **Brainstorming y Fuera de Alcance** en Notion): zonas de seguridad y rutas de escape, modo evacuación y registro automático de accesos.
 
 ## Objetivos
 
@@ -54,10 +56,20 @@ La documentación de gestión, la **ERS Viva**, decisiones (`D1–D89+`), hitos,
 | Documento | Contenido |
 |---|---|
 | `CLAUDE.md` | Contexto, reglas de frontera (Git vs. Notion) e instrucciones para asistentes de IA. |
+| `CHANGELOG.md` / `SECURITY.md` | Historial de versiones (SemVer) y política de seguridad, secretos y privacidad. |
 | `docs/contexto-proyecto.md` | Estado actual, arquitectura y pendientes técnicos. |
-| `docs/handoff-ui.md` | Diseño de la interfaz del CI. |
-| `docs/handoff-firmware.md` | Contrato y expectativas del servidor hacia el firmware. |
-| `docs/handoff-pcb-revb.md` | Diseño de la placa propia (Rev B). |
-| `docs/plan-prototipo-ci.md` | Plan por fases (`P0–P8`) del servidor local y la interfaz del CI. |
-| `docs/plan-firmware.md` | Plan por fases (`FW0–FW7`) del firmware y pruebas de banco. |
+| `docs/arquitectura.md` | Diagramas C4, flujo de ingesta en tiempo real y modelo ER (18 tablas SQLite). |
+| `docs/api/` | Contrato HTTP REST (`openapi.json`) y especificación SSE (`sse-eventos.md`). |
+| `docs/operacion/` | Runbook de Puesto de Mando, guías rápidas (CI / Operador RF), privacidad (Ley 21.719), SOP de flasheo y checklist de cuartel. |
+| `docs/handoff-ui.md` | Diseño de la interfaz del CI y rediseño operativo CBP Peñaflor. |
+| `docs/handoff-firmware.md` / `docs/firmware-confiabilidad.md` | Contrato del servidor hacia el firmware, máquinas de estado, watchdog/NVM y cumplimiento GPL-3.0. |
+| `docs/handoff-pcb-revb.md` / `docs/hardware-fmea.md` | Diseño de la placa propia (Rev B) y análisis de modos de fallo (FMEA). |
+| `hardware/` | Estructura versionada de KiCad, mBOM (`hardware/rev-b/bom.csv`) y CAD. |
+| `proto/` | ICD del puerto privado 300 (`lorabeacon.proto` y 21 vectores verificables). |
+| `docs/plan-prototipo-ci.md` / `docs/plan-firmware.md` | Planes por fases del servidor/UI (`P0–P8`) y del firmware (`FW0–FW7`). |
+| `docs/plantillas/` | Actas de pruebas de banco (`B-01` a `B-11`) y reportes de ensayo de hardware. |
 | `presentacion/` | Presentación web interactiva offline (Svelte 5 + Vite). |
+
+## Licencia
+
+Este proyecto está licenciado bajo la **GNU General Public License v3.0 (GPLv3)**. Consulta el archivo [LICENSE](LICENSE) para más detalles.

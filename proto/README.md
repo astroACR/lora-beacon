@@ -1,29 +1,43 @@
-# proto/: contrato de los mensajes propios del puerto privado
+# proto/ — ICD (Interface Control Document) del Puerto Privado 300
 
-Fuente única del formato que comparten el firmware y el servidor (D51, D60–D62 de la ERS).
+Fuente única del contrato binario compartido entre el firmware (`firmware/`, nanopb) y el servidor local (`server/`, protobuf). Decisiones aplicables: `D50`, `D51`, `D53`, `D55`, `D60–D62`, `D67` y `D91` en **Decisiones (Anexo F)** (Notion).
 
-| Archivo | Qué es |
+| Archivo | Contenido |
 |---|---|
-| `lorabeacon.proto` | Formato 1: sobre `Paquete` (versión, hora de envío y un cuerpo) con mayday, cancelación, latido, inmovilidad y térmica. Puerto Meshtastic 300 |
-| `vectores/formato1.json` | 20 vectores de prueba: payload en hexadecimal, lo esperado con los nombres y unidades de `EventoRadio` del servidor y la regla que aplica el servidor |
-| `vectores/generar.py` | Genera y verifica los vectores compilando el `.proto` real |
+| `lorabeacon.proto` | Formato 1 (`syntax = "proto3"`): sobre `Paquete` (versión, `ts_tx` UTC y cuerpo `oneof`: `Mayday`, `Cancelacion`, `Latido`, `Inmovilidad`, `Termica`). Puerto Meshtastic **300** (`D60`). |
+| `vectores/formato1.json` | **21 vectores de prueba deterministas**: payload en hexadecimal, salida esperada en unidades de `EventoRadio` y regla del servidor (incluye `latido_con_numero_servicio`, `formato_futuro` y casos de robustez). |
+| `vectores/generar.py` | Compila `lorabeacon.proto` con `protoc`, regenera y verifica byte a byte `formato1.json`. |
 
-## Uso
+---
+
+## 1. Presupuesto de bytes y tiempo en aire (MediumFast, SF9, 250 kHz)
+
+| Mensaje | Transporte Meshtastic | Tamaño típico en aire | Tiempo en aire aprox. | Notas |
+|---|---|---|---|---|
+| `Mayday` | Directo al gateway (`want_ack=true`, `want_response=false`) + difusión de respaldo (`D28`) | 57 B (difusión) / 69 B (directo) | ~0,19 s / ~0,22 s | `mayday_id` uint32 aleatorio ≠ 0; se repite cada `T_latido` hasta ACK |
+| `Cancelacion` | Igual que `Mayday` (`D28`, `D31`) | 57–69 B | ~0,19–0,22 s | Repite `mayday_id` + última posición conocida (`D51`) |
+| `Latido` | Difusión en canal privado cada `T_latido = 60 s` | 40–52 B | ~0,16–0,18 s | Incluye `modo`, `estado`, `contador`, `clave_gateway`, `mayday_activo`, `temp_dc` (`optional`) y `numero_servicio` (varint, 0 si no asignado; `D91`) |
+| `Inmovilidad` | Difusión al cumplir `T_inmóvil = 150 s` | ~38 B | ~0,15 s | `seg_quieto` + `ts_inicio` (0 si sin hora) |
+| `Termica` | Difusión al superar `U_term = 60 °C` | ~34 B | ~0,14 s | `temp_dc` en décimas de °C |
+
+---
+
+## 2. Reglas de evolución y compatibilidad hacia atrás
+
+1. **Extensiones retrocompatibles (mantienen `formato = 1`):** agregar campos opcionales con nuevo número de tag proto3 cuyo valor por defecto (`0` / ausente) preserve el comportamiento anterior (ej. `uint32 numero_servicio = 7`, `D91`). Requiere decisión nueva en `Anexo F` y regeneración de vectores.
+2. **Cambios incompatibles (exigen subir `formato`):** renombrar semántica, cambiar unidades, reutilizar tags o alterar tipos de campos existentes obliga a incrementar `formato` (ej. `formato = 2`), registrar decisión en `Anexo F` y agregar nuevos vectores.
+3. **Resiliencia en recepción (`D62`):** si el servidor recibe un `formato > 1`, **nunca descarta un Mayday por la versión**; intenta decodificarlo con el esquema conocido y registra advertencia en logs.
+4. **Horas sin sincronía (`D51`, `D67`):** `0` significa "sin hora válida" (`None` en el servidor). `ts_tx` y `ts_fix` deben provenir siempre del mismo reloj del nodo.
+
+---
+
+## 3. Verificación automatizada (Servidor y Firmware)
 
 ```powershell
 uv run proto/vectores/generar.py              # regenera formato1.json
-uv run proto/vectores/generar.py --verificar  # falla si formato1.json no coincide
+uv run proto/vectores/generar.py --verificar  # falla si formato1.json difiere del .proto
 ```
 
-`uv` instala `grpcio-tools` solo para el script (dependencias en línea, PEP 723). No es una dependencia del servidor ni del firmware.
-
-## Quién los usa
-
-- **Servidor (P8):** `server/lora_beacon/ingest/puerto_privado.py` decodifica cada `hex` y compara con `esperado`. Los dos vectores `robustez_*` no tienen el comportamiento decidido: el campo `servidor` trae una propuesta.
-- **Firmware:** la prueba nativa codifica cada vector con nanopb y exige los mismos bytes (docs/plan-firmware.md).
-
-## Reglas
-
-- Cambiar un campo o su significado exige subir `formato`, una decisión nueva en el Anexo F de la ERS y regenerar los vectores.
-- El `hex` es `Data.payload` del paquete Meshtastic, sin cifrado ni encabezado. El campo `paquete_meshtastic` solo da el contexto (destino y `want_ack`).
-- Las posiciones y las horas de los vectores son ficticias.
+- **Servidor:** `server/tests/test_p8a_puerto_privado.py` valida todos los vectores de `formato1.json` contra `puerto_privado.py`.
+- **Firmware:** el fork guarda una copia sincronizada de `lorabeacon.proto` y `formato1.json` en `src/modules/lorabeacon/proto/` y valida cada vector byte a byte con nanopb en `pio test -e native` (`D71`).
+- **CI:** `.github/workflows/ci.yml` ejecuta `--verificar` en cada push/PR.
