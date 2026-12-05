@@ -11,9 +11,10 @@ from conftest import T0
 from test_procesador import Reloj
 
 from lora_beacon import config
-from lora_beacon.db import bitacora
+from lora_beacon.db import bitacora, cuadrillas
 from lora_beacon.db.modelos import TipoEvento
 from lora_beacon.engine.motor import Estado, EstadoAlarma, ParamsMotor
+from lora_beacon.geo.distancia import distancia_m
 from lora_beacon.ingest import escenario_maqueta as esc
 from lora_beacon.ingest.procesador import Procesador
 from lora_beacon.ingest.puerto_privado import EstadoLocal, Modo
@@ -34,6 +35,7 @@ async def demo(bd, **kw):
     pr = Procesador(bd, P, reloj, periodo_evaluacion_s=PARAMS.servidor.periodo_evaluacion_s)
     await pr.iniciar()
     await pr.procesar(sim.eventos_hasta(T_FOTO))
+    pr.observadores.append(sim.sincronizar_foto)
     return sim, pr, reloj, inc
 
 
@@ -52,7 +54,9 @@ def estados(foto) -> dict[str, Estado]:
 def test_escenario_20_bomberos_2_repetidores_y_el_gateway():
     assert len(esc.BOMBEROS) == PARAMS.incidente.n_bomberos == 20
     assert Counter(i.tipo for i in esc.INFRAESTRUCTURA) == {"repetidor": 2, "gateway": 1}
-    assert Counter(b.cuadrilla for b in esc.BOMBEROS) == {"C1": 5, "C2": 4, "C3": 5, "C4": 4, None: 2}
+    assert Counter(b.cuadrilla for b in esc.BOMBEROS) == {"C1": 4, "C2": 4, "C3": 4, "C4": 3, None: 5}
+    assert sum(1 for c in esc.CUADRILLAS if c.desplegada_s is not None) == 2
+    assert sum(1 for c in esc.CUADRILLAS if c.desplegada_s is None) == 2
     nombres = [b.nombre for b in esc.BOMBEROS]
     assert len(set(nombres)) == 20
     ids = [esc.node_id_de(b.etiqueta) for b in (*esc.BOMBEROS, esc.TARDIO, *esc.INFRAESTRUCTURA)]
@@ -82,23 +86,35 @@ async def test_reproduce_la_foto_de_la_maqueta(bd):
         assert b.calculado.edad_contacto_s <= hace[b.dispositivo_id]
     assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-12").calculado.edad_contacto_s == 240
 
-    # Cuadrillas en el orden de la maqueta (D57), con el líder primero (SW-UI-06) y los dos del PM al
+    # Cuadrillas en el orden de la maqueta (D57), con el líder primero (SW-UI-06) y los 5 del PM al
     # final, sin cuadrilla.
     orden = [(b.cuadrilla, b.dispositivo_id, b.lider) for b in foto.bomberos]
     assert orden[0] == ("C1", "LB-01", True)
     assert [o[1] for o in orden if o[2]] == ["LB-01", "LB-06", "LB-10", "LB-15"]
-    assert [o[:2] for o in orden[-2:]] == [(None, "LB-19"), (None, "LB-20")]
+    assert [o[:2] for o in orden[-5:]] == [
+        (None, "LB-05"),
+        (None, "LB-14"),
+        (None, "LB-18"),
+        (None, "LB-19"),
+        (None, "LB-20"),
+    ]
 
-    # Despliegues de la maqueta (D56): C3 lleva 3 h 05 y pasó T_zona (3 h): "Rotar" en la cuadrilla
-    # y alerta en cada integrante (SIS-CON-05). Los del PM no están desplegados.
+    # Despliegues iniciales del demo: 2 desplegadas (C2 y C3), 2 replegadas en PM (C1 y C4).
+    # C3 lleva 3 h 05 y pasó T_zona (3 h): "Rotar" en la cuadrilla y alerta en cada integrante.
     assert [c.cuadrilla.nombre for c in foto.cuadrillas] == ["C1", "C2", "C3", "C4"]
     for c, cs in zip(foto.cuadrillas, esc.CUADRILLAS, strict=True):
-        assert T_FOTO - c.desplegada_desde == timedelta(seconds=cs.desplegada_s)
+        if cs.desplegada_s is None:
+            assert c.desplegada_desde is None
+        else:
+            assert c.desplegada_desde is not None
+            assert T_FOTO - c.desplegada_desde == timedelta(seconds=cs.desplegada_s)
         assert c.alerta_t_zona == (cs.codigo == "C3")
+    desplegadas_cod = {c.codigo for c in esc.CUADRILLAS if c.desplegada_s is not None}
     for b in foto.bomberos:
-        if b.cuadrilla is None:
+        if b.cuadrilla not in desplegadas_cod:
             assert b.desplegado_desde is None and not b.alerta_t_zona
         else:
+            assert b.desplegado_desde is not None
             assert b.alerta_t_zona == (b.cuadrilla == "C3")
 
     infra = {n.dispositivo_id: n for n in foto.infraestructura}
@@ -261,3 +277,53 @@ async def test_escena_penaflor_ubica_pm_y_bomberos_en_pelvin(bd):
 def test_escena_desconocida_falla():
     with pytest.raises(ValueError, match="escena"):
         Simulador(PARAMS, T_FOTO, escena="no-existe")
+
+
+async def test_desplegar_mueve_hacia_incidente_y_replegar_hacia_pm(bd):
+    sim, pr, reloj, _ = await demo(bd)
+    gw = next(n for n in pr.foto.infraestructura if n.dispositivo_id == "GW-01")
+    assert gw.nodo is not None and gw.nodo.posicion is not None
+    pm_lat, pm_lon = gw.nodo.posicion.lat, gw.nodo.posicion.lon
+
+    def pos_de(foto, etq: str) -> tuple[float, float]:
+        b = next(x for x in foto.bomberos if x.dispositivo_id == etq)
+        assert b.nodo is not None and b.nodo.posicion is not None
+        return b.nodo.posicion.lat, b.nodo.posicion.lon
+
+    # Al inicio: C1 (LB-01) está replegada en el PM y C2 (LB-07) está desplegada en el incidente.
+    dist_c1_ini = distancia_m(pm_lat, pm_lon, *pos_de(pr.foto, "LB-01"))
+    dist_c2_ini = distancia_m(pm_lat, pm_lon, *pos_de(pr.foto, "LB-07"))
+    assert dist_c1_ini < 60
+    assert dist_c2_ini > 250
+
+    # El CI despliega C1 y repliega C2.
+    c1_id = next(c.cuadrilla.id for c in pr.foto.cuadrillas if c.cuadrilla.nombre == "C1")
+    c2_id = next(c.cuadrilla.id for c in pr.foto.cuadrillas if c.cuadrilla.nombre == "C2")
+    async with bd.escribir() as tx:
+        await cuadrillas.desplegar(tx, c1_id, ts=reloj(), perfil="ci")
+        await cuadrillas.replegar(tx, c2_id, ts=reloj(), perfil="ci")
+    await pr.refrescar()
+
+    # Durante el traslado (tras ~2 min), ambos avanzan hacia sus nuevos destinos.
+    foto_mid = await avanzar(sim, pr, reloj, 120)
+    dist_c1_mid = distancia_m(pm_lat, pm_lon, *pos_de(foto_mid, "LB-01"))
+    dist_c2_mid = distancia_m(pm_lat, pm_lon, *pos_de(foto_mid, "LB-07"))
+    assert dist_c1_mid > dist_c1_ini + 60
+    assert dist_c2_mid < dist_c2_ini - 60
+
+    # Tras 8 minutos, C1 llegó al incidente y C2 llegó al PM a descansar.
+    foto_fin = await avanzar(sim, pr, reloj, 360)
+    assert distancia_m(pm_lat, pm_lon, *pos_de(foto_fin, "LB-01")) > 250
+    assert distancia_m(pm_lat, pm_lon, *pos_de(foto_fin, "LB-07")) < 60
+
+    # Una vez en destino, ambos siguen realizando pequeños movimientos dinámicos (sin quedar congelados).
+    pos_c1_a = pos_de(foto_fin, "LB-01")
+    pos_c2_a = pos_de(foto_fin, "LB-07")
+    pos_pm_a = pos_de(foto_fin, "LB-19")  # sin cuadrilla, en el PM
+    foto_trabajo = await avanzar(sim, pr, reloj, 240)
+    assert pos_de(foto_trabajo, "LB-01") != pos_c1_a
+    assert pos_de(foto_trabajo, "LB-07") != pos_c2_a
+    assert pos_de(foto_trabajo, "LB-19") != pos_pm_a
+    # Siguen acotados a su zona (no se alejan del PM quienes descansan).
+    assert distancia_m(pm_lat, pm_lon, *pos_de(foto_trabajo, "LB-07")) < 60
+    assert distancia_m(pm_lat, pm_lon, *pos_de(foto_trabajo, "LB-19")) < 60

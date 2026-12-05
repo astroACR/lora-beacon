@@ -218,6 +218,7 @@ def crear_app(
                         await procesador.procesar(historia[i : i + LOTE_MAXIMO])
                     log.info("modo demo: escenario de la maqueta con %d paquetes de historia (DATOS SIMULADOS)", len(historia))
                     app.state.fuente = sim
+                    procesador.observadores.append(sim.sincronizar_foto)
                     tarea_fuente = asyncio.create_task(sim.ejecutar(cola), name="simulador")
                     tareas.append(tarea_fuente)
                     nombre_fuente = "simulador"

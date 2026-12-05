@@ -38,8 +38,10 @@ def _aqui(e: float, n: float) -> tuple[float, float]:
 
 # --- Movimiento simulado --------------------------------------------------------------------
 
-VELOCIDAD_TRASLADO_M_S = 0.8  # caminata del PM al sector de trabajo
-VELOCIDAD_PATRULLA_M_S = 0.1  # desplazamiento lento en el sector
+VELOCIDAD_TRASLADO_M_S = 1.6  # caminata rápida entre el PM y el sector de trabajo
+VELOCIDAD_PATRULLA_M_S = 0.55  # referencia de desplazamiento dinámico en el sector
+RADIO_TRABAJO_INCIDENTE_M = 32.0  # movimientos pequeños y dinámicos trabajando en el incidente
+RADIO_DESCANSO_PM_M = 18.0  # movimientos pequeños y dinámicos descansando/preparándose en el PM
 DESCARGA_WEARABLE_PCT_H = 4.0
 DESCARGA_REPETIDOR_PCT_H = 2.0
 CANAL_PCT = 14.2  # uso del canal que muestra la maqueta (A16 lo reemplaza por el medido)
@@ -51,8 +53,9 @@ ALTITUD_M = 400.0  # el valle al sur del Camino Las Violetas
 class CuadrillaSim:
     codigo: str
     tarea: str
-    desplegada_s: int  # tiempo desde su despliegue (D56) hasta t0
+    desplegada_s: int | None  # tiempo desde su despliegue (D56) hasta t0; None = replegada en PM
     lider: str  # etiqueta del equipo del líder
+    sector_utm: tuple[float, float]  # centro del sector de trabajo en el incidente
 
 
 @dataclass(frozen=True)
@@ -83,34 +86,45 @@ class InfraSim:
     hops: int
 
 
+# Sectores del incidente para cuadrillas nuevas creadas durante el demo.
+SECTORES_INCIDENTE_UTM: tuple[tuple[float, float], ...] = (
+    _aqui(344_780, 6_312_560),  # flanco noroeste
+    _aqui(345_120, 6_312_620),  # flanco noreste
+    _aqui(345_260, 6_312_280),  # quebrada sureste
+    _aqui(344_720, 6_312_140),  # flanco suroeste
+    _aqui(344_980, 6_312_450),  # foco central
+)
+
+# Al inicio del demo: 2 cuadrillas desplegadas (C2, C3), 2 replegadas en PM (C1, C4)
+# y 5 bomberos sin cuadrilla en el PM (LB-05, LB-14, LB-18, LB-19, LB-20).
 CUADRILLAS = (
-    CuadrillaSim("C1", "Línea de contención norte", 10_680, "LB-01"),
-    CuadrillaSim("C2", "Liquidación quebrada este", 9_600, "LB-06"),
-    CuadrillaSim("C3", "Cortafuego sur", 11_100, "LB-10"),
-    CuadrillaSim("C4", "Vigía y patrullaje oeste", 4_800, "LB-15"),
+    CuadrillaSim("C1", "Línea de contención norte", None, "LB-01", _aqui(344_965, 6_312_670)),
+    CuadrillaSim("C2", "Liquidación quebrada este", 9_600, "LB-06", _aqui(345_225, 6_312_470)),
+    CuadrillaSim("C3", "Cortafuego sur", 11_100, "LB-10", _aqui(345_140, 6_312_115)),
+    CuadrillaSim("C4", "Vigía y patrullaje oeste", None, "LB-15", _aqui(344_600, 6_312_380)),
 )
 
 BOMBEROS = (
-    BomberoSim("LB-01", "P. Rojas", "C1", _aqui(344_920, 6_312_690), 12, 88, 36, -84, 7.5, 1, 15),
-    BomberoSim("LB-02", "M. Díaz", "C1", _aqui(344_985, 6_312_660), 25, 85, 37, -86, 6.8, 1, 15),
-    BomberoSim("LB-03", "F. Muñoz", "C1", _aqui(345_040, 6_312_710), 40, 79, 38, -89, 5.2, 1, 15),
-    BomberoSim("LB-04", "C. Vera", "C1", _aqui(344_955, 6_312_625), 18, 16, 37, -85, 7.0, 1, 15),
-    BomberoSim("LB-05", "A. Pérez", "C1", _aqui(344_890, 6_312_640), 31, 82, 36, -87, 6.1, 1, 15),
-    BomberoSim("LB-06", "J. Soto", "C2", _aqui(345_210, 6_312_480), 20, 76, 44, -94, 3.5, 2, 15),
-    BomberoSim("LB-07", "D. Castro", "C2", _aqui(345_175, 6_312_455), 15, 81, 41, -91, 4.8, 2, 15),
-    BomberoSim("LB-08", "L. Torres", "C2", _aqui(345_245, 6_312_425), 22, 78, 40, -92, 4.2, 2, 15),
-    BomberoSim("LB-09", "R. Fuentes", "C2", _aqui(345_280, 6_312_515), 50, 74, 39, -96, 2.5, 2, 15),
-    BomberoSim("LB-10", "S. Reyes", "C3", _aqui(345_110, 6_312_140), 10, 68, 42, -88, 5.5, 1, 15),
-    BomberoSim("LB-11", "V. Morales", "C3", _aqui(345_165, 6_312_110), 28, 64, 43, -90, 4.9, 1, 15),
-    BomberoSim("LB-12", "N. Silva", "C3", _aqui(345_225, 6_312_080), 240, 61, 40, -104, -2.0, 2, 15),
-    BomberoSim("LB-13", "T. Contreras", "C3", _aqui(345_075, 6_312_090), 35, 70, 41, -87, 6.0, 1, 15),
-    BomberoSim("LB-14", "G. Sepúlveda", "C3", _aqui(345_135, 6_312_180), 19, 72, 39, -86, 6.4, 1, 15),
-    BomberoSim("LB-15", "B. Araya", "C4", _aqui(344_610, 6_312_410), 14, 92, 34, -79, 9.2, 1, 25),
-    BomberoSim("LB-16", "H. Rojas", "C4", _aqui(344_565, 6_312_350), 44, 90, 35, -82, 8.1, 1, 25),
-    BomberoSim("LB-17", "E. Gómez", "C4", _aqui(344_635, 6_312_310), 21, 91, 34, -80, 8.8, 1, 25),
-    BomberoSim("LB-18", "K. Flores", "C4", _aqui(344_585, 6_312_460), 33, 89, 35, -83, 7.9, 1, 25),
-    BomberoSim("LB-19", "I. Navarro", None, _aqui(344_810, 6_312_235), 9, 98, 29, -62, 12.0, 0, 0),
-    BomberoSim("LB-20", "O. Bravo", None, _aqui(344_850, 6_312_230), 11, 97, 29, -64, 11.5, 0, 0),
+    BomberoSim("LB-01", "P. Rojas", "C1", _aqui(344_920, 6_312_690), 12, 88, 36, -84, 7.5, 1, 30),
+    BomberoSim("LB-02", "M. Díaz", "C1", _aqui(344_985, 6_312_660), 25, 85, 37, -86, 6.8, 1, 30),
+    BomberoSim("LB-03", "F. Muñoz", "C1", _aqui(345_040, 6_312_710), 40, 79, 38, -89, 5.2, 1, 30),
+    BomberoSim("LB-04", "C. Vera", "C1", _aqui(344_955, 6_312_625), 18, 16, 37, -85, 7.0, 1, 30),
+    BomberoSim("LB-05", "A. Pérez", None, _aqui(344_815, 6_312_270), 31, 82, 30, -64, 11.2, 0, 28),
+    BomberoSim("LB-06", "J. Soto", "C2", _aqui(345_210, 6_312_480), 20, 76, 44, -94, 3.5, 2, 32),
+    BomberoSim("LB-07", "D. Castro", "C2", _aqui(345_175, 6_312_455), 15, 81, 41, -91, 4.8, 2, 32),
+    BomberoSim("LB-08", "L. Torres", "C2", _aqui(345_245, 6_312_425), 22, 78, 40, -92, 4.2, 2, 32),
+    BomberoSim("LB-09", "R. Fuentes", "C2", _aqui(345_280, 6_312_515), 50, 74, 39, -96, 2.5, 2, 32),
+    BomberoSim("LB-10", "S. Reyes", "C3", _aqui(345_110, 6_312_140), 10, 68, 42, -88, 5.5, 1, 32),
+    BomberoSim("LB-11", "V. Morales", "C3", _aqui(345_165, 6_312_110), 28, 64, 43, -90, 4.9, 1, 32),
+    BomberoSim("LB-12", "N. Silva", "C3", _aqui(345_225, 6_312_080), 240, 61, 40, -104, -2.0, 2, 32),
+    BomberoSim("LB-13", "T. Contreras", "C3", _aqui(345_075, 6_312_090), 35, 70, 41, -87, 6.0, 1, 32),
+    BomberoSim("LB-14", "G. Sepúlveda", None, _aqui(344_845, 6_312_275), 19, 72, 30, -63, 11.4, 0, 28),
+    BomberoSim("LB-15", "B. Araya", "C4", _aqui(344_610, 6_312_410), 14, 92, 34, -79, 9.2, 1, 35),
+    BomberoSim("LB-16", "H. Rojas", "C4", _aqui(344_565, 6_312_350), 44, 90, 35, -82, 8.1, 1, 35),
+    BomberoSim("LB-17", "E. Gómez", "C4", _aqui(344_635, 6_312_310), 21, 91, 34, -80, 8.8, 1, 35),
+    BomberoSim("LB-18", "K. Flores", None, _aqui(344_865, 6_312_245), 33, 89, 29, -65, 11.0, 0, 28),
+    BomberoSim("LB-19", "I. Navarro", None, _aqui(344_810, 6_312_235), 9, 98, 29, -62, 12.0, 0, 28),
+    BomberoSim("LB-20", "O. Bravo", None, _aqui(344_850, 6_312_230), 11, 97, 29, -64, 11.5, 0, 28),
 )
 
 INFRAESTRUCTURA = (

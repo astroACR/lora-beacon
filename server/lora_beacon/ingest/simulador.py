@@ -30,7 +30,8 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from math import cos, hypot, sin
+from math import cos, hypot, pi, sin, tau
+from typing import TYPE_CHECKING
 
 import utm
 
@@ -40,6 +41,9 @@ from ..db.modelos import Perfil, TipoEvento
 from . import escenario_maqueta as esc
 from .modelo import UINT32_MAX, EventoRadio
 from .puerto_privado import EstadoLocal, Modo
+
+if TYPE_CHECKING:
+    from ..engine.foto import Foto
 
 # Cada cuánto avanza el simulador en tiempo real. Menor que el plazo de SIS-CON-01 (5 s).
 PASO_S = 1.0
@@ -52,16 +56,36 @@ PERFIL_ESCENARIO = Perfil.CI
 
 Reloj = Callable[[], datetime]
 
+_ANGULO_AUREO = 2.399963229728653  # ~137.5°: reparte waypoints sin patrón circular
+
+
+def _hash01(semilla: int, *valores: int) -> float:
+    """Número determinista en [0, 1) a partir de la semilla y enteros de entrada."""
+    h = (semilla + 0x9E37_79B9_7F4A_7C15) & 0xFFFF_FFFF_FFFF_FFFF
+    for v in valores:
+        h ^= (v + 0x9E37_79B9_7F4A_7C15 + ((h << 6) & 0xFFFF_FFFF_FFFF_FFFF) + (h >> 2))
+        h &= 0xFFFF_FFFF_FFFF_FFFF
+    h = ((h ^ (h >> 30)) * 0xBF58_476D_1CE4_E5B9) & 0xFFFF_FFFF_FFFF_FFFF
+    h = ((h ^ (h >> 27)) * 0x94D0_49BB_1331_11EB) & 0xFFFF_FFFF_FFFF_FFFF
+    h ^= h >> 31
+    return (h & 0x1F_FFFF_FFFF_FFFF) / float(1 << 53)
+
 
 @dataclass
 class _Nodo:
     etiqueta: str | None  # None: nodo no registrado
     node_id: int
     modo: Modo
-    base: tuple[float, float]  # UTM en el sector de trabajo (en t0)
-    pm: tuple[float, float]  # UTM antes de salir del PM
-    salida: datetime | None  # despliegue de su cuadrilla (D56); None: no sale del PM
-    patrulla_m: float
+    sector_incidente: tuple[float, float]  # UTM en el sector de trabajo
+    pos_pm: tuple[float, float]  # UTM de descanso/espera cerca del PM
+    origen: tuple[float, float]  # UTM donde partió el traslado vigente
+    destino: tuple[float, float]  # UTM hacia donde se dirige o donde opera actualmente
+    inicio_traslado: datetime  # instante en que parte el traslado vigente
+    en_incidente: bool  # True: desplegado (hacia/en incidente); False: replegado o sin cuadrilla (PM)
+    cuadrilla_actual: str | None
+    cuadrilla_origen: str | None
+    radio_trabajo_m: float  # radio de movimientos dinámicos en el incidente (0 = fijo)
+    radio_pm_m: float  # radio de movimientos dinámicos en el PM (0 = fijo)
     bat0: float  # batería en t0
     descarga_pct_h: float
     temp_c: float
@@ -78,7 +102,7 @@ class _Nodo:
     contador: int = 0
     ultima_pos: tuple[float, float, datetime] | None = None
     tiene_clave_gw: bool | None = None
-    ref_patrulla: datetime | None = None  # instante en que la patrulla pasa por `base` (t0 por defecto)
+    sesion_local: int = 0  # cambia al cambiar de objetivo para variar la trayectoria local
 
 
 class Simulador:
@@ -107,7 +131,12 @@ class Simulador:
         self._enlace = self._inicio + timedelta(seconds=esc.ENLACE_TRAS_APERTURA_S)
         self._con_incidente = con_incidente
         self._reloj = reloj or (lambda: datetime.now().astimezone())
+        self._semilla = semilla
         self._rng = random.Random(semilla)
+        self._pm_utm = self._escena_cfg.pm_utm
+        self._sectores_cuadrilla: dict[str, tuple[float, float]] = {
+            c.codigo: self._mover(c.sector_utm) for c in esc.CUADRILLAS
+        }
         self._conectada = True
         self._cursor = self._inicio
         self._cola: list[tuple[datetime, int, int, str, EventoRadio | None]] = []
@@ -124,8 +153,36 @@ class Simulador:
         """Desplaza una coordenada de la maqueta al puesto de mando de la escena activa."""
         return (utm_xy[0] + self._dx, utm_xy[1] + self._dy)
 
+    def _pos_pm_para(self, node_id: int, cuadrilla: str | None) -> tuple[float, float]:
+        """Punto de descanso/espera cerca del PM, repartido por cuadrilla para no apilar marcadores."""
+        ang_base = {
+            "C1": 2.4,   # noroeste del PM
+            "C2": 0.7,   # noreste del PM
+            "C3": -0.7,  # sureste del PM
+            "C4": 3.2,   # oeste del PM
+            None: -2.1,  # sur/suroeste del PM (sin cuadrilla)
+        }.get(cuadrilla, _hash01(self._semilla, node_id, 901) * tau)
+        ang = ang_base + (_hash01(self._semilla, node_id, 902) - 0.5) * 0.9
+        dist = 12.0 + _hash01(self._semilla, node_id, 903) * 16.0
+        return (self._pm_utm[0] + dist * cos(ang), self._pm_utm[1] + dist * sin(ang))
+
+    def _sector_para_cuadrilla(self, nombre: str | None, cuadrilla_id: int | None, node_id: int) -> tuple[float, float]:
+        """Punto de trabajo en el incidente para un bombero de una cuadrilla dada."""
+        if nombre is not None and nombre in self._sectores_cuadrilla:
+            centro = self._sectores_cuadrilla[nombre]
+        else:
+            idx = (cuadrilla_id or node_id) % len(esc.SECTORES_INCIDENTE_UTM)
+            centro = self._mover(esc.SECTORES_INCIDENTE_UTM[idx])
+        ang = _hash01(self._semilla, node_id, cuadrilla_id or 0, 911) * tau
+        dist = 18.0 + _hash01(self._semilla, node_id, cuadrilla_id or 0, 912) * 24.0
+        return (centro[0] + dist * cos(ang), centro[1] + dist * sin(ang))
+
     def _crear_escenario(self) -> None:
-        salida = {c.codigo: self._t0 - self._s(c.desplegada_s) for c in esc.CUADRILLAS}
+        salida = {
+            c.codigo: self._t0 - self._s(c.desplegada_s)
+            for c in esc.CUADRILLAS
+            if c.desplegada_s is not None
+        }
         for b in esc.BOMBEROS:
             n = self._nodo_bombero(b, salida.get(b.cuadrilla) if b.cuadrilla else None)
             self._activar(n, self._enlace, latido_hace_s=b.latido_hace_s)
@@ -136,10 +193,16 @@ class Simulador:
                 etiqueta=i.etiqueta,
                 node_id=esc.node_id_de(i.etiqueta),
                 modo=Modo.GATEWAY if gateway else Modo.REPETIDOR,
-                base=pos,
-                pm=pos,
-                salida=None,
-                patrulla_m=0,
+                sector_incidente=pos,
+                pos_pm=pos,
+                origen=pos,
+                destino=pos,
+                inicio_traslado=self._inicio,
+                en_incidente=False,
+                cuadrilla_actual=None,
+                cuadrilla_origen=None,
+                radio_trabajo_m=0.0,
+                radio_pm_m=0.0,
                 bat0=i.bat_pct,
                 descarga_pct_h=0 if i.bat_pct > 100 else esc.DESCARGA_REPETIDOR_PCT_H,
                 temp_c=30,
@@ -165,15 +228,36 @@ class Simulador:
         n.silencio_desde = self._t0 - self._s(b.latido_hace_s - 1)
 
     def _nodo_bombero(self, b: esc.BomberoSim, salida: datetime | None) -> _Nodo:
-        pos = self._mover(b.utm)
+        nid = esc.node_id_de(b.etiqueta)
+        sector = self._mover(b.utm) if b.cuadrilla is not None else self._sector_para_cuadrilla(None, None, nid)
+        pos_pm = self._pos_pm_para(nid, b.cuadrilla)
+        desplegado = salida is not None
+        radio_trabajo = float(b.patrulla_m) if b.patrulla_m > 0 else esc.RADIO_TRABAJO_INCIDENTE_M
+        radio_pm = esc.RADIO_DESCANSO_PM_M
+        if desplegado:
+            # Continuidad exacta al instante `salida`: parte desde donde estaba moviéndose en el PM.
+            ox, oy = self._offset_local_raw(nid, 0, (salida - self._inicio).total_seconds(), radio_pm, 0.45, 100.0)
+            origen = (pos_pm[0] + ox, pos_pm[1] + oy)
+            destino = sector
+            inicio_traslado = salida
+        else:
+            origen = pos_pm
+            destino = pos_pm
+            inicio_traslado = self._inicio
         n = _Nodo(
             etiqueta=b.etiqueta,
-            node_id=esc.node_id_de(b.etiqueta),
+            node_id=nid,
             modo=Modo.WEARABLE,
-            base=pos,
-            pm=self._escena_cfg.pm_utm if salida is not None else pos,
-            salida=salida,
-            patrulla_m=b.patrulla_m,
+            sector_incidente=sector,
+            pos_pm=pos_pm,
+            origen=origen,
+            destino=destino,
+            inicio_traslado=inicio_traslado,
+            en_incidente=desplegado,
+            cuadrilla_actual=b.cuadrilla,
+            cuadrilla_origen=b.cuadrilla,
+            radio_trabajo_m=radio_trabajo,
+            radio_pm_m=radio_pm,
             bat0=b.bat_pct,
             descarga_pct_h=esc.DESCARGA_WEARABLE_PCT_H,
             temp_c=b.temp_c,
@@ -216,25 +300,102 @@ class Simulador:
 
     # --- Modelo de cada nodo --------------------------------------------------------------
 
+    def _waypoint(self, node_id: int, sesion: int, idx: int, radio: float) -> tuple[float, float]:
+        """Punto determinista dentro del radio de trabajo/descanso, evitando trayectorias circulares."""
+        if idx <= 0 or radio <= 0:
+            return (0.0, 0.0)
+        ang_0 = _hash01(self._semilla, node_id, sesion, 1) * tau
+        jitter = (_hash01(self._semilla, node_id, sesion, idx * 3 + 10) - 0.5) * 1.1
+        ang = ang_0 + idx * _ANGULO_AUREO + jitter
+        r = radio * (0.45 + 0.55 * _hash01(self._semilla, node_id, sesion, idx * 3 + 11))
+        return (r * cos(ang), r * sin(ang))
+
+    def _offset_local_raw(
+        self, node_id: int, sesion: int, dt: float, radio: float, pausa_frac: float, ciclo_base: float
+    ) -> tuple[float, float]:
+        """Desplazamiento orgánico con pausas y tramos curvos cortos alrededor del punto objetivo."""
+        if radio <= 0 or dt <= 0:
+            return (0.0, 0.0)
+        ciclo = ciclo_base + _hash01(self._semilla, node_id, sesion, 0) * (ciclo_base * 0.35)
+        k = int(dt // ciclo)
+        u = (dt - k * ciclo) / ciclo
+        p0 = self._waypoint(node_id, sesion, k, radio)
+        if u < pausa_frac:
+            return p0
+        p1 = self._waypoint(node_id, sesion, k + 1, radio)
+        f = (u - pausa_frac) / (1.0 - pausa_frac)
+        s = f * f * (3.0 - 2.0 * f)  # smoothstep: arranque y frenada naturales
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        curva = (_hash01(self._semilla, node_id, sesion, k * 3 + 12) - 0.5) * 0.35 * sin(pi * f)
+        return (p0[0] + dx * s - dy * curva, p0[1] + dy * s + dx * curva)
+
     def _utm(self, n: _Nodo, t: datetime) -> tuple[float, float]:
         if n.detenido_desde is not None and t > n.detenido_desde:
             t = n.detenido_desde
-        if n.salida is None or t <= n.salida:
-            return n.pm if n.salida is not None else self._patrulla(n, t)
-        (pe, pn), (be, bn) = n.pm, n.base
-        traslado = hypot(be - pe, bn - pn) / esc.VELOCIDAD_TRASLADO_M_S
-        avance = (t - n.salida).total_seconds() / traslado if traslado else 1.0
-        if avance < 1:
-            return pe + (be - pe) * avance, pn + (bn - pn) * avance
-        return self._patrulla(n, t)
+        if n.radio_trabajo_m <= 0 and n.radio_pm_m <= 0:
+            return n.destino
+        if t < n.inicio_traslado:
+            # Historia previa al despliegue inicial: el bombero se mueve en el PM esperando órdenes.
+            dt_pm = max(0.0, (t - self._inicio).total_seconds())
+            ox, oy = self._offset_local_raw(n.node_id, 0, dt_pm, n.radio_pm_m, 0.45, 100.0)
+            return (n.pos_pm[0] + ox, n.pos_pm[1] + oy)
+        oe, on = n.origen
+        de, dn = n.destino
+        dx, dy = de - oe, dn - on
+        dist = hypot(dx, dy)
+        duracion = dist / esc.VELOCIDAD_TRASLADO_M_S if dist > 0 else 0.0
+        dt_traslado = (t - n.inicio_traslado).total_seconds()
+        if duracion > 0 and dt_traslado < duracion:
+            avance = dt_traslado / duracion
+            ux, uy = -dy / dist, dx / dist
+            fase = _hash01(self._semilla, n.node_id, n.sesion_local, 7) * tau
+            amplitud = min(14.0, dist * 0.06)
+            desvio = sin(pi * avance) * sin(2.5 * pi * avance + fase) * amplitud
+            return (oe + dx * avance + ux * desvio, on + dy * avance + uy * desvio)
+        dt_local = max(0.0, dt_traslado - duracion)
+        if n.en_incidente:
+            ox, oy = self._offset_local_raw(n.node_id, n.sesion_local, dt_local, n.radio_trabajo_m, 0.30, 72.0)
+        else:
+            ox, oy = self._offset_local_raw(n.node_id, n.sesion_local, dt_local, n.radio_pm_m, 0.45, 100.0)
+        return (de + ox, dn + oy)
 
-    def _patrulla(self, n: _Nodo, t: datetime) -> tuple[float, float]:
-        """Recorre lentamente un círculo de radio patrulla_m que pasa por `base` en t0."""
-        if n.patrulla_m <= 0:
-            return n.base
-        w = esc.VELOCIDAD_PATRULLA_M_S / n.patrulla_m
-        a = w * (t - (n.ref_patrulla or self._t0)).total_seconds()
-        return n.base[0] + n.patrulla_m * (cos(a) - 1), n.base[1] + n.patrulla_m * sin(a)
+    def sincronizar_foto(self, foto: Foto) -> None:
+        """Sincroniza el destino de cada wearable con los despliegues y repliegues del CI."""
+        pm_actual = self._escena_cfg.pm_utm
+        if foto.pm_manual is not None:
+            e_pm, n_pm, _, _ = utm.from_latlon(foto.pm_manual.lat, foto.pm_manual.lon, force_zone_number=self._zona)
+            pm_actual = (float(e_pm), float(n_pm))
+        pm_cambio = hypot(pm_actual[0] - self._pm_utm[0], pm_actual[1] - self._pm_utm[1]) > 15.0
+        if pm_cambio:
+            self._pm_utm = pm_actual
+
+        t = self._cursor
+        for b in foto.bomberos:
+            if b.node_id is None:
+                continue
+            n = self._nodos.get(b.node_id)
+            if n is None or n.modo is not Modo.WEARABLE:
+                continue
+            desplegado = b.desplegado_desde is not None
+            cambio_estado = desplegado != n.en_incidente
+            cambio_cuadrilla = desplegado and b.cuadrilla != n.cuadrilla_actual
+            if not cambio_estado and not cambio_cuadrilla and not (pm_cambio and not desplegado):
+                continue
+            if desplegado:
+                if b.cuadrilla is not None and b.cuadrilla == n.cuadrilla_origen:
+                    nuevo_destino = n.sector_incidente
+                else:
+                    nuevo_destino = self._sector_para_cuadrilla(b.cuadrilla, b.cuadrilla_id, n.node_id)
+            else:
+                nuevo_destino = self._pos_pm_para(n.node_id, b.cuadrilla)
+                n.pos_pm = nuevo_destino
+            pos_actual = self._utm(n, t)
+            n.origen = pos_actual
+            n.destino = nuevo_destino
+            n.inicio_traslado = t
+            n.en_incidente = desplegado
+            n.cuadrilla_actual = b.cuadrilla
+            n.sesion_local += 1
 
     def _latlon(self, e: float, n: float) -> tuple[float, float]:
         lat, lon = utm.to_latlon(e, n, self._zona, northern=self._norte)
@@ -420,7 +581,11 @@ class Simulador:
                     ts=self._enlace,
                     perfil=perfil,
                 )
-            for c in sorted(esc.CUADRILLAS, key=lambda c: -c.desplegada_s):
+            for c in sorted(
+                (c for c in esc.CUADRILLAS if c.desplegada_s is not None),
+                key=lambda c: -c.desplegada_s,
+            ):
+                assert c.desplegada_s is not None
                 await cuadrillas.desplegar(tx, cuadrilla_de[c.codigo], ts=self._t0 - self._s(c.desplegada_s), perfil=perfil)
             return inc
 
@@ -473,10 +638,12 @@ class Simulador:
         """El bombero vuelve a moverse: el próximo latido informa "en movimiento" (E4)."""
         n = self._por_etiqueta(etiqueta)
         if n.detenido_desde is not None:
-            # Retoma desde donde quedó: la base pasa a ser el punto donde se detuvo.
+            # Retoma desde donde quedó sin saltar de posición.
             e, nn = self._utm(n, self._cursor)
-            n.base = n.pm = (e, nn)
-            n.salida, n.detenido_desde, n.ref_patrulla = None, None, self._cursor
+            n.origen = (e, nn)
+            n.inicio_traslado = self._cursor
+            n.detenido_desde = None
+            n.sesion_local += 1
 
     def termica(self, etiqueta: str, temp_c: float) -> None:
         """La temperatura interna supera U_term (SIS-CON-06): alerta y lecturas altas hasta enfriar."""
@@ -524,10 +691,16 @@ class Simulador:
                 etiqueta=None,
                 node_id=nid,
                 modo=Modo.WEARABLE,
-                base=pos_no_id,
-                pm=pos_no_id,
-                salida=None,
-                patrulla_m=10,
+                sector_incidente=pos_no_id,
+                pos_pm=pos_no_id,
+                origen=pos_no_id,
+                destino=pos_no_id,
+                inicio_traslado=self._cursor,
+                en_incidente=True,
+                cuadrilla_actual=None,
+                cuadrilla_origen=None,
+                radio_trabajo_m=22.0,
+                radio_pm_m=15.0,
                 bat0=55,
                 descarga_pct_h=esc.DESCARGA_WEARABLE_PCT_H,
                 temp_c=38,
