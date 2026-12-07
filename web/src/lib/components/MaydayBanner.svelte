@@ -72,15 +72,15 @@
 </script>
 
 <section
-  class="m-2.5 mb-0 rounded-xl {compacto ? 'p-2.5 gap-3' : 'p-3.5 gap-4'} flex items-center justify-between shrink-0 bg-mayday-fondo border-[2.5px] border-mayday {cancelada
-    ? 'border-dashed'
-    : 'border-solid'} {a.estado === 'activa' ? 'mayday-blink' : ''}"
+  class="m-2.5 mb-0 rounded-xl bg-mayday-fondo border-[2.5px] border-mayday {compacto
+    ? 'flex flex-col items-stretch gap-3 p-3'
+    : 'flex items-center justify-between gap-4 p-3.5'} {cancelada ? 'border-dashed' : 'border-solid'} {a.estado === 'activa' ? 'mayday-blink' : ''}"
   data-testid="banner-mayday"
   data-estado={a.estado}
   data-alarma={a.id}
   aria-live="assertive"
 >
-  <div class="flex items-center {compacto ? 'gap-2.5' : 'gap-3.5'} min-w-0">
+  <div class="flex min-w-0 items-center gap-3.5 {compacto ? 'flex-col items-start' : ''}">
     {#if cancelada}
       <div class="{compacto ? 'px-2.5 py-1.5 text-base' : 'px-3.5 py-2 text-xl'} rounded-lg font-bold tracking-wide shrink-0 bg-superficie text-mayday-texto border-2 border-mayday">CANCELADO</div>
     {:else}
@@ -113,7 +113,7 @@
     </div>
   </div>
 
-  <div class="shrink-0 flex flex-col gap-1.5">
+  <div class="flex shrink-0 flex-col gap-2 {compacto ? 'w-full' : ''}">
     {#if a.estado === 'activa'}
       <button
         type="button"

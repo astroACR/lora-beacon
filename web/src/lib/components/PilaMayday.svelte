@@ -14,8 +14,9 @@
 
   interface Props {
     oncentrar?: (alarma: Alarma) => void;
+    compacto?: boolean;
   }
-  let { oncentrar }: Props = $props();
+  let { oncentrar, compacto = false }: Props = $props();
 
   let seleccionadaId = $state<number | null>(null);
   let reconociendoId = $state<number | null>(null);
@@ -164,5 +165,13 @@
         </div>
       {/each}
     </div>
+    {#if hayIncidente}
+      <div
+        class="mx-2.5 mt-1.5 px-3 py-1.5 rounded-lg bg-superficie border border-fuerte text-xs font-semibold text-primario"
+        data-testid="motivo-cierre-bloqueado"
+      >
+        Cierre del incidente deshabilitado: hay {alarmas.length === 1 ? 'un mayday sin cerrar' : `${alarmas.length} maydays sin cerrar`} (ciérralo con «Emergencia superada», D49).
+      </div>
+    {/if}
   </div>
 {/if}

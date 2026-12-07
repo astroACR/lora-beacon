@@ -8,7 +8,7 @@ for (const [ancho, alto] of [
   [1280, 800],
   [1180, 820],
 ] as const) {
-  test(`test_sis_ui_01_20_bomberos_sin_desplazamiento_${ancho}x${alto}`, async ({ page, demo }) => {
+  test(`test_sis_ui_01_20_bomberos_lista_independiente_${ancho}x${alto}`, async ({ page, demo }) => {
     const externas: string[] = [];
     page.on('request', (r) => {
       if (!r.url().startsWith(demo.url)) externas.push(r.url());
@@ -20,9 +20,10 @@ for (const [ancho, alto] of [
     const filas = page.getByTestId('fila-bombero');
     await expect(filas).toHaveCount(20);
 
-    // Ni la lista ni la página se desplazan.
+    // La lista se desplaza independientemente bajo Alarmas; la página no.
     const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
-    expect(lista.alto).toBeLessThanOrEqual(lista.visible);
+    expect(lista.alto).toBeGreaterThan(lista.visible);
+    expect(lista.visible).toBeGreaterThan(0);
     const doc = await page.evaluate(() => ({
       alto: document.documentElement.scrollHeight,
       ancho: document.documentElement.scrollWidth,
@@ -30,13 +31,13 @@ for (const [ancho, alto] of [
     expect(doc.alto).toBeLessThanOrEqual(alto);
     expect(doc.ancho).toBeLessThanOrEqual(ancho);
 
-    // Cada una de las 20 filas, entera dentro de la ventana.
-    const cajas = await filas.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().toJSON()));
-    for (const c of cajas) {
-      expect(c.top).toBeGreaterThanOrEqual(0);
-      expect(c.bottom).toBeLessThanOrEqual(alto);
-      expect(c.right).toBeLessThanOrEqual(ancho);
-    }
+    await page.getByTestId('lista-personal').evaluate((e) => (e.scrollTop = 0));
+    await filas.last().scrollIntoViewIfNeeded();
+    expect(await page.getByTestId('lista-personal').evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    const listaBox = (await page.getByTestId('lista-personal').boundingBox())!;
+    const ultimaFila = (await filas.last().boundingBox())!;
+    expect(ultimaFila.y + ultimaFila.height).toBeLessThanOrEqual(listaBox.y + listaBox.height);
+    await page.getByTestId('lista-personal').evaluate((e) => (e.scrollTop = 0));
 
     // Capturas para comparar con la maqueta (claro y oscuro).
     await page.screenshot({ path: `test-results/capturas/operativa-${ancho}x${alto}-claro.png` });
@@ -48,6 +49,82 @@ for (const [ancho, alto] of [
     expect(externas).toEqual([]);
   });
 }
+
+test('test_d87_alarmas_arriba_del_personal_sin_cubrir_el_mapa', async ({ page, demo }) => {
+  await entrar(page, demo.url);
+  const panel = page.getByTestId('panel-alarmas');
+  const personal = page.getByTestId('lista-personal');
+  const mapa = page.getByTestId('mapa');
+  for (const [ancho, alto] of [
+    [1280, 800],
+    [1180, 820],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'Alarmas' })).toBeVisible();
+    await expect(panel.getByTestId('banner-mayday')).toHaveCount(1);
+    await expect(panel.getByTestId('banner-mayday').getByTestId('reconocer')).toBeVisible();
+    await expect(panel.getByTestId('alerta-personal').filter({ hasText: 'V. Morales' })).toContainText('Inmóvil');
+    await expect(panel.getByTestId('alerta-personal').filter({ hasText: 'C. Vera' })).toContainText('Batería baja');
+    await expect(panel.getByTestId('alerta-personal').filter({ hasText: 'N. Silva' })).toContainText('Sin reporte');
+    await expect(panel.getByTestId('alerta-personal').filter({ hasText: 'Rotar' })).toHaveCount(5);
+    await expect(page.getByTestId('contador-mayday')).toHaveText('1 mayday');
+
+    const panelBox = (await panel.boundingBox())!;
+    const personalBox = (await personal.boundingBox())!;
+    const mapaBox = (await mapa.boundingBox())!;
+    const columnaBox = (await page.getByTestId('columna-personal').boundingBox())!;
+    expect(mapaBox.x + mapaBox.width).toBeLessThanOrEqual(panelBox.x);
+    expect(Math.abs(panelBox.x - personalBox.x)).toBeLessThanOrEqual(1);
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(personalBox.y);
+    expect(panelBox.height).toBeLessThanOrEqual(columnaBox.height * 0.6 + 1);
+    const alertas = await page.getByTestId('lista-alertas').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
+    expect(alertas.alto).toBeGreaterThan(alertas.visible);
+    expect(mapaBox.width).toBeGreaterThan(600);
+    expect(mapaBox.height).toBeGreaterThan(500);
+    const doc = await page.evaluate(() => ({
+      alto: document.documentElement.scrollHeight,
+      ancho: document.documentElement.scrollWidth,
+    }));
+    expect(doc.alto).toBeLessThanOrEqual(alto);
+    expect(doc.ancho).toBeLessThanOrEqual(ancho);
+  }
+});
+
+test('test_d87_oculta_alarmas_cuando_no_hay_alertas', async ({ page, demo }) => {
+  await page.addInitScript(() => {
+    class EventSourceSinEventos extends EventTarget {
+      static readonly CLOSED = 2;
+      readonly readyState = 1;
+      constructor(readonly url: string) {
+        super();
+      }
+      close(): void {}
+    }
+    Object.defineProperty(window, 'EventSource', { value: EventSourceSinEventos });
+  });
+  await page.route('**/api/estado', async (route) => {
+    const response = await route.fetch();
+    const estado = await response.json() as {
+      entidades: Record<string, { tipo?: string; [clave: string]: unknown }>;
+    };
+    estado.entidades = Object.fromEntries(
+      Object.entries(estado.entidades)
+        .filter(([, entidad]) => entidad.tipo === 'incidente' || entidad.tipo === 'cuadrilla' || entidad.tipo === 'bombero')
+        .map(([clave, entidad]) => [
+          clave,
+          entidad.tipo === 'bombero'
+            ? { ...entidad, estado: 'ok', insignias: [], alerta_t_zona: false }
+            : entidad,
+        ]),
+    );
+    await route.fulfill({ response, body: JSON.stringify(estado) });
+  });
+  await entrar(page, demo.url);
+  await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+  await expect(page.getByTestId('panel-alarmas')).toHaveCount(0);
+  await expect(page.getByTestId('mapa')).toBeVisible();
+});
 
 test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page, demo }) => {
   await entrar(page, demo.url);
@@ -156,7 +233,7 @@ test('test_sis_con_02_banner_con_nombre_cuadrilla_y_posicion_utm', async ({ page
   await expect(banner.getByRole('button', { name: 'Cerrar mayday' })).toBeVisible();
 });
 
-test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banner', async ({ page, demo }) => {
+test('test_a25_d77_d87_no_identificado_en_alarmas_el_marcador_y_el_banner', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('no-identificado');
   const notif = page.getByTestId('notif-no-identificados');
@@ -175,8 +252,9 @@ test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banne
   // En mayday manda la forma del mayday; el "?" va en el rótulo.
   await expect(marcador).toHaveAttribute('data-forma', 'mayday');
   await expect(marcador).toContainText('? !0badcafe');
-  // Notificación en esquina inferior izquierda del mapa y lista de personal sin desplazamiento.
-  await expect(page.getByTestId('columna-mapa').getByTestId('notif-no-identificados')).toBeVisible();
+  // D87: el aviso está en Alarmas, encima del registro; la lista puede desplazarse de forma
+  // independiente, sin que se desplace la página.
+  await expect(page.getByTestId('panel-personal').getByTestId('no-identificados')).toBeVisible();
   await expect(page.getByTestId('lista-personal').getByTestId('no-identificados')).toHaveCount(0);
   const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
   expect(lista.alto).toBeLessThanOrEqual(lista.visible);
@@ -187,6 +265,10 @@ test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banne
   const seccion = page.getByTestId('panel-personal').getByTestId('no-identificados');
   await expect(seccion).toBeVisible();
   await expect(seccion.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
+  expect(lista.alto).toBeGreaterThan(lista.visible);
+  await page.getByTestId('fila-bombero').last().scrollIntoViewIfNeeded();
+  expect(await page.getByTestId('lista-personal').evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
 });
 
 test('test_a8_a9_tarjeta_con_contacto_y_posicion_separados_y_t_zona', async ({ page, demo }) => {
@@ -215,6 +297,7 @@ test('test_sis_int_04_a24_sin_conexion_con_el_servidor_y_recuperacion', async ({
   await expect(page.getByTestId('aviso-sin-servidor')).toBeVisible({ timeout: 5_000 });
   expect(Date.now() - corte).toBeLessThanOrEqual(5_000);
   await expect(page.getByTestId('aviso-sin-servidor')).toContainText(/Sin conexión con el servidor · hace \d+ s/);
+  await expect(page.getByTestId('panel-alarmas').getByTestId('alerta-sin-servidor')).toBeVisible();
   await expect(page.getByTestId('datos-antiguos')).toBeVisible();
   await expect(page.getByTestId('enlace-gateway')).toHaveCount(0);
   await expect(page.getByTestId('fila-bombero')).toHaveCount(20); // lo último que se supo sigue a la vista

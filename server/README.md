@@ -2,15 +2,15 @@
 
 Python 3.12 + FastAPI + SQLite (aiosqlite). Lee el nodo gateway por puerto serie (`meshtastic`), corre el motor de estados, guarda todo en SQLite y sirve la interfaz web (`web/dist`) y la API (REST + SSE) por la red WiFi local, sin internet.
 
-| Carpeta | Contenido | Requisitos |
-|---|---|---|
-| `lora_beacon/ingest/` | `EventoRadio` normalizado, fuentes de eventos (simulador; adaptador serie Meshtastic en P8), `puerto_privado.py` (puerto 300 y formato 1 de `proto/lorabeacon.proto`; el decodificador llega en P8) y el procesador: cola → `evento` → alarmas → motor → foto | SW-DAT-01, SW-INT-02, SIS-INT-03 |
-| `lora_beacon/engine/` | Motor de estados (`motor.py`) y foto del estado (`foto.py`): funciones puras, sin E/S y con reloj inyectado | SW-CON-03, SIS-CON-01 a 11 |
-| `lora_beacon/db/` | Conexión, repositorios y `migrations/` (SQL numerado, `PRAGMA user_version`) | Anexo B3, SW-DAT-02 |
-| `lora_beacon/api/` | REST + SSE (contrato B4): foto como entidades, difusión con seq y `Last-Event-ID`, salud del enlace, acciones con `X-Perfil` y `/api/demo/*`. Desde P5b, `GET /api/version`, CORS y mDNS | Anexo B4, SW-UI-08, SIS-INT-03, D40 |
-| `lora_beacon/export/` | SCI 211, SCI 204, registro completo y registro de despliegues en CSV (P7) | SIS-DAT-02, SW-DAT-03, D58 |
-| `lora_beacon/geo/` | Distancia entre posiciones (regla E4) y conversión lat/lon → UTM WGS-84 con la zona de `[geo]` | SIS-UBI-07, D36 |
-| `tests/` | pytest | — |
+| Carpeta                 | Contenido                                                                                                                                                                                                                                                                 | Requisitos                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `lora_beacon/ingest/` | `EventoRadio` normalizado, fuentes de eventos (simulador; adaptador serie Meshtastic en P8), `puerto_privado.py` (puerto 300 y formato 1 de `proto/lorabeacon.proto`; el decodificador llega en P8) y el procesador: cola → `evento` → alarmas → motor → foto | SW-DAT-01, SW-INT-02, SIS-INT-03    |
+| `lora_beacon/engine/` | Motor de estados (`motor.py`) y foto del estado (`foto.py`): funciones puras, sin E/S y con reloj inyectado                                                                                                                                                           | SW-CON-03, SIS-CON-01 a 11          |
+| `lora_beacon/db/`     | Conexión, repositorios y `migrations/` (SQL numerado, `PRAGMA user_version`)                                                                                                                                                                                         | Anexo B3, SW-DAT-02                 |
+| `lora_beacon/api/`    | REST + SSE (contrato B4): foto como entidades, difusión con seq y `Last-Event-ID`, salud del enlace, acciones con `X-Perfil` y `/api/demo/*`. Desde P5b, `GET /api/version`, CORS y mDNS                                                                         | Anexo B4, SW-UI-08, SIS-INT-03, D40 |
+| `lora_beacon/export/` | SCI 211, SCI 204, registro completo y registro de despliegues en CSV (P7)                                                                                                                                                                                                 | SIS-DAT-02, SW-DAT-03, D58          |
+| `lora_beacon/geo/`    | Distancia entre posiciones (regla E4) y conversión lat/lon → UTM WGS-84 con la zona de `[geo]`                                                                                                                                                                        | SIS-UBI-07, D36                     |
+| `tests/`              | pytest                                                                                                                                                                                                                                                                    | —                                  |
 
 La base de datos vive en `data/lora_beacon.db` (ignorada por git: contiene datos personales de voluntarios). El servidor la crea o la migra al arrancar (`--bd` usa otra ruta).
 

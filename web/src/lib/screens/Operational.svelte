@@ -1,15 +1,16 @@
 <script lang="ts">
-  // Pantalla 3: vista operativa, tablero partido a 1280 × 800 (SIS-UI-01, D34). Columna izquierda:
-  // banners de mayday (sobre el mapa, no a todo el ancho, para que la lista de 480 px quede entera)
-  // y el mapa provisional con la grilla UTM. Columna derecha: la lista de personal.
-  // P5: bajo los banners, los avisos de equipos sin enlazar y de nodos no identificados (D78); sobre
-  // el mapa, los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del bombero, nodo o
-  // cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el cierre, en P7.
+  // Pantalla 3: mapa a la izquierda; a la derecha, la ventana "Alarmas" sobre la lista de personal
+  // (D87). La ventana no cubre filas ni cambia el espacio del mapa; Alarmas y el registro se
+  // desplazan por separado cuando su contenido no cabe (D88).
+  // Sobre el mapa van los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del
+  // bombero, nodo o cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el
+  // cierre, en P7.
   // P6: el mapa offline de la zona (si existe) con los rastros por T_rastro, los repetidores y el PM.
   import type { Alarma } from '../api/tipos';
   import AvisosColumna from '../components/AvisosColumna.svelte';
   import BarraSimulador from '../components/BarraSimulador.svelte';
   import DivisorPanel from '../components/DivisorPanel.svelte';
+  import PanelAlertas from '../components/PanelAlertas.svelte';
   import PersonnelPanel from '../components/PersonnelPanel.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
   import SelectorIncidente from '../components/SelectorIncidente.svelte';
@@ -238,6 +239,7 @@
     >
       <PilaMayday oncentrar={centrarAlarma} />
       <AvisosColumna parte="critico" />
+    <div class="flex min-h-[420px] min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden" data-testid="columna-mapa">
       <Mapa
         bind:this={mapaRef}
         {marcadores}
@@ -342,6 +344,7 @@
         </div>
       {/if}
     </div>
+    </div>
     {#if mostrarLista}
       <DivisorPanel
         orientacion={esVertical ? 'vertical' : 'horizontal'}
@@ -362,5 +365,9 @@
         onpreset={(p) => aplicarPreset(p, esVertical)}
       />
     {/if}
+    <div class="flex min-h-0 w-full flex-col lg:w-[480px] lg:shrink-0 lg:overflow-hidden" data-testid="columna-personal">
+      <PanelAlertas {enfocado} onenfocar={enfocar} />
+      <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
+    </div>
   </main>
 </div>

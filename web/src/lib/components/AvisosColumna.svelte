@@ -1,10 +1,14 @@
 <script lang="ts">
-  // Avisos críticos arriba del mapa (gateway desconectado) y notificaciones compactas en la esquina
-  // inferior izquierda del mapa (nodos sin caracterizar, reinicios, conflictos y aviso de nodos no
-  // identificados con acceso directo a su resolución en Panel Personal).
   import { operar, textoError } from '../acciones';
-  import type { Bombero } from '../api/tipos';
-  import { edad, horaServidor } from '../formato';
+  // Avisos compactos dentro de Alarmas, bajo los banners de mayday (D87, D88); el registro de
+  // personal queda separado y se desplaza de forma independiente.
+  // * Equipos sin enlazar (SW-ASG-05): "Enlazar ahora" abre el modal del nodo tardío.
+  // * No identificados (D47, D77): node_id, edad del último contacto, UTM, batería, modo, RSSI/SNR y
+  //   la pista automática. Tocar la fila abre su tarjeta (Identificar nodo, Marcar ajeno).
+  // * Ajenos (D77): sección plegada con su cantidad a la vista. Sus maydays nunca se ocultan: los
+  //   banners no dependen de esta marca.
+  import type { Bombero, Nodo } from '../api/tipos';
+  import { edad, horaServidor, textoPista, textoUtm } from '../formato';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';

@@ -6,9 +6,10 @@ Autor del proyecto: Diego Acuña (dueño del proyecto y de la cuenta de Figma).
 
 Fuente de verdad de los requisitos: la **ERS Viva** en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407; cambia seguido, leerla antes de cada sesión). Los IDs citados abajo (SW-UI, SW-ASG, SW-INT, SW-CON, SIS-CON, SIS-UI, SIS-UBI, SIS-DAT, SIS-INT) son de ese documento.
 
-Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
+Estado al 06-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
 
 ## Decisiones (decidido)
+
 - El CI usa el mapa como contabilidad y trazabilidad del personal desplegado: quién está, tiempo de despliegue, estado, tarea asignada. Asignan el CI, el ayudante general y el operador de RF.
 - Cuadrillas: seleccionar nodos en el mapa o la lista, agrupar, elegir líder y escribir la tarea a mano (SW-ASG-01, SW-ASG-02).
 - 27-11: el sistema complementa el SCI y se enfoca solo en la contabilidad de personal. Al cerrar el incidente exporta SCI 211 y SCI 204 en el formato de Bomberos de Chile (SIS-DAT-02, SW-DAT-03).
@@ -27,6 +28,7 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - 30-11 (D39): stack del prototipo funcional: Svelte 5 + Vite + TypeScript + Tailwind v4 empaquetado, Inter local, MapLibre GL + PMTiles con grilla UTM; SSE + REST hacia el servidor FastAPI. El prototipo porta la maqueta preferida del repo (artifacts/maqueta-ci-referencia.html) con los ajustes A1–A29 de docs/plan-prototipo-ci.md, que también propone cómo cerrar varias brechas de abajo (A8 latido vs posición, A9 tiempo por bombero, A20 sonido al recargar). Los tokens de U2 se copian tal cual al código.
 - 30-11 (D40): la tablet usa una app Android (Capacitor) con la interfaz incluida, que encuentra el servidor por mDNS con un QR de respaldo; la laptop abre la interfaz en su navegador por localhost. Sin certificados ni dominio. En la app, la pantalla queda encendida y el audio suena sin toque previo; el chip "Activar sonido" queda solo para el navegador de la laptop. Nuevo aviso aparte "Sin conexión con el servidor · hace X s", con los datos en pantalla marcados como antiguos (SIS-INT-04; A24 del plan del prototipo).
 - 01-12 (decisiones de las fases P1–P3 del prototipo y de la revisión antes de P4; copia de la ERS del repositorio, pendientes de conciliar): nodo no identificado con sección propia y banner "Equipo no identificado" (D47, A25); mayday sin incidente visible también en perfil y enlace previo (D48, A26); no se cierra un incidente con maydays sin cerrar (D49, A27); tiempo desplegado por bombero desde "Desplegar" hasta "Replegar", cada despliegue desde cero (D56, D58); el CI ordena las cuadrillas (D57, A28); aviso de cuadrillas desplegadas al cerrar el incidente (D59); desenlazar con motivo y aviso, y "Cambiar equipo" (D63, D68); banners de mayday ordenados por grupo y, dentro de cada uno, el más antiguo arriba (D65); contadores de la barra (D66). La alerta de T_zona se ve en la fila del bombero como el tiempo desplegado en ámbar con un reloj, y "Rotar" sigue en el encabezado de la cuadrilla.
+<<<<<<< HEAD
 - 04-12 (Rediseño operativo CBP Peñaflor — actualiza D32):
   - **Nodos sin caracterizar como norma**: la pantalla inicial pasa a ser *"Apertura de Incidente"* (configuración + estado del gateway + resumen informativo de beacons detectados por compañía). El botón **"Iniciar Vista Operativa →"** queda habilitado inmediatamente al abrir el incidente, sin exigir enlaces previos. Cualquier wearable que transmita (`X10+`, 6 compañías de CBP Peñaflor) entra al instante a las vistas operativas y es elegible para cuadrillas.
   - **Identidad en 3 capas**: (1) `node_id` con prefijo de compañía (`X10+`, única constante fija), (2) caracterización opcional por `numero_servicio` (cruzado contra padrón offline SQLite `voluntarios` para obtener nombre, compañía, rango y especialidades; **sin datos médicos**), (3) asignación a cuadrilla opcional e independiente (caracterizar nunca obliga a asignar cuadrilla).
@@ -37,8 +39,10 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - 09-12 (`D94`, enmienda `D34`): paleta oscura **Carbón Neutro** de alto contraste (`gris/950 #0A0A0A`, `gris/900 #141414`, `gris/800 #202020`, `gris/700 #404040`, `gris/500 #737373`, `gris/300 #C2C2C2`, mapa `#121212 / #292929`), manteniendo alertas, estados, identidad institucional (`SW-UI-10`) y colores de compañía (`D90`/`D92`), con texto adaptativo de contraste WCAG en encabezados de compañía (`#0A0A0A` sobre colores claros como 3ª Cía `#38BDF8`) y borde sutil para compañías oscuras (6ª Cía `#111827`).
 - 09-12 (`D95`, enmienda `D44`, conserva `D65`, `D31`, `D48`, `SIS-UI-01`): con `≥ 2` maydays simultáneos sobre el mapa, patrón **Hero Prioritario + Cola Compacta Persistente (`1 + N-1 Rail`)** con techo combinado `≤ 270 px`, botón táctil `[Centrar]` en el mapa, promoción + centrado en 1 tap desde la cola y `Reconocer` 1-tap, evitando ocultar el mapa y el colapso vertical en `Personal`/`RF`/`Pantalla 2`.
 - 09-12 (`D96`, complementa `D34`, `D39`, `D89`, `D92`): interfaz adaptable en Svelte 5 nativo (Fases 1A–1B en V1; Fase 1C macros nombrados/reordenamiento libre en Post-V1): `Especialidades.abreviatura` y `# baliza` en `FirefighterRow`, reloj/fecha en `TopBar` respetando `SW-SEG-01`, `ResizeObserver` con rAF en `Mapa`, disposición vertical `h-screen` con tarjetas por compañía/cuadrilla en retrato y divisor táctil `PointerEvents` (`44 px`) con 3 presets (`Estándar`, `Mapa+`, `Lista+`) en `localStorage`.
+=======
 
 ## Archivos de Figma vigentes (cuenta de estudiante, plan Education, desde el 30-11)
+
 - Diseño: https://www.figma.com/design/e38bkKlFG118V1hscooSuY con páginas Tokens, Componentes, Pantallas, Prototipo y Archivo; colección Color con modos Claro y Oscuro.
   - Componentes (página Componentes): Fila de bombero (7 estados), Encabezado de cuadrilla (normal y pasó rotación), Botón (primario, secundario, alarma; 44 px), Alarma de mayday (activo, reconocido, cancelado por bombero) y Barra superior (gateway conectado o sin enlace; modo sombra como propiedad).
   - Pantallas: "Operación · forestal · claro" y "· oscuro" (1280 × 800) con 20 bomberos en 5 grupos; el mapa es un marcador pendiente de U3.
@@ -85,16 +89,26 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 - Alarma de mayday: etiqueta grande, bombero y cuadrilla, posición UTM con distancia y rumbo desde el PM, compañeros más cercanos; Activo (borde grueso, "Reconocer"), Reconocido y Cancelado por bombero (borde punteado), ambos con "Cerrar mayday" y botón "Centrar" en mapa (`D95`). Con `≥ 2` maydays, modo **Hero + Cola Compacta (`1 + N-1`)** acotado en altura con 1-tap `Reconocer` y promoción al Hero.
 - Barra superior: 56 px; franja de identidad institucional, botón Cuerpo, incidente y tiempo transcurrido, reloj/fecha actual (`D96`), aviso de modo sombra, contadores, enlace gateway–servidor y perfil.
 
+<<<<<<< HEAD
 ## Pantalla de operación forestal (actualizada 09-12 `D95`–`D96`)
 - Vista partida por defecto a 1280 × 800 (20 bomberos sin scroll, `SIS-UI-01`): barra superior; columna izquierda con la pila de mayday acotada arriba y el mapa debajo; lista de personal de 480 px a la derecha (ajustable mediante divisor táctil Svelte 5 y 3 presets en `localStorage`).
 - En orientación retrato/vertical (`< 1024 px` o `alto > ancho`, ej. tablet `800×1280`): mapa arriba + divisor vertical + panel de personal abajo mostrando compañías/cuadrillas en tarjetas en grilla (`grid-cols-2`).
 - Aprobado por el autor el 01-12: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (`SIS-UI-01`). Con `≥ 2` maydays se acota mediante `1 + N-1` (`D95`).
+=======
+## Pantalla de operación forestal (D87, 06-12)
+
+- Vista partida: barra superior; mapa a la izquierda; a la derecha, ventana "Alarmas" sobre la lista de personal de 480 px, agrupada por cuadrilla con el líder primero (SW-UI-06).
+- La ventana aparece solo si existe al menos una alerta y reúne maydays abiertos, estados de alerta de personal y equipos, rotación y avisos de conectividad. No cubre las filas de personal; la lista se desplaza por separado cuando la ventana ocupa altura. La aparición de la ventana no cambia las dimensiones del mapa.
+- Con muchas alertas, el contenido de Alarmas se desplaza debajo de su encabezado fijo y la ventana ocupa como máximo el 60 % de la columna derecha; el registro conserva el resto del espacio y se desplaza independientemente (D88).
+- Los resúmenes de la barra, el mapa y la lista se conservan; los maydays mantienen sus acciones.
+>>>>>>> 0c536f2 (Se reorganizó la vista operativa para reunir los maydays y otras alertas en un panel lateral “Alerta”, ubicado junto al mapa y separado de la lista de personal. El panel incluye las alarmas con sus acciones y avisos de estado del personal, equipos y conectividad. El banner de mayday admite un formato compacto para ajustarse al panel. Se mantienen los contadores resumidos de la barra superior y se añadieron pruebas de interfaz para verificar la disposición, que el mapa siga visible y que la lista de personal no se vea afectada. No se modificó la lógica del servidor ni el protocolo de datos. La compilación de la interfaz con npm run build generó los archivos de producción.)
 - Contadores de la barra: OK, en alerta (sin reporte, inmóvil, térmica, batería baja) y mayday. Desde el 01-12 (D66), el de mayday cuenta las alarmas sin cerrar, también las de un nodo no identificado o sin incidente, y "en alerta" no incluye T_zona ni equipos sin enlazar.
 - "Sin reporte" en el mapa: círculo punteado en la última posición conocida, con su antigüedad.
 - Nodo "sin enlazar" visible en la vista operativa, con acción para enlazarlo y armar su cuadrilla (SW-ASG-05).
 - Repetidores con batería y alimentación; puesto de mando marcado.
 
 ## Brechas por resolver en el diseño (también en el Anexo H de la ERS)
+
 - Mapa (U3): topográfico offline, grilla UTM, marcadores por estado, recorrido, repetidores y PM.
 - Pantallas que faltan: perfil (SW-UI-02), enlace previo (SW-UI-07, SIS-UI-05, SIS-CON-07, SW-INT-03), armar cuadrilla, cierre de mayday con "Confirmado por", vista técnica de RF (SW-UI-03), cierre y exportación, reproducción.
 - Selector de rotación (T_zona) y de recorrido (T_rastro): ubicación en la pantalla por definir.
@@ -103,27 +117,31 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 - Patrones de vibración o tono distintos para "mayday enviado" y "mayday cancelado": propuesta pendiente del autor (SIS-UI-03).
 
 ## Preguntas abiertas
-- T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (ver **Pendientes y Validación GTO** en Notion).
+
+- T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (docs/informacion-por-validar.md).
 - Resueltas el 30-11 las preguntas del plan del prototipo que tocaban la interfaz (docs/plan-prototipo-ci.md, sección 9): prioridad del estado mostrado (D43), maydays simultáneos apilados (D44) y chip "Activar sonido" en la laptop tras recargar (D45). "Sin reporte" se marca a los 135 s, con la antigüedad del último contacto siempre visible (D42).
 
 ## Plan de desarrollo UX (adoptado 29-11, D30)
-Alineado con el calendario de **Hitos y Tareas** en Notion. Toda prueba con personas espera G0.
 
-| Etapa | Cuándo | Qué | Herramientas | Estado |
-|---|---|---|---|---|
-| U0 Preparación | dic, sem 1 | Archivos de diseño y FigJam en la cuenta de estudiante | Conector Figma | Hecho 30-11 |
-| U1 Flujos | dic | Mapa de pantallas y estados del bombero; recorrido del CI en un forestal | FigJam, design:user-research para T0.6 | Diagramas hechos; falta el recorrido del CI y la aprobación del autor |
-| U2 Sistema visual | dic–ene | Tokens claro y oscuro, 5 componentes base | design:design-system, figma-generate-library, design:accessibility-review | Base hecha 30-11; faltan componentes de mapa, selectores y formularios |
-| U3 Pantallas | ene | Perfil, enlace previo, operación (primera versión hecha), armar cuadrilla, cierre de mayday, vista técnica de RF, cierre y exportación, reproducción, estados de error | figma-generate-design, design:design-critique, design:ux-copy | En curso |
-| U4 Prototipo clicable | feb (tras G0) | Prueba formativa con 2–3 bomberos; no cuenta como SUS | Prototipo de Figma, design:research-synthesis | Pendiente |
-| U5 Traspaso e implementación | feb–mar (T1.4) | Interfaz web y app de la tablet con datos simulados; lectura a 1 m y al sol. Se construye con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8) | design:design-handoff, figma-design-to-code, frontend-design, ux-ui-audit | Pendiente |
-| U6 Evaluación | may–jun (T6.2) | 5 o más CI; SUS y NASA-TLX | Docs, design:user-research, design:research-synthesis | Pendiente |
+Alineado con el calendario de docs/hitos-v1-v2-v3.md. Toda prueba con personas espera G0.
+
+| Etapa                         | Cuándo         | Qué                                                                                                                                                                        | Herramientas                                                              | Estado                                                                 |
+| ----------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| U0 Preparación               | dic, sem 1      | Archivos de diseño y FigJam en la cuenta de estudiante                                                                                                                     | Conector Figma                                                            | Hecho 30-11                                                            |
+| U1 Flujos                     | dic             | Mapa de pantallas y estados del bombero; recorrido del CI en un forestal                                                                                                    | FigJam, design:user-research para T0.6                                    | Diagramas hechos; falta el recorrido del CI y la aprobación del autor |
+| U2 Sistema visual             | dic–ene        | Tokens claro y oscuro, 5 componentes base                                                                                                                                   | design:design-system, figma-generate-library, design:accessibility-review | Base hecha 30-11; faltan componentes de mapa, selectores y formularios |
+| U3 Pantallas                  | ene             | Perfil, enlace previo, operación (primera versión hecha), armar cuadrilla, cierre de mayday, vista técnica de RF, cierre y exportación, reproducción, estados de error | figma-generate-design, design:design-critique, design:ux-copy             | En curso                                                               |
+| U4 Prototipo clicable         | feb (tras G0)   | Prueba formativa con 2–3 bomberos; no cuenta como SUS                                                                                                                      | Prototipo de Figma, design:research-synthesis                             | Pendiente                                                              |
+| U5 Traspaso e implementación | feb–mar (T1.4) | Interfaz web y app de la tablet con datos simulados; lectura a 1 m y al sol. Se construye con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8)               | design:design-handoff, figma-design-to-code, frontend-design, ux-ui-audit | Pendiente                                                              |
+| U6 Evaluación                | may–jun (T6.2) | 5 o más CI; SUS y NASA-TLX                                                                                                                                                 | Docs, design:user-research, design:research-synthesis                     | Pendiente                                                              |
 
 ## Restricciones heredadas
+
 - Sin internet ni red celular; página local servida por la laptop del puesto de mando (SW-UI-01, SIS-INT-01).
 - Mapas descargados previamente; fuera de cobertura, grilla UTM (SW-UI-04).
 - Mayday en < 10 s de extremo a extremo (SIS-CON-02).
 - SUS ≥ 70 con 5 o más CI o capitanes (SIS-UI-02).
 
 ## Prompt sugerido para retomar
+
 "Lee docs/handoff-ui.md, docs/contexto-proyecto.md y la especificación enlazada. Seguimos con el plan de desarrollo UX en Figma, desde la etapa en curso. No cambies decisiones ni alcance sin preguntar."

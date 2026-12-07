@@ -15,9 +15,12 @@ function fila(page: Page, nombre: string) {
   return page.getByTestId('fila-bombero').filter({ hasText: nombre });
 }
 
-async function sinDesplazamiento(page: Page): Promise<void> {
-  const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
-  expect(lista.alto).toBeLessThanOrEqual(lista.visible);
+async function sinDesplazamientoPagina(page: Page): Promise<void> {
+  const pagina = await page.evaluate(() => ({
+    alto: document.documentElement.scrollHeight,
+    visible: document.documentElement.clientHeight,
+  }));
+  expect(pagina.alto).toBeLessThanOrEqual(pagina.visible);
 }
 
 test('test_sis_con_09_sis_con_11_d31_reconocer_y_cerrar_mayday_con_confirmado_por', async ({ page, demo }) => {
@@ -117,7 +120,7 @@ test('test_sw_asg_01_a10_d78_d80_armar_cuadrilla_desde_el_mapa_desplegar_reorden
   await expect(titulos.last()).toContainText('Replegada');
   await expect(page.getByTestId('grupo-cuadrilla').last().getByTestId('fila-bombero').first()).toContainText('★');
   await expect(page.getByTestId('grupo-cuadrilla').last().getByTestId('fila-bombero').first()).toContainText('O. Bravo');
-  await sinDesplazamiento(page);
+  await sinDesplazamientoPagina(page);
 
   // Tarjeta de la cuadrilla (encabezado de 32 px → acciones de 44 px): Desplegar con aviso (D80).
   await encabezado(page, 'C5').click();
@@ -194,11 +197,11 @@ test('test_d59_disolver_cuadrilla_desplegada_con_aviso', async ({ page, demo }) 
 test('test_sw_asg_05_a11_d78_nodo_sin_enlazar_se_enlaza_y_despliega_en_cuadrilla_nueva', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('nodo-tardio');
-  // D78: el aviso va en la columna del mapa; la lista no cambia de alto.
-  const aviso = page.getByTestId('columna-mapa').getByTestId('sin-enlazar');
+  // D87: el aviso va en Alarmas, encima del registro.
+  const aviso = page.getByTestId('panel-alarmas').getByTestId('sin-enlazar');
   await expect(aviso).toContainText('Nodo sin enlazar detectado: LB-21');
   await expect(page.getByTestId('lista-personal').getByTestId('sin-enlazar')).toHaveCount(0);
-  await sinDesplazamiento(page);
+  await sinDesplazamientoPagina(page);
 
   await aviso.getByTestId('enlazar-ahora').click();
   const modal = page.getByTestId('modal-nodo-tardio');
@@ -307,6 +310,7 @@ test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, d
   await expect(ajenos.getByTestId('fila-no-identificado')).toHaveCount(0); // plegada
   await demo.demo('no-identificado/mayday');
   await expect(page.locator('[data-testid="banner-mayday"]', { hasText: 'Equipo no identificado · !0badcafe' })).toBeVisible();
+  await expect(page.getByTestId('panel-alarmas').getByTestId('banner-mayday')).toHaveCount(2);
   await expect(page.getByTestId('contador-mayday')).toHaveText('2 mayday');
 
   // Se deshace al desplegar la sección Ajenos en Panel Personal.
@@ -368,9 +372,9 @@ test('test_a18_barra_del_simulador_con_demo', async ({ page, demo }) => {
   const chip = page.getByTestId('enlace-gateway');
   await expect(chip).toContainText('Sin enlace con el gateway');
   await expect(chip).not.toHaveClass(/animate-pulse/);
-  await expect(page.getByTestId('columna-mapa').getByTestId('aviso-sin-gateway')).toContainText(/Sin enlace con el gateway desde las \d\d:\d\d/);
+  await expect(page.getByTestId('panel-alarmas').getByTestId('aviso-sin-gateway')).toContainText(/Sin enlace con el gateway desde las \d\d:\d\d/);
   await expect(page.getByTestId('toast').filter({ hasText: 'Pérdida de conexión USB con el gateway' })).toBeVisible();
-  await sinDesplazamiento(page);
+  await sinDesplazamientoPagina(page);
   await barra.getByTestId('sim-gateway').click();
   await expect(chip).not.toContainText('Sin enlace');
   await expect(page.getByTestId('aviso-sin-gateway')).toHaveCount(0);
