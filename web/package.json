@@ -10,6 +10,11 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test:e2e": "playwright test"
   },
+  "overrides": {
+  "@capacitor/cli": {
+    "tar": "8.1.5"
+    }
+  },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
     "@playwright/test": "^1.65.1",

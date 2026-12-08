@@ -13,6 +13,7 @@ dependencies = [
     "meshtastic>=2.7,<2.8",
     "utm>=0.7",
     "zeroconf>=0.136",
+    "openpyxl>=3.1.5",
 ]
 
 [project.scripts]
