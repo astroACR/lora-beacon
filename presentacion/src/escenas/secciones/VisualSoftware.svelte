@@ -82,12 +82,21 @@
     {/if}
   </div>
 
-  {#if !mostrandoVivo && estado !== 'comprobando'}
-    <div class="nota-comando">
-      <span>Para mostrar la demo real en Peñaflor:</span>
-      <code>uv run --project server lora-beacon --demo --escena penaflor</code>
+  <div class="pie-software">
+    <div class="capacidades-chips" aria-label="Capacidades implementadas del software">
+      <span>Apertura sin bloqueo · Compañía / Cuadrilla</span>
+      <span>Con o sin wearable (+N · ×N)</span>
+      <span>Multipantalla · App tablet offline</span>
+      <span>SCI 211/204 en CSV · Plantilla .xlsx</span>
     </div>
-  {/if}
+
+    {#if !mostrandoVivo && estado !== 'comprobando'}
+      <div class="nota-comando">
+        <span>Demo real en Peñaflor:</span>
+        <code>uv run --project server lora-beacon --demo --escena penaflor</code>
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -209,13 +218,35 @@
     transform-origin: top left;
   }
 
+  .pie-software {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55em 1em;
+  }
+  .capacidades-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45em;
+  }
+  .capacidades-chips span {
+    padding: 0.25em 0.7em;
+    border-radius: 999px;
+    border: 1px solid #1e242d;
+    background: #0a0c10;
+    color: var(--gris-300);
+    font-size: 0.76em;
+  }
   .nota-comando {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6em;
-    font-size: 0.78em;
+    gap: 0.55em;
+    font-size: 0.76em;
     color: var(--gris-500);
+    margin-left: auto;
   }
   code {
     padding: 0.2em 0.6em;

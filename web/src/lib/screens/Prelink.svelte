@@ -9,7 +9,7 @@
   import AvisoModoSombra from '../components/AvisoModoSombra.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
   import StatusIcon from '../components/StatusIcon.svelte';
-  import { etiquetaPerfil, horaServidor, horasMin } from '../formato';
+  import { chipSobreHex, etiquetaPerfil, horaServidor, horasMin, textoSobreHex } from '../formato';
   import { plataforma } from '../plataforma';
   import { servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
@@ -199,10 +199,11 @@
       {#if resumenCompanias.length > 0}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="resumen-companias">
           {#each resumenCompanias as g (g.compania?.id ?? 'otra')}
+            {@const bgCia = g.compania?.color_hex ?? '#404040'}
             <div class="rounded-lg border border-suave bg-superficie-alt/50 overflow-hidden">
               <div
-                class="px-3 py-1.5 flex items-center justify-between text-xs font-bold text-white"
-                style="background-color: {g.compania?.color_hex ?? '#4B5563'}"
+                class="px-3 py-1.5 flex items-center justify-between text-xs font-bold border-b border-suave/70"
+                style="background-color: {bgCia}; color: {textoSobreHex(bgCia)}"
               >
                 <span>{g.compania?.nombre ?? 'Sin compañía'}</span>
                 <span>{g.total}</span>

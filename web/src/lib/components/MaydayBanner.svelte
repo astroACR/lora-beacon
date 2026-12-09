@@ -13,32 +13,23 @@
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { bomberos, cuadrillas, gateway, pmActual } from '../vista';
+  import { bomberos, cuadrillas, gateway, pmActual, tituloAlarma } from '../vista';
 
   interface Props {
     alarma: Alarma;
+    oncentrar?: (alarma: Alarma) => void;
+    compacto?: boolean;
   }
-  let { alarma: a }: Props = $props();
+  let { alarma: a, oncentrar, compacto = false }: Props = $props();
 
   // Compañeros más cercanos que se muestran (maqueta).
   const CERCANOS = 2;
 
   const lista = $derived(bomberos(servidor.entidades));
-  const bombero = $derived<Bombero | null>(a.bombero_id === null ? null : (lista.find((b) => b.bombero_id === a.bombero_id) ?? null));
-  const cuadrilla = $derived<Cuadrilla | null>(
-    bombero?.cuadrilla_id == null ? null : (cuadrillas(servidor.entidades).find((c) => c.id === bombero!.cuadrilla_id) ?? null),
-  );
+  const listaCuadrillas = $derived(cuadrillas(servidor.entidades));
   const pm = $derived<Utm | null>(pmActual(servidor.entidades)?.posicion?.utm ?? gateway(servidor.entidades)?.posicion?.utm ?? null);
 
-  const titulo = $derived.by(() => {
-    if (a.nombre) {
-      const c = cuadrilla ? (cuadrilla.tarea ? `${cuadrilla.nombre} · ${cuadrilla.tarea}` : cuadrilla.nombre) : (a.cuadrilla ?? 'Sin cuadrilla');
-      return `${a.nombre} · ${c}`;
-    }
-    if (a.dispositivo_id === null) return `Equipo no identificado · ${a.node_id_texto}`; // A25, D47
-    if (a.ultimo_usuario) return `${a.dispositivo_id} · último usuario: ${a.ultimo_usuario} (desenlazado ${horaServidor(a.desenlazado)})`; // D63
-    return `${a.dispositivo_id} · sin bombero enlazado`;
-  });
+  const titulo = $derived(tituloAlarma(a, lista, listaCuadrillas));
 
   const lineaPosicion = $derived.by(() => {
     const p = a.posicion;
@@ -81,7 +72,7 @@
 </script>
 
 <section
-  class="m-2.5 mb-0 rounded-xl p-3.5 flex items-center justify-between gap-4 shrink-0 bg-mayday-fondo border-[2.5px] border-mayday {cancelada
+  class="m-2.5 mb-0 rounded-xl {compacto ? 'p-2.5 gap-3' : 'p-3.5 gap-4'} flex items-center justify-between shrink-0 bg-mayday-fondo border-[2.5px] border-mayday {cancelada
     ? 'border-dashed'
     : 'border-solid'} {a.estado === 'activa' ? 'mayday-blink' : ''}"
   data-testid="banner-mayday"
@@ -89,15 +80,15 @@
   data-alarma={a.id}
   aria-live="assertive"
 >
-  <div class="flex items-center gap-3.5 min-w-0">
+  <div class="flex items-center {compacto ? 'gap-2.5' : 'gap-3.5'} min-w-0">
     {#if cancelada}
-      <div class="px-3.5 py-2 rounded-lg text-xl font-bold tracking-wide shrink-0 bg-superficie text-mayday-texto border-2 border-mayday">CANCELADO</div>
+      <div class="{compacto ? 'px-2.5 py-1.5 text-base' : 'px-3.5 py-2 text-xl'} rounded-lg font-bold tracking-wide shrink-0 bg-superficie text-mayday-texto border-2 border-mayday">CANCELADO</div>
     {:else}
-      <div class="px-4 py-2 rounded-lg text-xl font-bold tracking-wide shrink-0 bg-mayday text-sobre-mayday">MAYDAY</div>
+      <div class="{compacto ? 'px-3 py-1.5 text-base' : 'px-4 py-2 text-xl'} rounded-lg font-bold tracking-wide shrink-0 bg-mayday text-sobre-mayday">MAYDAY</div>
     {/if}
 
     <div class="min-w-0 text-mayday-texto">
-      <div class="text-[20px] lg:text-[22px] leading-7 font-bold truncate" data-testid="banner-titulo">{titulo}</div>
+      <div class="{compacto ? 'text-[18px] lg:text-[20px] leading-6' : 'text-[20px] lg:text-[22px] leading-7'} font-bold truncate" data-testid="banner-titulo">{titulo}</div>
       {#if (a.cuadrilla_sin_wearable ?? 0) > 0 && a.cuadrilla_dotacion}
         <div class="text-xs font-bold mt-0.5 px-2 py-0.5 rounded inline-block bg-mayday text-sobre-mayday" data-testid="banner-impacto-dotacion">
           {a.cuadrilla ?? 'Cuadrilla'} · {a.cuadrilla_dotacion} integrantes — {a.cuadrilla_sin_wearable} sin wearable
@@ -122,11 +113,11 @@
     </div>
   </div>
 
-  <div class="shrink-0 flex flex-col gap-2">
+  <div class="shrink-0 flex flex-col gap-1.5">
     {#if a.estado === 'activa'}
       <button
         type="button"
-        class="btn-base btn-alarma px-5 text-base shadow-sm"
+        class="btn-base btn-alarma px-4 text-sm lg:text-base shadow-sm"
         disabled={sinPerfil || reconociendo}
         title={sinPerfil ? 'Elige un perfil para operar' : 'Registra hora y perfil; no cierra el mayday'}
         onclick={reconocer}
@@ -135,15 +126,28 @@
         Reconocer
       </button>
     {/if}
-    <button
-      type="button"
-      class="btn-base btn-secundario px-5 text-base shadow-sm"
-      disabled={sinPerfil}
-      title={sinPerfil ? 'Elige un perfil para operar' : 'Cerrar con "Confirmado por" (SIS-CON-11)'}
-      onclick={() => abrirModal({ tipo: 'cerrar_mayday', alarma_id: a.id })}
-      data-testid="cerrar-mayday"
-    >
-      Cerrar mayday
-    </button>
+    <div class="flex items-center gap-1.5">
+      {#if oncentrar && a.posicion !== null}
+        <button
+          type="button"
+          class="btn-base btn-secundario px-3 text-xs lg:text-sm shadow-sm"
+          title="Centrar mapa en este mayday"
+          onclick={() => oncentrar(a)}
+          data-testid="centrar-mayday"
+        >
+          Centrar
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="btn-base btn-secundario px-4 text-sm lg:text-base shadow-sm"
+        disabled={sinPerfil}
+        title={sinPerfil ? 'Elige un perfil para operar' : 'Cerrar con "Confirmado por" (SIS-CON-11)'}
+        onclick={() => abrirModal({ tipo: 'cerrar_mayday', alarma_id: a.id })}
+        data-testid="cerrar-mayday"
+      >
+        Cerrar mayday
+      </button>
+    </div>
   </div>
 </section>

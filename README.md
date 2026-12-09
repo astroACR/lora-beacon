@@ -51,14 +51,14 @@ Toda prueba con personas parte con la autorización del comité de ética y de l
 
 ## Documentación
 
-La documentación de gestión, la **ERS Viva**, decisiones (`D1–D89+`), hitos, presupuesto, bitácora de pruebas y validación con el GTO viven en **Notion** ([LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)). El repositorio conserva únicamente el código, contratos y guías técnicas de desarrollo:
+La documentación de gestión, la **ERS Viva**, decisiones (`D1–D93+`), hitos, presupuesto, bitácora de pruebas y validación con el GTO viven en **Notion** ([LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)). El repositorio conserva únicamente el código, contratos y guías técnicas de desarrollo:
 
 | Documento | Contenido |
 |---|---|
 | `CLAUDE.md` | Contexto, reglas de frontera (Git vs. Notion) e instrucciones para asistentes de IA. |
 | `CHANGELOG.md` / `SECURITY.md` | Historial de versiones (SemVer) y política de seguridad, secretos y privacidad. |
 | `docs/contexto-proyecto.md` | Estado actual, arquitectura y pendientes técnicos. |
-| `docs/arquitectura.md` | Diagramas C4, flujo de ingesta en tiempo real y modelo ER (18 tablas SQLite). |
+| `docs/arquitectura.md` | Diagramas C4, flujo de ingesta en tiempo real y modelo ER (21 tablas SQLite). |
 | `docs/api/` | Contrato HTTP REST (`openapi.json`) y especificación SSE (`sse-eventos.md`). |
 | `docs/operacion/` | Runbook de Puesto de Mando, guías rápidas (CI / Operador RF), privacidad (Ley 21.719), SOP de flasheo y checklist de cuartel. |
 | `docs/handoff-ui.md` | Diseño de la interfaz del CI y rediseño operativo CBP Peñaflor. |

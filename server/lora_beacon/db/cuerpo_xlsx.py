@@ -748,9 +748,9 @@ def generar_plantilla_xlsx(*, ejemplo_penaflor: bool = False) -> bytes:
     )
     for nombre, abrev, mostrar in [
         ("GTO Forestal", "GTO", "Sí"),
-        ("Op. Rescate", "RESC", "Sí"),
-        ("Op. Trauma", "TRAU", "Sí"),
-        ("Investigador de Incendios", "INV", "Sí"),
+        ("Op. Rescate", "RESCATE", "Sí"),
+        ("Op. Trauma", "TRAUMA", "Sí"),
+        ("Investigador de Incendios", "DII", "Sí"),
     ]:
         h_esp.append([nombre, abrev, mostrar])
 

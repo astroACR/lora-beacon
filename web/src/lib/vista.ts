@@ -2,6 +2,7 @@
 // el servidor; ningún estado se deriva aquí (SW-CON-03).
 
 import type { Alarma, Bombero, Clima, Cuadrilla, Entidad, EstadoAlarma, EstadoBombero, Incidente, Nodo, Pm, Salud } from './api/tipos';
+import { horaServidor } from './formato';
 
 type Entidades = Record<string, Entidad>;
 
@@ -92,4 +93,17 @@ export function contadores(e: Entidades): {
     sinEquipo: nominalesSinEquipo + sinNominarTotal,
     dotacionTotal: lista.length + sinNominarTotal,
   };
+}
+
+/** Título unificado para banners y filas de cola de mayday (D47, D63, SIS-CON-02). */
+export function tituloAlarma(a: Alarma, listaBomberos: Bombero[], listaCuadrillas: Cuadrilla[]): string {
+  if (a.nombre) {
+    const b = a.bombero_id === null ? null : (listaBomberos.find((x) => x.bombero_id === a.bombero_id) ?? null);
+    const cu = b?.cuadrilla_id == null ? null : (listaCuadrillas.find((x) => x.id === b.cuadrilla_id) ?? null);
+    const c = cu ? (cu.tarea ? `${cu.nombre} · ${cu.tarea}` : cu.nombre) : (a.cuadrilla ?? 'Sin cuadrilla');
+    return `${a.nombre} · ${c}`;
+  }
+  if (a.dispositivo_id === null) return `Equipo no identificado · ${a.node_id_texto}`;
+  if (a.ultimo_usuario) return `${a.dispositivo_id} · último usuario: ${a.ultimo_usuario} (desenlazado ${horaServidor(a.desenlazado)})`;
+  return `${a.dispositivo_id} · sin bombero enlazado`;
 }

@@ -34,6 +34,9 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
   - **Mapa Principal (Panel 1)**: lista derecha de 480 px con switch **`[ Por Compañía | Por Cuadrilla ]`** (por defecto *Por Compañía*). En el mapa, los no-oficiales mantienen el marcador compacto de estado actual con tarjeta flotante en `hover` (`node_id` + nombre si está caracterizado) y toggle opcional de etiquetas; **solo los oficiales con voz de mando** (1º Capitán `4X`, 2º Teniente 1º `X01`, 3º Teniente 2º `X02`, 4º Teniente 3º `X03`) usan permanentemente nodo-tarjeta (píldora) con su código radial (`43`, `301`, etc.) respetando la semántica de estado/Mayday. Sin clustering en el mapa.
   - **Panel Personal (Panel 2, reemplaza Panel Cuadrillas)**: vista dividida en 2 columnas (Personal por Compañía a la izquierda, Tablero de Cuadrillas a la derecha), filtros por especialidad (`GTO Forestal`, `Op. Rescate`, `Op. Trauma`, `Inv. Incendios` — **sin tag `ERA`**), drag & drop para todos los beacons (caracterizados o anónimos), tarjeta dropzone **`+ Crear cuadrilla`** y botón **`+ Nueva cuadrilla`** con creación y edición 100 % inline (**sin modal de creación de cuadrilla**).
   - **Notificaciones discretas y cierre no bloqueante**: avisos agrupados mínimos para nodos sin caracterizar, sugerencias de restauración tras reinicio de wearable y conflictos telemetría vs. manual. Al cerrar el incidente, si quedan nodos sin caracterizar se muestra un aviso no bloqueante y se exportan en SCI 211 / SCI 204 como `Sin caracterizar (<Cía> · Nodo <ID>)` conservando todos los tiempos y posiciones.
+- 09-12 (`D94`, enmienda `D34`): paleta oscura **Carbón Neutro** de alto contraste (`gris/950 #0A0A0A`, `gris/900 #141414`, `gris/800 #202020`, `gris/700 #404040`, `gris/500 #737373`, `gris/300 #C2C2C2`, mapa `#121212 / #292929`), manteniendo alertas, estados, identidad institucional (`SW-UI-10`) y colores de compañía (`D90`/`D92`), con texto adaptativo de contraste WCAG en encabezados de compañía (`#0A0A0A` sobre colores claros como 3ª Cía `#38BDF8`) y borde sutil para compañías oscuras (6ª Cía `#111827`).
+- 09-12 (`D95`, enmienda `D44`, conserva `D65`, `D31`, `D48`, `SIS-UI-01`): con `≥ 2` maydays simultáneos sobre el mapa, patrón **Hero Prioritario + Cola Compacta Persistente (`1 + N-1 Rail`)** con techo combinado `≤ 270 px`, botón táctil `[Centrar]` en el mapa, promoción + centrado en 1 tap desde la cola y `Reconocer` 1-tap, evitando ocultar el mapa y el colapso vertical en `Personal`/`RF`/`Pantalla 2`.
+- 09-12 (`D96`, complementa `D34`, `D39`, `D89`, `D92`): interfaz adaptable en Svelte 5 nativo (Fases 1A–1B en V1; Fase 1C macros nombrados/reordenamiento libre en Post-V1): `Especialidades.abreviatura` y `# baliza` en `FirefighterRow`, reloj/fecha en `TopBar` respetando `SW-SEG-01`, `ResizeObserver` con rAF en `Mapa`, disposición vertical `h-screen` con tarjetas por compañía/cuadrilla en retrato y divisor táctil `PointerEvents` (`44 px`) con 3 presets (`Estándar`, `Mapa+`, `Lista+`) en `localStorage`.
 
 ## Archivos de Figma vigentes (cuenta de estudiante, plan Education, desde el 30-11)
 - Diseño: https://www.figma.com/design/e38bkKlFG118V1hscooSuY con páginas Tokens, Componentes, Pantallas, Prototipo y Archivo; colección Color con modos Claro y Oscuro.
@@ -43,8 +46,9 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - Límites verificados: 200 llamadas al día al conector según la documentación de Figma; 5 páginas y 2 modos funcionan.
 - Cuenta anterior (Starter, solo referencia, no usar): diseño https://www.figma.com/design/VEHYz8mfDtId81Nf3uzcdL y FigJam https://www.figma.com/board/qetWSGUaaZjEiGmowDaEF4.
 
-## Tokens (U2, versión 30-11)
-Primitivos (hex): gris/0 #FFFFFF, gris/50 #F4F5F7, gris/100 #E5E8EC, gris/300 #B8BEC7, gris/500 #6B7280, gris/700 #374151, gris/800 #1F2630, gris/900 #12161C, gris/950 #0A0C10; rojo-alarma/100 #FDE2E2, /300 #FF9A9A, /400 #F24A4A, /600 #D02626, /800 #7D1015, /900 #4A0B0E; rojo-institucional/600 #A3192E, /300 #E3586C; verde/100 #DDF3E3, /300 #6FD08B, /600 #1E7A34, /900 #0E3A1A; ambar/100 #FFF1CC, /300 #FFD166, /500 #F2A900, /800 #6E4700; azul/100 #DCE8FA, /300 #8AB4F8, /600 #1F5FBF, /900 #0B2A57.
+## Tokens (U2, actualizado 09-12 `D94` Carbón Neutro)
+Primitivos (hex): gris/0 #FFFFFF, gris/50 #F4F5F7, gris/100 #E5E8EC, gris/300 #C2C2C2, gris/500 #737373, gris/700 #404040, gris/800 #202020, gris/900 #141414, gris/950 #0A0A0A; rojo-alarma/100 #FDE2E2, /300 #FF9A9A, /400 #F24A4A, /600 #D02626, /800 #701015, /900 #4A0B0E; rojo-institucional/600 #A3192E, /300 #E3586C; verde/100 #DDF3E3, /300 #6FD08B, /600 #1E7A34, /900 #0E3A1A; ambar/100 #FFF1CC, /300 #FFD166, /500 #F2A900, /800 #6E4700; azul/100 #DCE8FA, /300 #8AB4F8, /600 #1F5FBF, /800 #0B2A57.
+Mapa oscuro (D94): `--mapa-fondo: #121212`, `--mapa-curva: #292929`, `--mapa-grilla: rgba(194, 194, 194, 0.16)`, `--mapa-quebrada: #1E3A5F`.
 
 | Variable semántica | Claro | Oscuro |
 |---|---|---|
@@ -60,7 +64,7 @@ Primitivos (hex): gris/0 #FFFFFF, gris/50 #F4F5F7, gris/100 #E5E8EC, gris/300 #B
 | color/identidad/institucional | rojo-institucional/600 | rojo-institucional/300 |
 | color/estado/ok/relleno y /texto | verde/600 | verde/300 |
 | color/estado/alerta/relleno | ambar/500 | ambar/300 |
-| color/estado/alerta/fondo | ambar/100 | ambar/800 |
+| color/estado/alerta/fondo | ambar/100 | `#3D2800` |
 | color/estado/alerta/texto | ambar/800 | ambar/100 |
 | color/estado/alerta/sobre-relleno | gris/950 | gris/950 |
 | color/estado/sin-reporte/trazo | gris/500 | gris/300 |
@@ -74,16 +78,17 @@ Números: espacio xs 4, sm 8, md 12, lg 16, xl 24, 2xl 32; radio sm 4, md 8, lg 
 
 Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24; Barra/Titulo Semi Bold 18/24; Cuadrilla/Encabezado Semi Bold 16/20; Fila/Nombre Medium 16/20; Fila/Dato Regular 14/20; Etiqueta/Insignia Semi Bold 12/16; Boton/Texto Semi Bold 16/20.
 
-## Componentes (U2, 30-11)
-- Fila de bombero: 480 × 28 px; indicador de 12 px, estrella de líder (booleana), nombre (se corta con "…"), insignia de estado, último latido y desplegado. Estados: OK, Sin reporte, Inmóvil, Térmica, Batería baja, Mayday, Cancelado por bombero. El estado nunca depende solo del color: cada alerta lleva texto y forma.
+## Componentes (U2, actualizado 09-12)
+- Fila de bombero: 480 × 30 px min; indicador de 12 px, estrella de líder (booleana), código radial o `# baliza`, nombre (se corta con "…"), siglas de especialidad (`Especialidades.abreviatura`, D92), insignia de estado, último latido y desplegado. Estados: OK, Sin reporte, Inmóvil, Térmica, Batería baja, Mayday, Cancelado por bombero. El estado nunca depende solo del color: cada alerta lleva texto y forma.
 - Encabezado de cuadrilla: 480 × 32 px; cuadrilla y tarea en texto libre, desplegado; "Pasó rotación" en ámbar con insignia "Rotar".
 - Botón: 44 px de alto mínimo; Primario (uno por vista), Secundario, Alarma (solo dentro de la alarma de mayday).
-- Alarma de mayday: etiqueta grande, bombero y cuadrilla, posición UTM con distancia y rumbo desde el PM, compañeros más cercanos; Activo (borde grueso, "Reconocer"), Reconocido y Cancelado por bombero (borde punteado), ambos con "Cerrar mayday".
-- Barra superior: 56 px; franja de identidad institucional, incidente y tiempo, aviso de modo sombra, contadores, enlace gateway–servidor y perfil.
+- Alarma de mayday: etiqueta grande, bombero y cuadrilla, posición UTM con distancia y rumbo desde el PM, compañeros más cercanos; Activo (borde grueso, "Reconocer"), Reconocido y Cancelado por bombero (borde punteado), ambos con "Cerrar mayday" y botón "Centrar" en mapa (`D95`). Con `≥ 2` maydays, modo **Hero + Cola Compacta (`1 + N-1`)** acotado en altura con 1-tap `Reconocer` y promoción al Hero.
+- Barra superior: 56 px; franja de identidad institucional, botón Cuerpo, incidente y tiempo transcurrido, reloj/fecha actual (`D96`), aviso de modo sombra, contadores, enlace gateway–servidor y perfil.
 
-## Pantalla de operación forestal (propuesta, 30-11)
-- Vista partida a 1280 × 800: barra superior; columna izquierda con la alarma de mayday arriba y el mapa debajo; lista de personal de 480 px a la derecha, agrupada por cuadrilla con el líder primero (SW-UI-06).
-- Aprobado por el autor el 01-12: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (SIS-UI-01). Con esta disposición la lista ocupa 720 de 744 px disponibles.
+## Pantalla de operación forestal (actualizada 09-12 `D95`–`D96`)
+- Vista partida por defecto a 1280 × 800 (20 bomberos sin scroll, `SIS-UI-01`): barra superior; columna izquierda con la pila de mayday acotada arriba y el mapa debajo; lista de personal de 480 px a la derecha (ajustable mediante divisor táctil Svelte 5 y 3 presets en `localStorage`).
+- En orientación retrato/vertical (`< 1024 px` o `alto > ancho`, ej. tablet `800×1280`): mapa arriba + divisor vertical + panel de personal abajo mostrando compañías/cuadrillas en tarjetas en grilla (`grid-cols-2`).
+- Aprobado por el autor el 01-12: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (`SIS-UI-01`). Con `≥ 2` maydays se acota mediante `1 + N-1` (`D95`).
 - Contadores de la barra: OK, en alerta (sin reporte, inmóvil, térmica, batería baja) y mayday. Desde el 01-12 (D66), el de mayday cuenta las alarmas sin cerrar, también las de un nodo no identificado o sin incidente, y "en alerta" no incluye T_zona ni equipos sin enlazar.
 - "Sin reporte" en el mapa: círculo punteado en la última posición conocida, con su antigüedad.
 - Nodo "sin enlazar" visible en la vista operativa, con acción para enlazarlo y armar su cuadrilla (SW-ASG-05).

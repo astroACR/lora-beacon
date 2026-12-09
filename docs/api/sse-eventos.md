@@ -35,9 +35,9 @@ Las entidades llevan marcas de tiempo ISO-8601 UTC (`ts_*`), nunca edades precal
 |---|---|
 | `incidente` | Incidente activo (o ausente si no hay uno abierto): `id`, `nombre`, `tipo`, `modo_sombra`, `t_zona_min`, `t_rastro`, `abierto_en` |
 | `salud` | Estado del enlace gateway–servidor (`conectado`, `ultimo_paquete_en`, `segundos_sin_paquete`, `modo_demo`) |
-| `bombero:<id>` | Voluntario/nodo desplegado o en PM: `estado` (prioridad `D43`), `insignias`, `caracterizado`, `numero_servicio`, `compania_id`, `rango`, `especialidades`, `pos` (lat/lon/UTM), `ts_ultimo_contacto`, `ts_pos`, `desplegado_desde`, `avisos_enlace` |
-| `cuadrilla:<id>` | Cuadrilla operativa: `nombre`, `tarea`, `lider_id`, `orden`, `desplegada`, `desplegada_desde`, `miembros` |
-| `alarma:<id>` | Alarma Mayday: `estado` (`activa`, `reconocida`, `cancelada_bombero`, `cerrada`), `mayday_id`, `node_id`, `bombero_id`, `ultima_pos`, `ts_activacion` |
+| `bombero:<id>` | Voluntario/nodo desplegado o en PM: `estado` (prioridad `D43` o `sin_equipo` si `dispositivo_id` es `null` por `D93`), `insignias`, `caracterizado`, `numero_servicio`, `compania_id`, `rango`, `codigo_oficial`, `orden_mando`, `ambito_mando`, `especialidades`, `posicion` (lat/lon/UTM), `ultimo_contacto`, `desplegado_desde`, `avisos_enlace` |
+| `cuadrilla:<id>` | Cuadrilla operativa: `nombre`, `tarea`, `lider_bombero_id`, `orden`, `desplegada_desde`, `miembros`, `sin_nominar`, `con_wearable`, `sin_wearable`, `dotacion_total`, `sin_tracking_rf` (`D93`) |
+| `alarma:<id>` | Alarma Mayday: `estado` (`activa`, `reconocida`, `cancelada`), `mayday_id`, `node_id`, `bombero_id`, `posicion`, `ts_inicio`, `cuadrilla_dotacion`, `cuadrilla_sin_wearable` (`D93`) |
 | `sin_enlazar:<node_id>` | Equipo registrado que transmite sin asignación |
 | `no_identificado:<node_id>` | Nodo no registrado en `dispositivo` (`D47`/`D77`), con pista automática y marca `ajeno` |
 | `infra:<id>` | Gateway o repetidor: `modo`, `bateria`, `alimentacion_externa`, `channel_utilization`, `air_util_tx`, `pos` |

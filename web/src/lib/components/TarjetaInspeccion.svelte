@@ -122,7 +122,7 @@
     <div class="flex items-center justify-between gap-2 mb-1">
       <div class="flex items-center gap-2 min-w-0">
         {#if e.tipo === 'bombero' && e.compania_color}
-          <span class="w-3 h-3 rounded-full shrink-0 border border-black/20" style="background-color: {e.compania_color}" title={e.compania_nombre ?? ''}></span>
+          <span class="w-3 h-3 rounded-full shrink-0 border border-fuerte/40" style="background-color: {e.compania_color}" title={e.compania_nombre ?? ''}></span>
         {/if}
         <span class="font-bold text-sm text-primario truncate">{titulo}</span>
       </div>

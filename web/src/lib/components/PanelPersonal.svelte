@@ -10,7 +10,7 @@
   import { operar, textoError } from '../acciones';
   import { obtener } from '../api/cliente';
   import type { AvisoMinimo, Bombero, Compania, Cuadrilla, VoluntarioPadron } from '../api/tipos';
-  import { duracion } from '../formato';
+  import { chipSobreHex, duracion, textoSobreHex } from '../formato';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
@@ -108,7 +108,7 @@
       res.push({
         clave: 'comandancia',
         titulo: servidor.cuerpo ? `Comandancia · ${servidor.cuerpo.sigla}` : 'Comandancia',
-        color: servidor.cuerpo?.color_institucional ?? '#991B1B',
+        color: servidor.cuerpo?.color_institucional ?? '#A3192E',
         items: ordenar(comandancia),
       });
     }
@@ -126,7 +126,7 @@
       res.push({
         clave: 'sin_cia',
         titulo: 'Sin compañía asignada',
-        color: '#4B5563',
+        color: '#404040',
         items: ordenar(sinCia),
       });
     }
@@ -429,7 +429,7 @@
       <button
         type="button"
         class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer {filtroEsp === 'Todas'
-          ? 'bg-accion text-sobre-primaria border-accion'
+          ? 'bg-accion text-sobre-accion border-accion'
           : 'bg-superficie-alt text-secundario border-suave hover:text-primario'}"
         onclick={() => (filtroEsp = 'Todas')}
         data-testid="filtro-esp-todas"
@@ -440,7 +440,7 @@
         <button
           type="button"
           class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer {filtroEsp === esp.nombre
-            ? 'bg-accion text-sobre-primaria border-accion'
+            ? 'bg-accion text-sobre-accion border-accion'
             : 'bg-superficie-alt text-secundario border-suave hover:text-primario'}"
           onclick={() => (filtroEsp = esp.nombre)}
           data-testid="filtro-esp"
@@ -488,11 +488,11 @@
       {#each gruposPersonal as g (g.clave)}
         <div class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs" data-testid="bloque-compania">
           <div
-            class="px-3 py-1.5 flex items-center justify-between text-xs font-bold text-white"
-            style="background-color: {g.color}"
+            class="px-3 py-1.5 flex items-center justify-between text-xs font-bold border-b border-suave/70"
+            style="background-color: {g.color}; color: {textoSobreHex(g.color)}"
           >
             <span>{g.titulo}</span>
-            <span class="px-1.5 py-0.5 rounded bg-black/25 text-[11px]">{g.items.length}</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px]" style="background-color: {chipSobreHex(g.color)}">{g.items.length}</span>
           </div>
 
           <div class="divide-y divide-suave/60">
@@ -763,7 +763,7 @@
                     </button>
                     <StatusIcon estado={m.estado} />
                     {#if m.compania_color}
-                      <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {m.compania_color}"></span>
+                      <span class="w-2 h-2 rounded-full shrink-0 ring-1 ring-inset ring-fuerte/40" style="background-color: {m.compania_color}"></span>
                     {/if}
                     {#if m.codigo_oficial}
                       <span class="font-mono font-bold text-[11px] shrink-0">{m.codigo_oficial}</span>

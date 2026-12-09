@@ -61,6 +61,7 @@
     enfocado: string | null;
     onenfocar: (clave: string | null) => void;
     antiguos: boolean;
+    redimensionando?: boolean;
     seleccionando?: boolean;
     onclicmapa?: (lat: number, lon: number) => void;
     oncancelarseleccion?: () => void;
@@ -77,6 +78,7 @@
     enfocado,
     onenfocar,
     antiguos,
+    redimensionando = false,
     seleccionando = false,
     onclicmapa,
     oncancelarseleccion,
@@ -110,6 +112,7 @@
   const modo = $derived(zonaActiva ? 'topografico' : 'grilla');
 
   let contenedor = $state<HTMLDivElement | null>(null);
+  let lienzoEl = $state<HTMLDivElement | null>(null);
   let mapa: MapaLibre | null = null;
   let listo = $state(false);
   // Sube con cada movimiento del mapa: lo que se proyecta depende de él.
@@ -166,6 +169,12 @@
           [e, n],
         ];
     mapa.fitBounds(caja, { padding: MARGEN_ENCUADRE_PX, maxZoom: ZOOM_ENCUADRE, animate: animar });
+  }
+
+  /** Centra suavemente el mapa en una coordenada (usado por [Centrar] de la pila de maydays, D95). */
+  export function centrarEn(lat: number, lon: number): void {
+    if (!mapa) return;
+    mapa.flyTo({ center: [lon, lat], zoom: Math.max(mapa.getZoom(), 16), duration: 350 });
   }
 
   $effect(() => {
@@ -236,6 +245,40 @@
     const z = zonaActiva;
     const id = requestAnimationFrame(() => m.setStyle(estilo(fuentes(z))));
     return () => cancelAnimationFrame(id);
+  });
+
+  // Reajuste fluido de MapLibre al cambiar tamaño del contenedor (divisor táctil o rotación tablet, D96).
+  $effect(() => {
+    const el = lienzoEl;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let rafId = 0;
+    let ultimoMs = 0;
+    const agendar = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const ahora = performance.now();
+        if (redimensionando && ahora - ultimoMs < 33) {
+          agendar();
+          return;
+        }
+        ultimoMs = ahora;
+        mapa?.resize();
+      });
+    };
+    const obs = new ResizeObserver(agendar);
+    obs.observe(el);
+    return () => {
+      obs.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  });
+
+  $effect(() => {
+    if (!redimensionando && mapa) {
+      const id = requestAnimationFrame(() => mapa?.resize());
+      return () => cancelAnimationFrame(id);
+    }
   });
 
   // --- Proyección ------------------------------------------------------------------------------
@@ -399,7 +442,7 @@
   data-zona={zonaActiva?.zona ?? ''}
   data-vista={modo === 'topografico' ? vista : ''}
 >
-  <div class="relative flex-1 min-h-0" bind:clientWidth={ancho} bind:clientHeight={alto}>
+  <div class="relative flex-1 min-h-0" bind:this={lienzoEl} bind:clientWidth={ancho} bind:clientHeight={alto}>
     {#if modo === 'topografico'}
       <!-- La hoja de MapLibre (sin @layer) pone position: relative en su contenedor y le gana a las
            utilidades de Tailwind: el contenedor va dentro de un envoltorio absoluto. -->

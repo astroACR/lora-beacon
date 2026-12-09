@@ -23,7 +23,7 @@ uv run --project server lora-beacon --demo --escena penaflor
 |---|---|---|
 | 1 | `src/escenas/EscenaMapa.svelte` | Mapa topográfico (`src/lib/topografia.ts`), 12 beacons en 3 cuadrillas con un evento cada una, contador 0→12, zoom ultralento y leve (12 s), cada elemento parpadea y se apaga por su cuenta entre los 8,4 y los 11,3 s; mapa visto en diagonal |
 | 2 | `src/escenas/EscenaAnillos.svelte` | "LoRa Beacon" entre anillos; a los 2,3 s se abre un agujero desde el centro (0,95 s) |
-| 3 | `src/escenas/EscenaPortada.svelte` | Portada: índice, titular, adelanto animado de la interfaz (`src/lib/AdelantoCI.svelte`) y esquema de la malla (`src/lib/EsquemaMalla.svelte`) |
+| 3 | `src/escenas/EscenaPortada.svelte` | Portada: índice, titular, adelanto animado de la interfaz actual (`src/lib/AdelantoCI.svelte`) y esquema de la malla (`src/lib/EsquemaMalla.svelte`) |
 
 ## Secciones
 
@@ -35,7 +35,7 @@ Definidas en `src/lib/secciones.ts` (titular, puntos de proyección, tiempo, not
 | 2 | El dispositivo | 1:15 | Diagrama técnico isométrico SVG con inclinación al mouse, rótulos de partes y pestañas Rev A / B / C | `src/escenas/secciones/VisualDispositivo.svelte` |
 | 3 | Cómo funciona | 1:15 | Beacon sobre mapa topográfico recorriendo 6 estados (`OK`, `Sin reporte`, `Inmóvil`, `Térmica`, `Mayday 2 s`, `Cancelado 5 s`) | `src/escenas/secciones/VisualFuncionamiento.svelte` |
 | 4 | Hasta el gateway | 1:15 | `EsquemaMalla` a pantalla completa con 3 modos (Malla ≤ 3 saltos, Repetidor en quebrada, Mayday + ACK y respaldo) + gateway USB | `src/escenas/secciones/VisualMalla.svelte` |
-| 5 | El software | 2:00 | Detección de `http://localhost:8000/api/salud`: embebe la interfaz real con pantalla completa o cae a `AdelantoCI` como respaldo | `src/escenas/secciones/VisualSoftware.svelte` |
+| 5 | El software | 2:00 | Detección de `http://localhost:8000/api/salud`: embebe la interfaz real con pantalla completa o cae a `AdelantoCI` actualizado (`D89–D93`, Compañía/Cuadrilla, `+N sin equipo`, `P7` operativa), más pie con capacidades clave | `src/escenas/secciones/VisualSoftware.svelte` |
 | 6 | Conversación | 0:45 | Pedido a Comandancia (`G0 · T0.2`, `T0.7`) y 5 puntos operativos a validar | `src/escenas/secciones/VisualConversacion.svelte` |
 
 ## Controles

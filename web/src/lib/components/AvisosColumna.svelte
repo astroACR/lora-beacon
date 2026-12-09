@@ -109,7 +109,7 @@
         </span>
         <button
           type="button"
-          class="px-2 py-0.5 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          class="px-2 py-0.5 rounded bg-accion text-sobre-accion font-bold text-[11px] cursor-pointer disabled:opacity-50"
           disabled={procesando === `r:${b.dispositivo_id}`}
           onclick={() => resolverReinicio(b, 'restaurar')}
           data-testid="btn-restaurar-reinicio"
@@ -148,7 +148,7 @@
         </button>
         <button
           type="button"
-          class="px-2 py-0.5 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+          class="px-2 py-0.5 rounded bg-accion text-sobre-accion font-bold text-[11px] cursor-pointer disabled:opacity-50"
           disabled={procesando === `c:${b.dispositivo_id}`}
           onclick={() => resolverConflicto(b, 'usar_telemetria')}
           data-testid="btn-usar-tablet"

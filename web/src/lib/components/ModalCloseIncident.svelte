@@ -132,7 +132,7 @@
                     />
                     <button
                       type="submit"
-                      class="px-2 py-1 rounded bg-accion text-sobre-primaria font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                      class="px-2 py-1 rounded bg-accion text-sobre-accion font-bold text-[11px] cursor-pointer disabled:opacity-50"
                       disabled={guardandoNodo === dispId || !(valoresServicio[dispId] ?? '').trim()}
                     >
                       OK

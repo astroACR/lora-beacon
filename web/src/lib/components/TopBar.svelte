@@ -5,7 +5,7 @@
   // "Activar sonido" (A20, D45), selector de paneles Mapa | Cuadrillas | RF y controles de
   // multipantalla (D89), Cerrar incidente (D49, A27), modo claro u oscuro y perfil.
   import { desbloquear, sonido } from '../audio.svelte';
-  import { duracion, etiquetaPerfil } from '../formato';
+  import { duracion, etiquetaPerfil, fechaHoraLocal } from '../formato';
   import { plataforma } from '../plataforma';
   import { abrirModal } from '../stores/modal.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
@@ -28,6 +28,7 @@
   const pedirSonido = $derived(!sonido.desbloqueado && !plataforma.audioSinGesto && sesion.rolPantalla === 'principal');
   const cierreBloqueado = $derived(cuenta.mayday > 0);
   const p2Activa = $derived(servidor.pantallasSecundarias > 0);
+  const relojActual = $derived(fechaHoraLocal(reloj.ahora));
 
   function abrirVentanaP2(): void {
     const u = new URL(window.location.href);
@@ -59,6 +60,14 @@
         <span class="text-xs lg:text-sm font-medium text-secundario shrink-0 tabular-nums" title="Tiempo desde la apertura">{duracion(segundosDesde(inc.inicio))}</span>
         {#if inc.modo_sombra}<AvisoModoSombra />{/if}
       {/if}
+      <span
+        class="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-superficie-alt border border-suave text-[11px] font-medium text-secundario tabular-nums shrink-0"
+        title="Fecha y hora actual: {relojActual.fecha} {relojActual.hora}"
+        data-testid="reloj-actual"
+      >
+        <span class="hidden xl:inline">{relojActual.fecha}</span>
+        <span class="font-semibold text-primario">{relojActual.hora}</span>
+      </span>
       {#if servidor.datosSimulados && !servidor.demo}
         <span
           class="px-2 py-0.5 rounded text-[11px] font-bold tracking-wide bg-alerta-fondo border border-alerta text-alerta-texto whitespace-nowrap shrink-0"
@@ -241,7 +250,7 @@
       class="h-9 px-1.5 rounded-lg text-xs font-semibold text-secundario hover:text-primario cursor-pointer whitespace-nowrap"
       onclick={oncambiarperfil}
     >
-      Perfil: <strong class="text-primario">{etiquetaPerfil(sesion.perfil)}</strong>
+      <span class="hidden lg:inline">Perfil:</span> <strong class="text-primario">{etiquetaPerfil(sesion.perfil)}</strong>
     </button>
   </div>
 </header>

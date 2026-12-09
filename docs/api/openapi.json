@@ -1557,10 +1557,127 @@
         }
       }
     },
+    "/api/cuerpo": {
+      "get": {
+        "summary": "Obtener Cuerpo",
+        "description": "Identidad y catálogos del Cuerpo de Bomberos instalado (D92).",
+        "operationId": "obtener_cuerpo_api_cuerpo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Obtener Cuerpo Api Cuerpo Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuerpo/plantilla.xlsx": {
+      "get": {
+        "summary": "Descargar Plantilla Cuerpo",
+        "description": "Descarga la plantilla .xlsx formato tipo (o el ejemplo de CBP Peñaflor si ejemplo=true).",
+        "operationId": "descargar_plantilla_cuerpo_api_cuerpo_plantilla_xlsx_get",
+        "parameters": [
+          {
+            "name": "ejemplo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Ejemplo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cuerpo/importar": {
+      "post": {
+        "summary": "Importar Cuerpo Xlsx",
+        "description": "Analiza (dry_run=true) o aplica (dry_run=false) un archivo .xlsx de Cuerpo de Bomberos (D92).\n\nRecibe los bytes crudos del `.xlsx` en el cuerpo de la petición (sin requerir python-multipart).",
+        "operationId": "importar_cuerpo_xlsx_api_cuerpo_importar_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Dry Run"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Importar Cuerpo Xlsx Api Cuerpo Importar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/padron": {
       "get": {
         "summary": "Buscar Padron",
-        "description": "Búsqueda instantánea en el padrón offline por número de servicio o nombre.",
+        "description": "Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave radial.",
         "operationId": "buscar_padron_api_padron_get",
         "parameters": [
           {
@@ -1727,6 +1844,208 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Caracterizar Nodo Api Nodos  Dispositivo Id  Caracterizar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personal/nominal": {
+      "post": {
+        "summary": "Agregar Personal Nominal",
+        "description": "Incorpora un bombero nominal SIN wearable (`dispositivo_id = NULL`) al incidente (D93).",
+        "operationId": "agregar_personal_nominal_api_personal_nominal_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoNominal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Agregar Personal Nominal Api Personal Nominal Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personal/{bombero_id}/enlazar-equipo": {
+      "post": {
+        "summary": "Promover Personal Nominal",
+        "description": "Enlaza un wearable real a un bombero nominal sin perder cuadrilla, T_zona ni llegada SCI 211 (D93).",
+        "operationId": "promover_personal_nominal_api_personal__bombero_id__enlazar_equipo_post",
+        "parameters": [
+          {
+            "name": "bombero_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Bombero Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoverNominal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Promover Personal Nominal Api Personal  Bombero Id  Enlazar Equipo Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personal/{bombero_id}/retirar": {
+      "post": {
+        "summary": "Retirar Personal Incidente",
+        "description": "Retira a un bombero (nominal o con wearable) del incidente (D93).",
+        "operationId": "retirar_personal_incidente_api_personal__bombero_id__retirar_post",
+        "parameters": [
+          {
+            "name": "bombero_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Bombero Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RetirarPersonal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Retirar Personal Incidente Api Personal  Bombero Id  Retirar Post"
                 }
               }
             }
@@ -2059,6 +2378,17 @@
               }
             ],
             "title": "Tarea"
+          },
+          "sin_nominar": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sin Nominar"
           }
         },
         "type": "object",
@@ -2162,6 +2492,17 @@
               }
             ],
             "title": "Rango"
+          },
+          "clave_radial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Radial"
           },
           "especialidades": {
             "anyOf": [
@@ -2421,6 +2762,11 @@
             ],
             "title": "Unidad Sci"
           },
+          "sin_nominar": {
+            "type": "integer",
+            "title": "Sin Nominar",
+            "default": 0
+          },
           "desplegar": {
             "type": "boolean",
             "title": "Desplegar",
@@ -2545,6 +2891,92 @@
         ],
         "title": "NuevoEnlace"
       },
+      "NuevoNominal": {
+        "properties": {
+          "numero_servicio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Servicio"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "compania_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compania Id"
+          },
+          "rango": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rango"
+          },
+          "clave_radial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Radial"
+          },
+          "especialidades": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Especialidades"
+          },
+          "cuadrilla_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuadrilla Id"
+          }
+        },
+        "type": "object",
+        "title": "NuevoNominal"
+      },
       "OrdenCuadrillas": {
         "properties": {
           "cuadrillas": {
@@ -2664,6 +3096,19 @@
         "type": "object",
         "title": "PosicionManual"
       },
+      "PromoverNominal": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "title": "Dispositivo Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dispositivo_id"
+        ],
+        "title": "PromoverNominal"
+      },
       "ResolverConflicto": {
         "properties": {
           "accion": {
@@ -2697,6 +3142,27 @@
           "accion"
         ],
         "title": "ResolverReinicio"
+      },
+      "RetirarPersonal": {
+        "properties": {
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoDesenlace",
+            "default": "sale_del_incidente"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "title": "RetirarPersonal"
       },
       "TipoDispositivo": {
         "type": "string",

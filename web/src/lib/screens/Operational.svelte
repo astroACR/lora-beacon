@@ -6,8 +6,10 @@
   // el mapa, los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del bombero, nodo o
   // cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el cierre, en P7.
   // P6: el mapa offline de la zona (si existe) con los rastros por T_rastro, los repetidores y el PM.
+  import type { Alarma } from '../api/tipos';
   import AvisosColumna from '../components/AvisosColumna.svelte';
   import BarraSimulador from '../components/BarraSimulador.svelte';
+  import DivisorPanel from '../components/DivisorPanel.svelte';
   import PersonnelPanel from '../components/PersonnelPanel.svelte';
   import PilaMayday from '../components/PilaMayday.svelte';
   import SelectorIncidente from '../components/SelectorIncidente.svelte';
@@ -16,6 +18,17 @@
   import TopBar from '../components/TopBar.svelte';
   import { edad, horaServidor } from '../formato';
   import Mapa, { type Marcador, type Rastro } from '../map/Mapa.svelte';
+  import {
+    HORIZONTAL_MAX,
+    HORIZONTAL_MIN,
+    VERTICAL_MAX,
+    VERTICAL_MIN,
+    aplicarPreset,
+    fijarHorizontalPx,
+    fijarVerticalPct,
+    layout,
+    presetActual,
+  } from '../stores/layout.svelte';
   import { cargarMapas } from '../stores/mapas.svelte';
   import { abrirModal, cancelarSeleccionMapa, completarSeleccionMapa, seleccionMapa } from '../stores/modal.svelte';
   import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
@@ -29,12 +42,20 @@
   let { oncambiarperfil }: Props = $props();
 
   let enfocado = $state<string | null>(null);
+  let mapaRef = $state<{ centrarEn: (lat: number, lon: number) => void } | null>(null);
+  let mainEl = $state<HTMLElement | null>(null);
+  let anchoVentana = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
+  let altoVentana = $state(typeof window !== 'undefined' ? window.innerHeight : 800);
+  let arrastrandoDivisor = $state(false);
   const antiguos = $derived(servidor.conexion === 'sin_conexion');
   const gw = $derived(gateway(servidor.entidades));
   const pm = $derived(pmActual(servidor.entidades));
   const clima = $derived(climaActual(servidor.entidades));
   const p2Conectada = $derived(servidor.pantallasSecundarias > 0);
   const mostrarLista = $derived(sesion.listaManual !== null ? sesion.listaManual : !p2Conectada);
+  const esVertical = $derived(anchoVentana < 1024 || altoVentana > anchoVentana);
+  const anchoListaSeguro = $derived(Math.min(layout.horizontalPx, Math.max(HORIZONTAL_MIN, anchoVentana - 360)));
+  const presetActivo = $derived(presetActual(esVertical));
 
   // Cuando Pantalla 2 se conecta o desconecta, limpiamos cualquier anulación manual para aplicar el
   // comportamiento automático (expandir mapa en 2 pantallas, o volver al default de 1 pantalla).
@@ -47,13 +68,14 @@
     p2Previo = actual;
   });
 
-  // Al mostrar u ocultar la lista lateral de 480 px, avisamos al contenedor para que MapLibre
-  // reajuste su lienzo al nuevo ancho disponible sin tocar Mapa.svelte.
-  $effect(() => {
-    void mostrarLista;
-    const id = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-    return () => cancelAnimationFrame(id);
-  });
+  function moverDivisor(deltaPx: number): void {
+    if (!esVertical) {
+      fijarHorizontalPx(anchoListaSeguro - deltaPx);
+      return;
+    }
+    const altoMain = mainEl?.clientHeight ?? Math.max(400, altoVentana - 56);
+    fijarVerticalPct(layout.verticalPct + (deltaPx / altoMain) * 100);
+  }
 
   const marcadores = $derived.by(() => {
     const r: Marcador[] = [];
@@ -184,19 +206,38 @@
     enfocado = enfocado === clave ? null : clave;
   }
 
+  function centrarAlarma(a: Alarma): void {
+    if (a.posicion) mapaRef?.centrarEn(a.posicion.lat, a.posicion.lon);
+    if (a.bombero_id !== null) enfocado = `bombero:${a.bombero_id}`;
+    else if (a.dispositivo_id === null) enfocado = `no_identificado:${a.node_id_texto}`;
+    else enfocado = `sin_enlazar:${a.dispositivo_id}`;
+  }
+
   // Si el nodo enfocado desaparece (desenlace, identificación), se cierra la tarjeta.
   $effect(() => {
     if (enfocado && !(enfocado in servidor.entidades)) enfocado = null;
   });
 </script>
 
-<div class="flex flex-col bg-lienzo min-h-screen lg:h-screen lg:overflow-hidden" data-testid="pantalla-operativa">
+<svelte:window bind:innerWidth={anchoVentana} bind:innerHeight={altoVentana} />
+
+<div class="flex flex-col bg-lienzo h-screen overflow-hidden" data-testid="pantalla-operativa" data-orientacion={esVertical ? 'vertical' : 'horizontal'}>
   <TopBar {oncambiarperfil} vista="operativa" mostrarListaActual={mostrarLista} />
-  <main class="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
-    <div class="flex-1 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto" data-testid="columna-mapa">
-      <PilaMayday />
+  <main
+    bind:this={mainEl}
+    class="flex-1 flex {esVertical ? 'flex-col' : 'flex-row'} min-h-0 overflow-hidden"
+  >
+    <div
+      class="flex flex-col min-w-0 min-h-0 overflow-y-auto {esVertical && mostrarLista ? '' : 'flex-1'} {esVertical
+        ? 'min-h-[240px]'
+        : 'min-w-[360px]'}"
+      style={esVertical && mostrarLista ? `flex: 0 0 ${layout.verticalPct}%` : undefined}
+      data-testid="columna-mapa"
+    >
+      <PilaMayday oncentrar={centrarAlarma} />
       <AvisosColumna {enfocado} onenfocar={enfocar} />
       <Mapa
+        bind:this={mapaRef}
         {marcadores}
         rastros={lineas}
         {zona}
@@ -205,6 +246,7 @@
         {enfocado}
         onenfocar={enfocar}
         {antiguos}
+        redimensionando={arrastrandoDivisor}
         seleccionando={seleccionMapa.destino !== null}
         onclicmapa={completarSeleccionMapa}
         oncancelarseleccion={cancelarSeleccionMapa}
@@ -279,7 +321,24 @@
       {#if servidor.demo}<BarraSimulador {enfocado} />{/if}
     </div>
     {#if mostrarLista}
-      <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
+      <DivisorPanel
+        orientacion={esVertical ? 'vertical' : 'horizontal'}
+        valorActual={esVertical ? layout.verticalPct : anchoListaSeguro}
+        min={esVertical ? VERTICAL_MIN : HORIZONTAL_MIN}
+        max={esVertical ? VERTICAL_MAX : HORIZONTAL_MAX}
+        onmover={moverDivisor}
+        onarrastre={(v) => (arrastrandoDivisor = v)}
+        onreset={() => aplicarPreset('default', esVertical)}
+      />
+      <PersonnelPanel
+        {enfocado}
+        onenfocar={enfocar}
+        {antiguos}
+        anchoPx={anchoListaSeguro}
+        {esVertical}
+        preset={presetActivo}
+        onpreset={(p) => aplicarPreset(p, esVertical)}
+      />
     {/if}
   </main>
 </div>

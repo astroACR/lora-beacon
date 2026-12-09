@@ -28,6 +28,35 @@ export function horaServidorSeg(iso: string | null | undefined): string {
   return iso && iso.length >= 19 ? iso.slice(11, 19) : '—';
 }
 
+/** Fecha (DD/MM) y hora local (HH:MM) a partir de epoch ms del reloj sincronizado. */
+export function fechaHoraLocal(ms: number): { hora: string; fecha: string } {
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return { hora: `${hh}:${mm}`, fecha: `${dd}/${mo}` };
+}
+
+function luminanciaHex(hex: string | null | undefined): number {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
+  const ch = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+
+/** Texto de máximo contraste (WCAG) sobre un color hexadecimal de compañía/cuerpo. */
+export function textoSobreHex(hex: string | null | undefined): '#0A0A0A' | '#FFFFFF' {
+  return luminanciaHex(hex) > 0.186 ? '#0A0A0A' : '#FFFFFF';
+}
+
+/** Fondo de chip interno legible sobre encabezado de compañía/cuerpo. */
+export function chipSobreHex(hex: string | null | undefined): string {
+  return textoSobreHex(hex) === '#0A0A0A' ? 'rgba(10, 10, 10, 0.14)' : 'rgba(0, 0, 0, 0.30)';
+}
+
 /** UTM WGS-84 como se dicta por radio (D36): "19H 345210 E 6312480 N". Los dígitos esperan al GTO. */
 export function textoUtm(u: Utm): string {
   return `${u.zona}${u.letra} ${Math.round(u.este)} E ${Math.round(u.norte)} N`;

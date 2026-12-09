@@ -3,7 +3,7 @@
   // caracterizar), primera especialidad, insignia de estado, último contacto y tiempo desplegado.
   import type { Bombero } from '../api/tipos';
   import { duracion, edad } from '../formato';
-  import { segundosDesde } from '../stores/servidor.svelte';
+  import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
@@ -18,7 +18,10 @@
   const enMayday = $derived(b.estado === 'mayday' || b.estado === 'cancelado_bombero');
   const contacto = $derived(segundosDesde(b.ultimo_contacto));
   const desplegado = $derived(segundosDesde(b.desplegado_desde));
-  const primeraEsp = $derived(b.especialidades?.[0] ?? null);
+  const abrevEsp = $derived(new Map(servidor.especialidades.map((e) => [e.nombre, e.abreviatura])));
+  const espBadges = $derived(
+    (b.especialidades ?? []).slice(0, 2).map((nombre) => ({ nombre, abrev: abrevEsp.get(nombre) ?? nombre })),
+  );
 </script>
 
 <button
@@ -36,7 +39,7 @@
     <StatusIcon estado={b.estado} />
     {#if mostrarCompania && b.compania_color}
       <span
-        class="w-2 h-2 rounded-full shrink-0"
+        class="w-2 h-2 rounded-full shrink-0 ring-1 ring-inset ring-fuerte/40"
         style="background-color: {b.compania_color}"
         title={b.compania_nombre ?? ''}
       ></span>
@@ -55,16 +58,23 @@
       <span class="text-[13.5px] truncate {enMayday ? 'font-bold text-mayday-texto' : 'font-medium text-primario'}">
         {b.nombre}
       </span>
+      {#if b.dispositivo_id}
+        <span class="text-[10.5px] font-mono text-secundario shrink-0" data-testid="baliza-id">#{b.dispositivo_id}</span>
+      {/if}
     {:else}
       <span class="text-[13px] truncate italic text-secundario">
         Nodo <strong class="not-italic font-mono text-primario">{b.dispositivo_id}</strong> · Sin caracterizar
       </span>
     {/if}
-    {#if primeraEsp}
-      <span class="hidden sm:inline-block px-1.5 py-0.2 rounded text-[10px] font-semibold bg-superficie-alt text-secundario border border-suave/70 truncate max-w-[92px] shrink-0">
-        {primeraEsp}
+    {#each espBadges as esp (esp.nombre)}
+      <span
+        class="hidden sm:inline-block px-1 py-0.2 rounded text-[10px] font-bold bg-superficie-alt text-secundario border border-suave/70 whitespace-nowrap shrink-0"
+        title={esp.nombre}
+        data-testid="badge-especialidad"
+      >
+        {esp.abrev}
       </span>
-    {/if}
+    {/each}
   </span>
 
   <span class="flex items-center gap-2 shrink-0">

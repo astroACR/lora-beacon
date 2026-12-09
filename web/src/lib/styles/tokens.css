@@ -9,12 +9,12 @@
   --gris-0: #FFFFFF;
   --gris-50: #F4F5F7;
   --gris-100: #E5E8EC;
-  --gris-300: #B8BEC7;
-  --gris-500: #687280;
-  --gris-700: #374151;
-  --gris-800: #1F2630;
-  --gris-900: #12161C;
-  --gris-950: #0A0C10;
+  --gris-300: #C2C2C2;
+  --gris-500: #737373;
+  --gris-700: #404040;
+  --gris-800: #202020;
+  --gris-900: #141414;
+  --gris-950: #0A0A0A;
 
   --rojo-alarma-100: #FDE2E2;
   --rojo-alarma-300: #FF9A9A;
@@ -110,8 +110,8 @@
   --color-estado-mayday-texto: var(--rojo-alarma-300);
   --color-estado-mayday-sobre-relleno: var(--gris-950);
 
-  --mapa-fondo: #161C24;
-  --mapa-curva: #25303F;
-  --mapa-grilla: rgba(184, 190, 199, 0.15);
+  --mapa-fondo: #121212;
+  --mapa-curva: #292929;
+  --mapa-grilla: rgba(194, 194, 194, 0.16);
   --mapa-quebrada: #1E3A5F;
 }

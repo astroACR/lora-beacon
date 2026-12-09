@@ -47,7 +47,7 @@ test('test_sw_ui_10_tokens_modo_claro_y_oscuro', async ({ page }) => {
 
   await page.getByTestId('cambiar-tema').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect.poll(fondo).toBe('rgb(10, 12, 16)'); // --gris-950
+  await expect.poll(fondo).toBe('rgb(10, 10, 10)'); // --gris-950 (D94 Carbón Neutro)
 
   // La franja de identidad usa el rojo institucional, que cambia de tono en oscuro.
   await expect(page.getByTestId('franja-institucional')).toHaveCSS('background-color', 'rgb(227, 88, 108)'); // --rojo-institucional-300
