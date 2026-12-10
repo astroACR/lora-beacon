@@ -51,3 +51,6 @@ web/android/local.properties
 
 # Referencias visuales de terceros para la presentación (no se versionan)
 referencias/
+
+# Skills de agentes
+.agents/skills/
