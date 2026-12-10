@@ -57,7 +57,7 @@
     } catch (e) {
       if (e instanceof ErrorApi && e.codigo === 'confirmar_desenlace') aviso = e.detalle.aviso as Aviso;
       else if (e instanceof ErrorApi && e.codigo === 'mayday_abierto')
-        bloqueo = `${dispositivo_id} tiene un mayday sin cerrar: ciérralo con "Emergencia superada" antes de quitarlo (D63).`;
+        bloqueo = `${dispositivo_id} tiene un mayday sin cerrar: ciérralo con "Emergencia superada" antes de quitarlo.`;
       else avisar(textoError(e), 'danger');
     }
     enviando = false;

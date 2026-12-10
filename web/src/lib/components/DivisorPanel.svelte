@@ -4,6 +4,7 @@
   // central amplio (≥ 44 px de área táctil). Doble clic/tap o tecla Home restaura al preset base.
   interface Props {
     orientacion: 'horizontal' | 'vertical';
+    etiqueta?: string;
     valorActual?: number;
     min?: number;
     max?: number;
@@ -13,6 +14,7 @@
   }
   let {
     orientacion,
+    etiqueta,
     valorActual = 50,
     min = 0,
     max = 100,
@@ -103,9 +105,10 @@
   role="separator"
   tabindex="0"
   aria-orientation={orientacion}
-  aria-label={orientacion === 'horizontal'
-    ? 'Ajustar ancho entre mapa y lista de personal'
-    : 'Ajustar alto entre mapa y lista de personal'}
+  aria-label={etiqueta ??
+    (orientacion === 'horizontal'
+      ? 'Ajustar ancho entre mapa y lista de personal'
+      : 'Ajustar alto entre mapa y lista de personal')}
   aria-valuenow={Math.round(valorActual)}
   aria-valuemin={min}
   aria-valuemax={max}

@@ -9,12 +9,14 @@
   //   "+ Crear cuadrilla".
   import { operar, textoError } from '../acciones';
   import { obtener } from '../api/cliente';
-  import type { AvisoMinimo, Bombero, Compania, Cuadrilla, VoluntarioPadron } from '../api/tipos';
-  import { chipSobreHex, duracion, textoSobreHex } from '../formato';
+  import type { AvisoMinimo, Bombero, Compania, Cuadrilla, Nodo, VoluntarioPadron } from '../api/tipos';
+  import { chipSobreHex, duracion, edad, textoPista, textoSobreHex, textoUtm } from '../formato';
+  import { PERSONAL_MAX, PERSONAL_MIN, fijarPersonalPct, layout, resetPersonalPct } from '../stores/layout.svelte';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
   import { bomberos, cuadrillas, nodos } from '../vista';
+  import DivisorPanel from './DivisorPanel.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
@@ -26,13 +28,30 @@
   // Caracterización inline en la columna de personal
   let editandoNodo = $state<string | null>(null);
   let consultaPadron = $state('');
+  let ultimaConsultaPadron = $state('');
   let sugerenciasPadron = $state<VoluntarioPadron[]>([]);
+  let indiceSugPadron = $state(-1);
   let guardandoCar = $state(false);
 
   // Entrada inline de personal nominal sin wearable por cuadrilla (D93)
   let consultaNominalPorCu = $state<Record<number, string>>({});
+  let ultimaNominalPorCu = $state<Record<number, string>>({});
   let sugerenciasNominalPorCu = $state<Record<number, VoluntarioPadron[]>>({});
   let agregandoNominalCu = $state<number | null>(null);
+
+  // Nodos no identificados y ajenos (resueltos en Panel Personal)
+  let verAjenos = $state(false);
+  let procesandoNoId = $state<string | null>(null);
+
+  // Slider dinámico entre lista de personal y cuadrillas
+  let splitEl = $state<HTMLDivElement | null>(null);
+  let anchoVentana = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
+  const esDesktopSplit = $derived(anchoVentana >= 1024);
+
+  function moverDivisorPersonal(deltaPx: number): void {
+    const total = splitEl?.clientWidth ?? Math.max(800, anchoVentana);
+    fijarPersonalPct(layout.personalPct + (deltaPx / total) * 100);
+  }
 
   // Promoción inline de nominal -> wearable libre (D93)
   let promoviendoBombero = $state<number | null>(null);
@@ -51,19 +70,26 @@
 
   const todosBomberos = $derived(bomberos(servidor.entidades));
   const libres = $derived(nodos(servidor.entidades, 'sin_enlazar'));
+  const desconocidos = $derived(nodos(servidor.entidades, 'no_identificado'));
+  const noIdentificados = $derived(desconocidos.filter((n) => !n.ajeno));
+  const ajenos = $derived(desconocidos.filter((n) => n.ajeno));
   const listaCuadrillas = $derived(cuadrillas(servidor.entidades));
   const bomberoPorId = $derived(new Map(todosBomberos.map((b) => [b.bombero_id, b])));
   const cuadrillaPorId = $derived(new Map(listaCuadrillas.map((c) => [c.id, c])));
   const especialidadesFiltro = $derived(servidor.especialidades.filter((e) => e.mostrar_en_filtro));
   const abrevEsp = $derived(new Map(servidor.especialidades.map((e) => [e.nombre, e.abreviatura])));
 
+  function normTxt(s: string): string {
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
   function coincideFiltros(b: Bombero): boolean {
     if (soloSinCuadrilla && b.cuadrilla_id !== null) return false;
     if (soloSinCaracterizar && b.caracterizado) return false;
     if (filtroEsp !== 'Todas' && !b.especialidades.includes(filtroEsp)) return false;
-    const q = busqueda.trim().toLowerCase();
+    const q = normTxt(busqueda.trim());
     if (q) {
-      const txt = `${b.nombre} ${b.dispositivo_id ?? 'sin equipo'} ${b.numero_servicio ?? ''} ${b.rango ?? ''} ${b.codigo_oficial ?? ''}`.toLowerCase();
+      const txt = normTxt(`${b.nombre} ${b.dispositivo_id ?? 'sin equipo'} ${b.numero_servicio ?? ''} ${b.rango ?? ''} ${b.codigo_oficial ?? ''}`);
       if (!txt.includes(q)) return false;
     }
     return true;
@@ -133,7 +159,46 @@
     return res;
   });
 
-  // --- Caracterización inline ---
+  // --- Nodos no identificados / ajenos ---
+  async function marcarAjeno(n: Nodo, ajeno: boolean): Promise<void> {
+    const claveId = n.node_id_texto ?? String(n.node_id);
+    procesandoNoId = claveId;
+    try {
+      await operar('POST', `/api/nodos/${encodeURIComponent(claveId)}/ajeno`, { ajeno });
+      avisar(
+        ajeno
+          ? `${n.node_id_texto} marcado como ajeno: pasa a "Ajenos". Sus maydays se siguen mostrando.`
+          : `${n.node_id_texto} vuelve a "No identificados".`,
+        'ok',
+      );
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      procesandoNoId = null;
+    }
+  }
+
+  // --- Caracterización inline (nombre, Nº bombero o clave de cargo como "43") ---
+  function resolverSeleccionPadron(
+    q: string,
+    lista: VoluntarioPadron[],
+    indiceElegido = -1,
+  ): { numero_servicio?: number; nombre?: string } {
+    if (indiceElegido >= 0 && indiceElegido < lista.length) {
+      return { numero_servicio: lista[indiceElegido].numero_servicio };
+    }
+    if (/^\d+$/.test(q)) {
+      const exactaNum = lista.find((v) => v.numero_servicio === Number(q));
+      if (exactaNum) return { numero_servicio: exactaNum.numero_servicio };
+    }
+    const qNorm = normTxt(q);
+    const exactaCargo = lista.find((v) => v.codigo_oficial && normTxt(v.codigo_oficial) === qNorm);
+    if (exactaCargo) return { numero_servicio: exactaCargo.numero_servicio };
+    if (lista.length === 1) return { numero_servicio: lista[0].numero_servicio };
+    if (/^\d+$/.test(q)) return { numero_servicio: Number(q) };
+    return { nombre: q };
+  }
+
   function abrirEditorCar(dispositivoId: string): void {
     if (editandoNodo === dispositivoId) {
       editandoNodo = null;
@@ -141,17 +206,23 @@
     }
     editandoNodo = dispositivoId;
     consultaPadron = '';
+    ultimaConsultaPadron = '';
     sugerenciasPadron = [];
+    indiceSugPadron = -1;
   }
 
   async function buscarEnPadron(q: string): Promise<void> {
     consultaPadron = q;
-    if (!q.trim()) {
+    indiceSugPadron = -1;
+    const limpio = q.trim();
+    if (!limpio) {
+      ultimaConsultaPadron = '';
       sugerenciasPadron = [];
       return;
     }
     try {
-      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q.trim())}&limite=6`);
+      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(limpio)}&limite=6`);
+      ultimaConsultaPadron = limpio;
       sugerenciasPadron = r.voluntarios;
     } catch {
       sugerenciasPadron = [];
@@ -165,7 +236,9 @@
       avisar(`Nodo ${dispositivoId} caracterizado.`, 'ok');
       editandoNodo = null;
       consultaPadron = '';
+      ultimaConsultaPadron = '';
       sugerenciasPadron = [];
+      indiceSugPadron = -1;
     } catch (e) {
       avisar(textoError(e), 'danger');
     } finally {
@@ -176,24 +249,42 @@
   async function enviarCar(dispositivoId: string): Promise<void> {
     const q = consultaPadron.trim();
     if (!q) return;
-    if (/^\d+$/.test(q)) {
-      await caracterizar(dispositivoId, { numero_servicio: Number(q) });
-    } else if (sugerenciasPadron.length === 1) {
-      await caracterizar(dispositivoId, { numero_servicio: sugerenciasPadron[0].numero_servicio });
-    } else {
-      await caracterizar(dispositivoId, { nombre: q });
+    let lista = sugerenciasPadron;
+    if (q !== ultimaConsultaPadron || lista.length === 0) {
+      try {
+        const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q)}&limite=6`);
+        lista = r.voluntarios;
+      } catch {
+        lista = [];
+      }
+    }
+    await caracterizar(dispositivoId, resolverSeleccionPadron(q, lista, indiceSugPadron));
+  }
+
+  function tecladoCar(ev: KeyboardEvent): void {
+    if (ev.key === 'ArrowDown' && sugerenciasPadron.length > 0) {
+      ev.preventDefault();
+      indiceSugPadron = (indiceSugPadron + 1) % sugerenciasPadron.length;
+    } else if (ev.key === 'ArrowUp' && sugerenciasPadron.length > 0) {
+      ev.preventDefault();
+      indiceSugPadron = indiceSugPadron <= 0 ? sugerenciasPadron.length - 1 : indiceSugPadron - 1;
+    } else if (ev.key === 'Escape') {
+      editandoNodo = null;
     }
   }
 
   // --- D93: Personal nominal sin wearable y sin_nominar ---
   async function buscarNominalCu(cuadrillaId: number, q: string): Promise<void> {
     consultaNominalPorCu[cuadrillaId] = q;
-    if (!q.trim()) {
+    const limpio = q.trim();
+    if (!limpio) {
+      ultimaNominalPorCu[cuadrillaId] = '';
       sugerenciasNominalPorCu[cuadrillaId] = [];
       return;
     }
     try {
-      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q.trim())}&limite=5`);
+      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(limpio)}&limite=5`);
+      ultimaNominalPorCu[cuadrillaId] = limpio;
       sugerenciasNominalPorCu[cuadrillaId] = r.voluntarios;
     } catch {
       sugerenciasNominalPorCu[cuadrillaId] = [];
@@ -208,6 +299,7 @@
     try {
       await operar('POST', '/api/personal/nominal', { ...payload, cuadrilla_id: cuadrillaId });
       consultaNominalPorCu[cuadrillaId] = '';
+      ultimaNominalPorCu[cuadrillaId] = '';
       sugerenciasNominalPorCu[cuadrillaId] = [];
       avisar('Integrante sin equipo agregado a la cuadrilla.', 'ok');
     } catch (e) {
@@ -220,14 +312,16 @@
   async function enviarNominalCu(cuadrillaId: number): Promise<void> {
     const q = (consultaNominalPorCu[cuadrillaId] ?? '').trim();
     if (!q) return;
-    const sugs = sugerenciasNominalPorCu[cuadrillaId] ?? [];
-    if (/^\d+$/.test(q)) {
-      await incorporarNominal(cuadrillaId, { numero_servicio: Number(q) });
-    } else if (sugs.length === 1) {
-      await incorporarNominal(cuadrillaId, { numero_servicio: sugs[0].numero_servicio });
-    } else {
-      await incorporarNominal(cuadrillaId, { nombre: q });
+    let sugs = sugerenciasNominalPorCu[cuadrillaId] ?? [];
+    if (q !== (ultimaNominalPorCu[cuadrillaId] ?? '') || sugs.length === 0) {
+      try {
+        const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q)}&limite=5`);
+        sugs = r.voluntarios;
+      } catch {
+        sugs = [];
+      }
     }
+    await incorporarNominal(cuadrillaId, resolverSeleccionPadron(q, sugs));
   }
 
   async function ajustarSinNominar(c: Cuadrilla, delta: number): Promise<void> {
@@ -376,6 +470,8 @@
   }
 </script>
 
+<svelte:window bind:innerWidth={anchoVentana} />
+
 {#snippet editorCaracterizacion(dispositivoId: string)}
   {#if editandoNodo === dispositivoId}
     <form
@@ -390,9 +486,10 @@
         <input
           type="text"
           class="campo text-xs py-1 flex-1 min-w-0"
-          placeholder="Nº servicio (ej. 301) o nombre…"
+          placeholder="Nombre, Nº bombero o cargo (ej. 43)…"
           value={consultaPadron}
           oninput={(ev) => buscarEnPadron((ev.target as HTMLInputElement).value)}
+          onkeydown={tecladoCar}
           autocomplete="off"
           data-testid="input-inline-car"
         />
@@ -401,25 +498,71 @@
         </button>
       </div>
       {#if sugerenciasPadron.length > 0}
-        <div class="max-h-28 overflow-y-auto divide-y divide-suave rounded border border-suave bg-superficie text-xs">
-          {#each sugerenciasPadron as v (v.numero_servicio)}
+        <div class="max-h-32 overflow-y-auto divide-y divide-suave rounded border border-suave bg-superficie text-xs">
+          {#each sugerenciasPadron as v, idx (v.numero_servicio)}
             <button
               type="button"
-              class="w-full px-2 py-1 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer"
+              class="w-full px-2 py-1.5 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer {indiceSugPadron === idx ? 'bg-superficie-alt ring-1 ring-inset ring-accion' : ''}"
               onclick={() => caracterizar(dispositivoId, { numero_servicio: v.numero_servicio })}
             >
-              <span>
+              <span class="truncate">
                 <strong class="font-mono">#{v.numero_servicio}</strong>
-                {#if v.codigo_oficial}<span class="font-mono font-bold text-accion ml-1">{v.codigo_oficial}</span>{/if}
+                {#if v.codigo_oficial}<span class="px-1 py-0.2 rounded font-mono font-bold bg-accion/15 text-accion ml-1">{v.codigo_oficial}</span>{/if}
                 {v.nombre}
               </span>
-              <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? 'Comandancia'}</span>
+              <span class="text-[10px] text-secundario shrink-0">{v.rango} · {v.compania_nombre_corto ?? 'Comandancia'}</span>
             </button>
           {/each}
         </div>
       {/if}
     </form>
   {/if}
+{/snippet}
+
+{#snippet tarjetaNoIdentificado(n: Nodo)}
+  {@const claveId = n.node_id_texto ?? String(n.node_id)}
+  {@const alarma = n.estado === 'mayday' || n.estado === 'cancelado_bombero'}
+  <div
+    class="p-2.5 space-y-1.5 {alarma ? 'bg-mayday-fondo' : ''}"
+    data-testid="fila-no-identificado"
+    data-node-id={n.node_id_texto}
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs min-w-0">
+        <StatusIcon estado="no_identificado" />
+        <span class="font-mono font-bold text-primario">{n.node_id_texto}</span>
+        <StatusBadge estado={n.estado === 'ok' ? 'no_identificado' : n.estado} bat={n.bat_pct} temp={n.temp_c} />
+        <span class="text-secundario">hace {edad(segundosDesde(n.ultimo_contacto))}</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-accion text-sobre-accion cursor-pointer"
+          onclick={() => abrirModal({ tipo: 'identificar', node_id: n.node_id! })}
+          data-testid="identificar-nodo"
+        >
+          Identificar nodo
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md text-[11px] font-semibold border border-suave bg-superficie-alt hover:border-fuerte text-primario cursor-pointer disabled:opacity-50"
+          disabled={procesandoNoId === claveId}
+          onclick={() => marcarAjeno(n, !n.ajeno)}
+          data-testid="marcar-ajeno"
+        >
+          {n.ajeno ? 'Deshacer ajeno' : 'Marcar ajeno'}
+        </button>
+      </div>
+    </div>
+    <div class="text-[11px] text-secundario">
+      {n.posicion ? textoUtm(n.posicion.utm) : 'sin posición'}
+      · Bat {n.bat_pct === null ? '—' : `${n.bat_pct}%`}
+      · {n.rssi === null ? 'sin datos de radio' : `RSSI ${n.rssi} dBm · SNR ${n.snr ?? '—'} dB`}
+      {#if n.pistas.length}
+        · <strong class="text-primario" data-testid="pista-aviso">Pista: {textoPista(n.pistas[0], n.node_id_texto ?? '')}</strong>
+      {/if}
+    </div>
+  </div>
 {/snippet}
 
 <div class="flex-1 min-h-0 flex flex-col overflow-hidden bg-lienzo" data-testid="panel-personal">
@@ -481,10 +624,54 @@
     </div>
   </div>
 
-  <!-- Split 2 columnas: Izquierda Personal (Comandancia + Compañías) · Derecha Tablero de Cuadrillas -->
-  <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(360px,1.05fr)_minmax(420px,1.35fr)] overflow-hidden">
-    <!-- Columna izquierda: Personal por Comandancia y Compañía -->
-    <section class="border-r border-suave overflow-y-auto p-3 space-y-3 bg-superficie/40" data-testid="columna-personal-companias">
+  <!-- Split 2 columnas con slider dinámico: Izquierda Personal (No identificados + Comandancia + Compañías) · Derecha Tablero de Cuadrillas -->
+  <div
+    bind:this={splitEl}
+    class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden"
+  >
+    <!-- Columna izquierda: Nodos no identificados + Personal por Comandancia y Compañía -->
+    <section
+      class="border-b lg:border-b-0 lg:border-r border-suave overflow-y-auto p-3 space-y-3 bg-superficie/40 {esDesktopSplit ? 'min-w-[280px] shrink-0' : 'w-full max-h-[48vh]'}"
+      style={esDesktopSplit ? `flex: 0 0 ${layout.personalPct}%` : undefined}
+      data-testid="columna-personal-companias"
+    >
+      {#if noIdentificados.length > 0}
+        <div class="rounded-xl border-2 border-alerta bg-superficie overflow-hidden shadow-xs" data-testid="no-identificados">
+          <div class="px-3 py-1.5 flex items-center justify-between text-xs font-bold bg-alerta-fondo text-alerta-texto border-b border-alerta/40">
+            <span class="flex items-center gap-1.5">
+              <StatusIcon estado="no_identificado" /> Nodos no identificados ({noIdentificados.length})
+            </span>
+            <span class="text-[11px] font-semibold">Resolución en PM</span>
+          </div>
+          <div class="divide-y divide-suave/60">
+            {#each noIdentificados as n (n.node_id)}
+              {@render tarjetaNoIdentificado(n)}
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      {#if ajenos.length > 0}
+        <div class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs" data-testid="ajenos">
+          <button
+            type="button"
+            class="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-secundario hover:bg-superficie-alt cursor-pointer"
+            onclick={() => (verAjenos = !verAjenos)}
+            aria-expanded={verAjenos}
+            data-testid="ver-ajenos"
+          >
+            <span>Ajenos ({ajenos.length}) · sus maydays se siguen mostrando</span>
+            <span aria-hidden="true">{verAjenos ? '▾' : '▸'}</span>
+          </button>
+          {#if verAjenos}
+            <div class="divide-y divide-suave/60 border-t border-suave/60">
+              {#each ajenos as n (n.node_id)}
+                {@render tarjetaNoIdentificado(n)}
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
       {#each gruposPersonal as g (g.clave)}
         <div class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs" data-testid="bloque-compania">
           <div
@@ -628,9 +815,21 @@
       {/if}
     </section>
 
-    <!-- Columna derecha: Tablero de Cuadrillas (creación y edición 100 % inline + D93) -->
-    <section class="overflow-y-auto p-3 space-y-3" data-testid="columna-cuadrillas">
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    {#if esDesktopSplit}
+      <DivisorPanel
+        orientacion="horizontal"
+        etiqueta="Ajustar ancho entre lista de personal y cuadrillas"
+        valorActual={layout.personalPct}
+        min={PERSONAL_MIN}
+        max={PERSONAL_MAX}
+        onmover={moverDivisorPersonal}
+        onreset={resetPersonalPct}
+      />
+    {/if}
+
+    <!-- Columna derecha: Tablero de Cuadrillas (creación y edición 100 % inline) -->
+    <section class="flex-1 min-w-0 overflow-y-auto p-3 space-y-3 @container" data-testid="columna-cuadrillas">
+      <div class="grid grid-cols-1 @[560px]:grid-cols-2 @[920px]:grid-cols-3 gap-3">
         {#each listaCuadrillas as c (c.id)}
           {@const miembros = c.miembros.map((id) => bomberoPorId.get(id)).filter((x): x is Bombero => x !== undefined)}
           {@const desplegada = c.desplegada_desde !== null}
@@ -638,12 +837,15 @@
           {@const sinNominar = c.sin_nominar ?? 0}
           {@const dotacion = c.dotacion_total ?? (miembros.length + sinNominar)}
           {@const sinTracking = c.sin_tracking_rf ?? miembros.every((m) => m.dispositivo_id === null)}
+          {@const tieneMayday = miembros.some((m) => m.estado === 'mayday' || m.estado === 'cancelado_bombero')}
           <div
-            class="rounded-xl border-2 bg-superficie p-3 flex flex-col gap-2.5 transition-colors {enHover
-              ? 'border-accion bg-accion/5'
-              : c.alerta_t_zona
-                ? 'border-alerta'
-                : 'border-suave'}"
+            class="rounded-xl border-2 p-3 flex flex-col gap-2.5 transition-colors {tieneMayday
+              ? 'border-mayday bg-mayday-fondo/35'
+              : enHover
+                ? 'border-accion bg-accion/5'
+                : c.alerta_t_zona
+                  ? 'border-alerta bg-superficie'
+                  : 'border-suave bg-superficie'}"
             role="region"
             aria-label="Cuadrilla {c.nombre}"
             ondragover={(e) => {
@@ -686,6 +888,9 @@
                 <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-superficie-alt text-primario border border-suave tabular-nums">
                   ×{dotacion}
                 </span>
+                {#if tieneMayday}
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-mayday text-sobre-mayday">MAYDAY</span>
+                {/if}
                 {#if sinTracking && dotacion > 0}
                   <span
                     class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-alerta-fondo text-alerta-texto border border-alerta/50"
@@ -715,7 +920,7 @@
                 </button>
                 <button
                   type="button"
-                  class="w-7 h-7 rounded text-secundario hover:text-mayday-texto hover:bg-mayday-fondo font-bold cursor-pointer"
+                  class="w-8 h-8 rounded text-secundario hover:text-mayday-texto hover:bg-mayday-fondo font-bold cursor-pointer flex items-center justify-center"
                   title="Disolver cuadrilla"
                   aria-label="Disolver {c.nombre}"
                   onclick={() => abrirModal({ tipo: 'disolver', cuadrilla_id: c.id })}
@@ -763,7 +968,7 @@
                     </button>
                     <StatusIcon estado={m.estado} />
                     {#if m.compania_color}
-                      <span class="w-2 h-2 rounded-full shrink-0 ring-1 ring-inset ring-fuerte/40" style="background-color: {m.compania_color}"></span>
+                      <span class="w-1 h-4 rounded-full shrink-0" style="background-color: {m.compania_color}"></span>
                     {/if}
                     {#if m.codigo_oficial}
                       <span class="font-mono font-bold text-[11px] shrink-0">{m.codigo_oficial}</span>
@@ -778,7 +983,7 @@
                   </div>
                   <button
                     type="button"
-                    class="text-secundario hover:text-primario font-bold px-1 cursor-pointer"
+                    class="w-8 h-8 rounded text-secundario hover:text-primario font-bold cursor-pointer flex items-center justify-center"
                     title="Quitar de la cuadrilla"
                     onclick={() => retirarDeCuadrilla(c.id, m.bombero_id)}
                   >
@@ -807,18 +1012,18 @@
                   <input
                     type="text"
                     class="campo py-1 text-xs flex-1 min-w-0"
-                    placeholder="+ Sin equipo (Nº servicio o nombre)…"
+                    placeholder="+ Sin equipo (nombre, Nº o cargo)…"
                     value={consultaNominalPorCu[c.id] ?? ''}
                     oninput={(ev) => buscarNominalCu(c.id, (ev.target as HTMLInputElement).value)}
                     disabled={agregandoNominalCu === c.id}
                     data-testid="input-nominal-cuadrilla"
                   />
                 </form>
-                <div class="flex items-center gap-1 shrink-0 bg-superficie-alt border border-suave rounded-lg px-1.5 py-0.5 text-xs" data-testid="stepper-sin-nominar">
+                <div class="flex items-center gap-1 shrink-0 bg-superficie-alt border border-suave rounded-lg px-1 py-0.5 text-xs" data-testid="stepper-sin-nominar">
                   <span class="text-[10px] text-secundario font-semibold">+N:</span>
                   <button
                     type="button"
-                    class="w-6 h-6 rounded font-bold text-primario hover:bg-superficie disabled:opacity-35 cursor-pointer"
+                    class="w-8 h-8 rounded font-bold text-primario hover:bg-superficie disabled:opacity-35 cursor-pointer flex items-center justify-center"
                     disabled={sinNominar <= 0}
                     onclick={() => ajustarSinNominar(c, -1)}
                     aria-label="Restar sin nominar"
@@ -828,7 +1033,7 @@
                   <span class="w-4 text-center font-mono font-bold tabular-nums">{sinNominar}</span>
                   <button
                     type="button"
-                    class="w-6 h-6 rounded font-bold text-primario hover:bg-superficie cursor-pointer"
+                    class="w-8 h-8 rounded font-bold text-primario hover:bg-superficie cursor-pointer flex items-center justify-center"
                     onclick={() => ajustarSinNominar(c, 1)}
                     aria-label="Sumar sin nominar"
                   >
@@ -844,7 +1049,11 @@
                       class="w-full px-2 py-1 text-left hover:bg-superficie-alt flex items-center justify-between gap-2 cursor-pointer"
                       onclick={() => incorporarNominal(c.id, { numero_servicio: v.numero_servicio })}
                     >
-                      <span><strong class="font-mono">#{v.numero_servicio}</strong> {v.nombre}</span>
+                      <span>
+                        <strong class="font-mono">#{v.numero_servicio}</strong>
+                        {#if v.codigo_oficial}<span class="px-1 py-0.2 rounded font-mono font-bold bg-accion/15 text-accion ml-1">{v.codigo_oficial}</span>{/if}
+                        {v.nombre}
+                      </span>
                       <span class="text-[10px] text-secundario">{v.rango} · {v.compania_nombre_corto ?? 'Comandancia'}</span>
                     </button>
                   {/each}

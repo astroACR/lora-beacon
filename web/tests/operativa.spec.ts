@@ -56,7 +56,7 @@ test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page,
     await page.setViewportSize({ width: ancho, height: 800 });
     const aviso = page.getByTestId('modo-sombra');
     await expect(aviso, `ancho ${ancho}`).toBeVisible();
-    await expect(aviso).toHaveText('MODO SOMBRA · no decidir con este sistema');
+    await expect(aviso).toHaveText('MODO SOMBRA');
     const c = (await aviso.boundingBox())!;
     expect(c.x, `ancho ${ancho}`).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width, `ancho ${ancho}`).toBeLessThanOrEqual(ancho);
@@ -159,10 +159,9 @@ test('test_sis_con_02_banner_con_nombre_cuadrilla_y_posicion_utm', async ({ page
 test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banner', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('no-identificado');
-  const seccion = page.getByTestId('no-identificados');
-  await expect(seccion).toBeVisible();
-  await expect(seccion.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
-  await expect(seccion.getByTestId('fila-no-identificado').locator('[data-icono="no_identificado"]')).toBeVisible(); // forma "?"
+  const notif = page.getByTestId('notif-no-identificados');
+  await expect(notif).toBeVisible();
+  await expect(notif).toContainText('!0badcafe');
   // Sin posición todavía (sus primeros paquetes son latido y telemetría): no hay marcador.
   await expect(page.locator('[data-marcador^="no_identificado:"]')).toHaveCount(0);
 
@@ -176,14 +175,18 @@ test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banne
   // En mayday manda la forma del mayday; el "?" va en el rótulo.
   await expect(marcador).toHaveAttribute('data-forma', 'mayday');
   await expect(marcador).toContainText('? !0badcafe');
-  // D78: el aviso va en la columna del mapa, bajo los banners, y la lista no cambia de alto: los 20
-  // bomberos siguen sin desplazamiento (SIS-UI-01). En P4 estaba arriba de la lista y la desplazaba.
-  await expect(page.getByTestId('columna-mapa').getByTestId('no-identificados')).toBeVisible();
+  // Notificación en esquina inferior izquierda del mapa y lista de personal sin desplazamiento.
+  await expect(page.getByTestId('columna-mapa').getByTestId('notif-no-identificados')).toBeVisible();
   await expect(page.getByTestId('lista-personal').getByTestId('no-identificados')).toHaveCount(0);
-  const ultimoBanner = (await page.getByTestId('banner-mayday').last().boundingBox())!;
-  expect((await seccion.boundingBox())!.y).toBeGreaterThan(ultimoBanner.y);
   const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
   expect(lista.alto).toBeLessThanOrEqual(lista.visible);
+
+  // La resolución se realiza en Panel Personal
+  await page.getByTestId('btn-notif-resolver-personal').click();
+  await expect(page.getByTestId('panel-personal')).toBeVisible();
+  const seccion = page.getByTestId('panel-personal').getByTestId('no-identificados');
+  await expect(seccion).toBeVisible();
+  await expect(seccion.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
 });
 
 test('test_a8_a9_tarjeta_con_contacto_y_posicion_separados_y_t_zona', async ({ page, demo }) => {

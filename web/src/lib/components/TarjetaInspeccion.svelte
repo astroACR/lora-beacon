@@ -9,6 +9,7 @@
   import { edad, textoPista, textoUtm } from '../formato';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
+  import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
   import { bomberos, cuadrillas } from '../vista';
   import StatusBadge from './StatusBadge.svelte';
@@ -16,8 +17,9 @@
   interface Props {
     clave: string;
     oncerrar: () => void;
+    oncentrar?: (lat: number, lon: number) => void;
   }
-  let { clave, oncerrar }: Props = $props();
+  let { clave, oncerrar, oncentrar }: Props = $props();
 
   const entidad = $derived(servidor.entidades[clave] as Bombero | Nodo | undefined);
   const titulo = $derived.by(() => {
@@ -48,24 +50,30 @@
   let enviando = $state(false);
   let editandoCar = $state(false);
   let consultaCar = $state('');
+  let ultimaConsulta = $state('');
   let sugerencias = $state<VoluntarioPadron[]>([]);
+  const p2Activa = $derived(servidor.pantallasSecundarias > 0);
 
   $effect(() => {
     // Al cambiar la tarjeta seleccionada, resetear el editor inline.
     clave;
     editandoCar = false;
     consultaCar = '';
+    ultimaConsulta = '';
     sugerencias = [];
   });
 
   async function buscarPadron(q: string): Promise<void> {
     consultaCar = q;
-    if (!q.trim()) {
+    const limpio = q.trim();
+    if (!limpio) {
+      ultimaConsulta = '';
       sugerencias = [];
       return;
     }
     try {
-      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q.trim())}&limite=6`);
+      const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(limpio)}&limite=6`);
+      ultimaConsulta = limpio;
       sugerencias = r.voluntarios;
     } catch {
       sugerencias = [];
@@ -79,6 +87,7 @@
       avisar(`Nodo ${dispositivoId} caracterizado.`, 'ok');
       editandoCar = false;
       consultaCar = '';
+      ultimaConsulta = '';
       sugerencias = [];
     } catch (e) {
       avisar(textoError(e), 'danger');
@@ -90,43 +99,65 @@
   async function enviarCaracterizacion(dispositivoId: string): Promise<void> {
     const q = consultaCar.trim();
     if (!q) return;
-    if (/^\d+$/.test(q)) {
+    let lista = sugerencias;
+    if (lista.length === 0 || q !== ultimaConsulta) {
+      try {
+        const r = await obtener<{ voluntarios: VoluntarioPadron[] }>(`/api/padron?q=${encodeURIComponent(q)}&limite=6`);
+        lista = r.voluntarios;
+      } catch {
+        lista = [];
+      }
+    }
+    const qNorm = q.toLowerCase();
+    const exactaNum = /^\d+$/.test(q) ? lista.find((v) => v.numero_servicio === Number(q)) : undefined;
+    const exactaCargo = lista.find((v) => v.codigo_oficial?.toLowerCase() === qNorm);
+    if (exactaNum) {
+      await guardarCaracterizacion(dispositivoId, { numero_servicio: exactaNum.numero_servicio });
+    } else if (exactaCargo) {
+      await guardarCaracterizacion(dispositivoId, { numero_servicio: exactaCargo.numero_servicio });
+    } else if (lista.length === 1) {
+      await guardarCaracterizacion(dispositivoId, { numero_servicio: lista[0].numero_servicio });
+    } else if (/^\d+$/.test(q)) {
       await guardarCaracterizacion(dispositivoId, { numero_servicio: Number(q) });
-    } else if (sugerencias.length === 1) {
-      await guardarCaracterizacion(dispositivoId, { numero_servicio: sugerencias[0].numero_servicio });
     } else {
       await guardarCaracterizacion(dispositivoId, { nombre: q });
     }
   }
 
-  async function marcarAjeno(n: Nodo, ajeno: boolean): Promise<void> {
-    enviando = true;
-    try {
-      await operar('POST', `/api/nodos/${encodeURIComponent(n.node_id_texto ?? String(n.node_id))}/ajeno`, { ajeno });
-      avisar(
-        ajeno
-          ? `${n.node_id_texto} marcado como ajeno: pasa a "Ajenos". Sus maydays se siguen mostrando.`
-          : `${n.node_id_texto} vuelve a "No identificados".`,
-        'ok',
-      );
-    } catch (e) {
-      avisar(textoError(e), 'danger');
+  function irAPersonal(): void {
+    if (p2Activa) {
+      avisar('Gestiona los nodos no identificados en la pantalla Personal (Pantalla 2).', 'info');
+      return;
     }
-    enviando = false;
+    oncerrar();
+    sesion.pantalla = 'cuadrillas';
   }
 </script>
 
 {#if entidad}
   {@const e = entidad}
-  <div class="absolute bottom-3 left-3 z-10 bg-superficie border-2 border-fuerte rounded-xl p-3 shadow-lg w-80 text-xs max-h-[calc(100%-1.5rem)] overflow-y-auto" data-testid="tarjeta-inspeccion">
+  <div class="relative bg-superficie border border-suave rounded-xl p-3 shadow-lg w-80 text-xs max-h-[56vh] overflow-y-auto" data-testid="tarjeta-inspeccion">
     <div class="flex items-center justify-between gap-2 mb-1">
       <div class="flex items-center gap-2 min-w-0">
         {#if e.tipo === 'bombero' && e.compania_color}
-          <span class="w-3 h-3 rounded-full shrink-0 border border-fuerte/40" style="background-color: {e.compania_color}" title={e.compania_nombre ?? ''}></span>
+          <span class="w-1 h-4 rounded-full shrink-0" style="background-color: {e.compania_color}" title={e.compania_nombre ?? ''}></span>
         {/if}
         <span class="font-bold text-sm text-primario truncate">{titulo}</span>
       </div>
-      <button type="button" class="text-secundario hover:text-primario font-bold w-11 h-11 -mr-2 -my-2 cursor-pointer shrink-0" onclick={oncerrar} aria-label="Cerrar">✕</button>
+      <div class="flex items-center gap-1 shrink-0">
+        {#if oncentrar && e.posicion}
+          <button
+            type="button"
+            class="px-2 h-7 rounded-md border border-suave bg-superficie-alt text-[11px] font-semibold text-primario hover:border-accion cursor-pointer"
+            onclick={() => oncentrar(e.posicion!.lat, e.posicion!.lon)}
+            title="Centrar mapa en este nodo"
+            data-testid="centrar-nodo"
+          >
+            Centrar
+          </button>
+        {/if}
+        <button type="button" class="text-secundario hover:text-primario font-bold w-8 h-8 -mr-1 -my-1 cursor-pointer shrink-0 flex items-center justify-center" onclick={oncerrar} aria-label="Cerrar">✕</button>
+      </div>
     </div>
 
     <div class="text-secundario space-y-1">
@@ -226,7 +257,7 @@
             <input
               type="text"
               class="campo text-xs py-1.5 flex-1 min-w-0"
-              placeholder="Nº servicio o nombre…"
+              placeholder="Nombre, Nº bombero o cargo (ej. 43)…"
               value={consultaCar}
               oninput={(ev) => buscarPadron((ev.target as HTMLInputElement).value)}
               autocomplete="off"
@@ -245,7 +276,9 @@
                   onclick={() => guardarCaracterizacion(e.dispositivo_id!, { numero_servicio: v.numero_servicio })}
                 >
                   <span class="truncate">
-                    <strong class="font-mono">#{v.numero_servicio}</strong> {v.nombre}
+                    <strong class="font-mono">#{v.numero_servicio}</strong>
+                    {#if v.codigo_oficial}<span class="font-mono font-bold text-accion ml-1">{v.codigo_oficial}</span>{/if}
+                    {v.nombre}
                   </span>
                   <span class="text-[10px] text-secundario shrink-0">{v.rango} · {v.compania_nombre_corto ?? ''}</span>
                 </button>
@@ -287,14 +320,14 @@
         Caracterizar Nº servicio
       </button>
     {:else if e.tipo === 'no_identificado'}
-      <div class="mt-2.5 grid grid-cols-2 gap-2">
-        <button type="button" class="btn-base btn-primario text-sm" onclick={() => abrirModal({ tipo: 'identificar', node_id: e.node_id! })} data-testid="identificar-nodo">
-          Identificar nodo
-        </button>
-        <button type="button" class="btn-base btn-secundario text-sm" disabled={enviando} onclick={() => marcarAjeno(e, !e.ajeno)} data-testid="marcar-ajeno">
-          {e.ajeno ? 'Deshacer ajeno' : 'Marcar ajeno'}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="btn-base btn-primario w-full mt-2.5 text-xs"
+        onclick={irAPersonal}
+        data-testid="ir-resolver-personal"
+      >
+        {p2Activa ? 'Gestionar en Pantalla 2 (Personal)' : 'Resolver en Personal →'}
+      </button>
     {:else if e.tipo === 'infra' && e.dispositivo_id}
       <button
         type="button"

@@ -161,7 +161,7 @@ test('test_p8a_datos_simulados_sin_demo_muestra_chip_sin_barra_simulador', async
 
   await entrar(page, demo.url, 'ci');
   await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
-  await expect(page.getByTestId('datos-simulados')).toBeVisible();
+  await expect(page.getByTestId('datos-simulados')).toHaveCount(0);
   await expect(page.getByTestId('datos-simulados-barra')).toBeVisible();
   await expect(page.getByTestId('barra-simulador')).toHaveCount(0);
 

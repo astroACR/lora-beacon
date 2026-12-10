@@ -84,7 +84,7 @@
       </div>
 
       <div class="mb-5 p-3 rounded-xl bg-superficie-alt border border-suave space-y-2" data-testid="selector-rol-pantalla">
-        <div class="text-xs font-bold uppercase tracking-wider text-secundario">Rol de esta pantalla (D89):</div>
+        <div class="text-xs font-bold uppercase tracking-wider text-secundario">Rol de esta pantalla:</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"

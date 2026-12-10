@@ -35,7 +35,7 @@ m_obst_db = [10, 15]        # M_obst, margen por concreto (V2). Hernández Ortiz
 [incidente]
 n_bomberos = 20                                 # N_bomberos por incidente. Contexto operativo. Ver.
 t_rastro_defecto = "30m"                        # T_rastro por defecto (autor, 29-11). Solo limita lo dibujado.
-t_rastro_opciones = ["30m", "1h", "3h", "todo"] # Opciones que elige el CI.
+t_rastro_opciones = ["10m", "30m", "1h"] # Opciones que elige el CI.
 # T_zona (alerta de tiempo en zona) no tiene valor por defecto: lo fija el CI al abrir cada
 # incidente (tabla 4.1). El valor sugerido queda pendiente de la reunión con el GTO.
 # No es de la tabla 4.1: las opciones que ofrece la interfaz al abrir el incidente, en minutos. Son

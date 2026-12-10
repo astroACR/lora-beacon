@@ -362,7 +362,12 @@ class Simulador:
     def sincronizar_foto(self, foto: Foto) -> None:
         """Sincroniza el destino de cada wearable con los despliegues y repliegues del CI."""
         pm_actual = self._escena_cfg.pm_utm
-        if foto.pm_manual is not None:
+        if (
+            foto.pm_manual is not None
+            and foto.pm_manual.modo == "manual"
+            and foto.pm_manual.lat is not None
+            and foto.pm_manual.lon is not None
+        ):
             e_pm, n_pm, _, _ = utm.from_latlon(foto.pm_manual.lat, foto.pm_manual.lon, force_zone_number=self._zona)
             pm_actual = (float(e_pm), float(n_pm))
         pm_cambio = hypot(pm_actual[0] - self._pm_utm[0], pm_actual[1] - self._pm_utm[1]) > 15.0

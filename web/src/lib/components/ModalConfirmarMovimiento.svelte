@@ -47,7 +47,7 @@
           {/if}
         </p>
       </div>
-      <p class="text-xs text-secundario">El cambio de pertenencia queda registrado en la bitácora con hora y perfil (SW-ASG-03, SW-ASG-04).</p>
+      <p class="text-xs text-secundario">El cambio de pertenencia queda registrado en la bitácora con hora y perfil.</p>
     </div>
   {:else}
     <p class="text-sm text-secundario">El estado de este bombero cambió; cierra este diálogo para continuar.</p>

@@ -66,7 +66,7 @@
         tipo: caso === 'nuevo' ? tipo : null,
       });
       if (caso === 'nuevo' && tipo === 'wearable')
-        avisar(`${texto} quedó registrado como ${codigo}. Aparece "sin enlazar": enlázalo y arma su cuadrilla antes de desplegar (SW-ASG-05).`, 'ok');
+        avisar(`${texto} quedó registrado como ${codigo}. Aparece "sin enlazar": enlázalo y arma su cuadrilla antes de desplegar.`, 'ok');
       else avisar(`${texto} quedó identificado como ${codigo}.`, 'ok');
       cerrarModal();
       return;

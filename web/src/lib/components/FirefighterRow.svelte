@@ -37,11 +37,12 @@
 >
   <span class="flex items-center gap-1.5 min-w-0">
     <StatusIcon estado={b.estado} />
-    {#if mostrarCompania && b.compania_color}
+    {#if mostrarCompania}
       <span
-        class="w-2 h-2 rounded-full shrink-0 ring-1 ring-inset ring-fuerte/40"
-        style="background-color: {b.compania_color}"
-        title={b.compania_nombre ?? ''}
+        class="w-1 h-4 rounded-full shrink-0"
+        style="background-color: {b.compania_color ?? 'var(--color-borde-suave)'}"
+        title={b.compania_nombre ?? 'Sin compañía'}
+        data-testid="barra-compania"
       ></span>
     {/if}
     {#if b.lider}<span class="text-xs font-bold text-primario shrink-0" title="Líder de cuadrilla">★</span>{/if}

@@ -104,7 +104,7 @@
       {:else if gw?.posicion_gnss}
         <div>GNSS del gateway: <strong class="text-primario">{textoUtm(gw.posicion_gnss.utm)}</strong></div>
       {:else}
-        <div class="text-secundario">El gateway aún no informa posición GNSS (Q11: puedes fijar el PM a mano).</div>
+        <div class="text-secundario">El gateway aún no informa posición GNSS (puedes fijar el PM a mano).</div>
       {/if}
     </div>
 

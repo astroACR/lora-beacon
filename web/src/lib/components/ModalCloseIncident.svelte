@@ -71,12 +71,12 @@
   <Modal titulo="¿Cerrar incidente operativo?" oncerrar={cerrarModal} testid="modal-cerrar-incidente">
     {#if hayMaydays}
       <div class="p-3 rounded-xl bg-mayday-fondo border-2 border-mayday text-mayday-texto text-sm font-semibold" data-testid="bloqueo-mayday-modal">
-        No se puede cerrar el incidente mientras haya maydays sin cerrar (D49). Ciérralos primero con «Emergencia superada».
+        No se puede cerrar el incidente mientras haya maydays sin cerrar. Ciérralos primero con «Emergencia superada».
       </div>
     {:else if desplegadas}
       <div class="space-y-3">
         <div class="p-3 rounded-xl bg-alerta-fondo border border-alerta text-alerta-texto text-xs font-semibold" data-testid="aviso-cuadrillas-desplegadas">
-          Hay {desplegadas.length === 1 ? 'una cuadrilla desplegada' : `${desplegadas.length} cuadrillas desplegadas`} (D59). Si confirmas el cierre,
+          Hay {desplegadas.length === 1 ? 'una cuadrilla desplegada' : `${desplegadas.length} cuadrillas desplegadas`}. Si confirmas el cierre,
           se registrarán replegadas a esta hora en la bitácora y en el registro de despliegues.
         </div>
         <div class="space-y-2 max-h-60 overflow-y-auto">

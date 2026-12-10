@@ -153,6 +153,44 @@
     color: var(--color-texto-primario);
     border: 1.5px solid var(--color-borde-fuerte);
   }
+  /* Chips uniformes de la barra superior (28 px de alto, borde 1 px, alineación consistente). */
+  .chip-barra {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  /* Controles flotantes del mapa: borde gris suave y texto gris uniforme en claro y oscuro. */
+  .ctrl-mapa {
+    background-color: color-mix(in srgb, var(--color-fondo-superficie) 95%, transparent);
+    color: var(--color-texto-secundario);
+    border: 1px solid var(--color-borde-suave);
+    border-radius: 8px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    transition:
+      border-color 0.12s ease,
+      color 0.12s ease,
+      background-color 0.12s ease,
+      transform 0.06s ease;
+  }
+  .ctrl-mapa:hover:not(:disabled) {
+    border-color: var(--gris-500);
+    color: var(--color-texto-primario);
+  }
+  .ctrl-mapa:active:not(:disabled) {
+    transform: scale(0.98);
+  }
   /* Solo dentro de la alarma de mayday (U2). */
   .btn-alarma {
     background-color: var(--color-estado-mayday-relleno);

@@ -57,7 +57,7 @@
 
 <Modal titulo="Cambiar equipo de {nombre}" oncerrar={cerrarModal} testid="modal-cambiar-equipo" ancho="md">
   <p class="text-sm text-secundario mb-4">
-    Equipo actual: <strong class="font-mono text-primario">{dispositivo_id}</strong>. Conserva su cuadrilla, su rol de líder y su tiempo desplegado (D63).
+    Equipo actual: <strong class="font-mono text-primario">{dispositivo_id}</strong>. Conserva su cuadrilla, su rol de líder y su tiempo desplegado.
   </p>
   <form
     class="space-y-3"

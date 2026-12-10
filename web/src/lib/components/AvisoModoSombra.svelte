@@ -4,8 +4,10 @@
 </script>
 
 <span
-  class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold leading-tight bg-alerta-fondo text-alerta-texto border border-alerta max-sm:max-w-[150px] max-sm:text-[11px] sm:whitespace-nowrap shrink-0"
+  class="chip-barra font-bold tracking-wide bg-alerta-fondo text-alerta-texto border-alerta"
+  title="Modo sombra activo: no decidir con este sistema"
+  aria-label="Modo sombra: no decidir con este sistema"
   data-testid="modo-sombra"
 >
-  MODO SOMBRA · no decidir con este sistema
+  MODO SOMBRA
 </span>

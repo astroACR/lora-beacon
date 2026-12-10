@@ -15,6 +15,7 @@
   import SelectorIncidente from '../components/SelectorIncidente.svelte';
   import TarjetaCuadrilla from '../components/TarjetaCuadrilla.svelte';
   import TarjetaInspeccion from '../components/TarjetaInspeccion.svelte';
+  import Toasts from '../components/Toasts.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { edad, horaServidor } from '../formato';
   import Mapa, { type Marcador, type Rastro } from '../map/Mapa.svelte';
@@ -42,6 +43,7 @@
   let { oncambiarperfil }: Props = $props();
 
   let enfocado = $state<string | null>(null);
+  let simuladorAbierto = $state(false);
   let mapaRef = $state<{ centrarEn: (lat: number, lon: number) => void } | null>(null);
   let mainEl = $state<HTMLElement | null>(null);
   let anchoVentana = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
@@ -235,7 +237,7 @@
       data-testid="columna-mapa"
     >
       <PilaMayday oncentrar={centrarAlarma} />
-      <AvisosColumna {enfocado} onenfocar={enfocar} />
+      <AvisosColumna parte="critico" />
       <Mapa
         bind:this={mapaRef}
         {marcadores}
@@ -254,19 +256,14 @@
         {#snippet derecha()}<SelectorIncidente />{/snippet}
         {#snippet superpuesto()}
           <div class="flex flex-wrap items-center gap-2">
-            {#if servidor.demo || servidor.datosSimulados}
-              <span class="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide bg-superficie border-2 border-fuerte text-primario" data-testid="datos-simulados">
-                DATOS SIMULADOS
-              </span>
-            {/if}
             {#if antiguos}
-              <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-alerta-fondo border-2 border-alerta text-alerta-texto" data-testid="datos-antiguos">
-                Datos antiguos · último dato del servidor hace {Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000))} s
+              <span class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-alerta-fondo border border-alerta text-alerta-texto" data-testid="datos-antiguos">
+                Datos antiguos · último dato hace {Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000))} s
               </span>
             {/if}
             {#if p2Conectada && !mostrarLista}
               <span
-                class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-superficie/95 border border-accion text-primario flex items-center gap-2 shadow-sm"
+                class="ctrl-mapa px-2.5 py-1.5 text-xs flex items-center gap-2"
                 data-testid="chip-mapa-expandido"
               >
                 <span>Mapa expandido · Personal en P2</span>
@@ -280,19 +277,19 @@
                 </button>
               </span>
             {/if}
-            <!-- SW-UI-11, A15: condiciones actuales (clima manual) en el puesto de mando -->
+            <!-- Condiciones meteorológicas en el puesto de mando -->
             <button
               type="button"
-              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-superficie/95 border border-suave hover:border-fuerte text-primario shadow-sm cursor-pointer"
+              class="ctrl-mapa h-9 px-2.5 text-xs cursor-pointer flex items-center gap-1"
               onclick={() => abrirModal({ tipo: 'clima' })}
-              title="Registrar o actualizar condiciones meteorológicas del puesto de mando (A15)"
+              title="Registrar o actualizar condiciones meteorológicas del puesto de mando"
               data-testid="clima-pill"
             >
               {#if clima}
                 {clima.temp_c !== null ? `${clima.temp_c} °C` : 'Clima'}
                 {#if clima.humedad_pct !== null}· HR {clima.humedad_pct}%{/if}
                 {#if clima.viento_kmh !== null}· Viento {clima.viento_kmh} km/h{clima.viento_dir ? ` ${clima.viento_dir}` : ''}{/if}
-                <span class="text-secundario">· {horaServidor(clima.ts_lectura)}</span>
+                <span>· {horaServidor(clima.ts_lectura)}</span>
               {:else}
                 + Clima PM
               {/if}
@@ -300,9 +297,9 @@
             {#if !pm}
               <button
                 type="button"
-                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-superficie/95 border border-fuerte text-primario shadow-sm cursor-pointer"
+                class="ctrl-mapa h-9 px-2.5 text-xs cursor-pointer"
                 onclick={() => abrirModal({ tipo: 'pm' })}
-                title="El gateway no informa GNSS todavía (Q11): fija el PM a mano"
+                title="El gateway no informa GNSS todavía: fija el PM a mano"
                 data-testid="marcar-pm-sin-gnss"
               >
                 + Marcar PM
@@ -310,15 +307,40 @@
             {/if}
           </div>
         {/snippet}
+        {#snippet notificaciones()}
+          <AvisosColumna parte="notificaciones" />
+          <Toasts embebido={true} />
+        {/snippet}
         {#snippet tarjeta()}
           {#if enfocado?.startsWith('cuadrilla:')}
             <TarjetaCuadrilla clave={enfocado} oncerrar={() => (enfocado = null)} />
           {:else if enfocado}
-            <TarjetaInspeccion clave={enfocado} oncerrar={() => (enfocado = null)} />
+            <TarjetaInspeccion
+              clave={enfocado}
+              oncerrar={() => (enfocado = null)}
+              oncentrar={(lat, lon) => mapaRef?.centrarEn(lat, lon)}
+            />
           {/if}
         {/snippet}
       </Mapa>
-      {#if servidor.demo}<BarraSimulador {enfocado} />{/if}
+      {#if servidor.demo}
+        <div class="mx-2.5 mb-2 flex flex-col gap-1.5 shrink-0">
+          <div class="flex items-center justify-between px-0.5">
+            <button
+              type="button"
+              class="text-xs font-semibold text-accion underline underline-offset-2 decoration-accion/60 bg-alerta-fondo/60 border border-alerta/40 rounded px-2 py-0.5 cursor-pointer hover:bg-alerta-fondo"
+              onclick={() => (simuladorAbierto = !simuladorAbierto)}
+              aria-expanded={simuladorAbierto}
+              data-testid="toggle-simulador"
+            >
+              {simuladorAbierto ? '▾ Ocultar simulador (datos simulados)' : '▸ Simulador de eventos (datos simulados)'}
+            </button>
+          </div>
+          {#if simuladorAbierto}
+            <BarraSimulador {enfocado} />
+          {/if}
+        </div>
+      {/if}
     </div>
     {#if mostrarLista}
       <DivisorPanel

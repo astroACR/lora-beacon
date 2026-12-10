@@ -327,3 +327,23 @@ async def test_desplegar_mueve_hacia_incidente_y_replegar_hacia_pm(bd):
     # Siguen acotados a su zona (no se alejan del PM quienes descansan).
     assert distancia_m(pm_lat, pm_lon, *pos_de(foto_trabajo, "LB-07")) < 60
     assert distancia_m(pm_lat, pm_lon, *pos_de(foto_trabajo, "LB-19")) < 60
+
+
+async def test_pm_manual_a_gateway_con_simulador_no_falla(bd):
+    from lora_beacon.db import posiciones
+
+    sim, pr, reloj, inc = await demo(bd)
+    gw = next(n for n in pr.foto.infraestructura if n.dispositivo_id == "GW-01")
+    assert gw.nodo is not None and gw.nodo.posicion is not None
+    lat, lon = gw.nodo.posicion.lat, gw.nodo.posicion.lon
+
+    async with bd.escribir() as tx:
+        await posiciones.fijar_pm(tx, incidente_id=inc, modo="manual", lat=lat - 0.002, lon=lon + 0.002, ts=reloj(), perfil="ci")
+    await pr.refrescar()
+    assert pr.foto.pm_manual is not None and pr.foto.pm_manual.modo == "manual"
+
+    # Al volver a modo="gateway" (lat=None, lon=None), sincronizar_foto no debe lanzar TypeError.
+    async with bd.escribir() as tx:
+        await posiciones.fijar_pm(tx, incidente_id=inc, modo="gateway", ts=reloj(), perfil="ci")
+    await pr.refrescar()
+    assert pr.foto.pm_manual is not None and pr.foto.pm_manual.modo == "gateway"

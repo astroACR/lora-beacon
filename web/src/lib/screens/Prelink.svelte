@@ -168,7 +168,7 @@
           <div class="flex flex-col justify-end">
             <label class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-primario cursor-pointer">
               <input type="checkbox" class="w-4 h-4 accent-accion" bind:checked={modoSombra} data-testid="modo-sombra-check" />
-              Operar en modo sombra (SIS-SEG-01)
+              Operar en modo sombra
             </label>
             <span class="text-[11px] text-secundario">Se fija al abrir y no cambia durante el incidente.</span>
           </div>

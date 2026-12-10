@@ -65,9 +65,10 @@
     seleccionando?: boolean;
     onclicmapa?: (lat: number, lon: number) => void;
     oncancelarseleccion?: () => void;
-    superpuesto?: Snippet; // rótulos sobre el mapa (DATOS SIMULADOS)
+    superpuesto?: Snippet; // controles arriba a la izquierda (clima PM, etiquetas)
     derecha?: Snippet; // controles arriba a la derecha (rastro y rotación)
-    tarjeta?: Snippet; // tarjeta de inspección
+    notificaciones?: Snippet; // área de notificaciones apiladas sobre el diálogo (esquina inferior izquierda)
+    tarjeta?: Snippet; // tarjeta de inspección (esquina inferior izquierda)
   }
   let {
     marcadores,
@@ -84,6 +85,7 @@
     oncancelarseleccion,
     superpuesto,
     derecha,
+    notificaciones,
     tarjeta,
   }: Props = $props();
 
@@ -95,10 +97,10 @@
   // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
   // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
   const RADIO_TOQUE = 12;
-  // Zoom máximo al encuadrar y margen alrededor de las posiciones (px): arriba quedan los rótulos y
-  // los selectores; a la izquierda, los botones del mapa; abajo, "Armar cuadrilla".
+  // Zoom máximo al encuadrar y margen alrededor de las posiciones (px): arriba quedan clima/etiquetas
+  // y los selectores; a la derecha, los botones de zoom/vista; abajo a la izquierda, notificaciones y diálogo.
   const ZOOM_ENCUADRE = 16;
-  const MARGEN_ENCUADRE_PX = { top: 72, bottom: 40, left: 72, right: 48 };
+  const MARGEN_ENCUADRE_PX = { top: 64, bottom: 48, left: 48, right: 72 };
   const ZOOM_MAXIMO = 18;
   // Puntos por línea de la grilla sobre el mapa: en Mercator una línea UTM es casi recta.
   const TRAMOS_GRILLA = 8;
@@ -590,20 +592,31 @@
       <div class="absolute inset-0 flex items-center justify-center text-sm text-secundario">Sin posiciones recibidas todavía</div>
     {/if}
 
-    <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-      <div class="pointer-events-auto">{@render superpuesto?.()}</div>
+    <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+      <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+        {@render superpuesto?.()}
+        <button
+          type="button"
+          class="h-9 px-3 text-xs cursor-pointer {mostrarEtiquetas ? 'rounded-lg font-semibold border border-accion bg-accion text-sobre-accion shadow-sm' : 'ctrl-mapa'}"
+          aria-pressed={mostrarEtiquetas}
+          onclick={() => (mostrarEtiquetas = !mostrarEtiquetas)}
+          data-testid="toggle-etiquetas-mapa"
+        >
+          {mostrarEtiquetas ? 'Etiquetas: ON' : 'Etiquetas: OFF'}
+        </button>
+      </div>
       <div class="pointer-events-auto">{@render derecha?.()}</div>
     </div>
 
     {#if modo === 'topografico' && listo}
-      <!-- Zoom y encuadre con botones de 44 px: con guantes, el gesto de pellizcar no siempre sirve. -->
-      <div class="absolute bottom-3 left-3 z-10 flex flex-col items-start gap-1.5" data-testid="controles-mapa">
+      <!-- Zoom, encuadre y vista Mapa/Satélite en esquina inferior derecha con botones consistentes. -->
+      <div class="absolute bottom-3 right-3 z-10 flex flex-col items-end gap-1.5" data-testid="controles-mapa">
         {#if zonaActiva?.satelite}
-          <div class="flex rounded-lg border border-suave bg-superficie/95 shadow p-0.5 gap-0.5 text-xs" role="group" aria-label="Vista del mapa">
+          <div class="ctrl-mapa flex p-0.5 gap-0.5 text-xs" role="group" aria-label="Vista del mapa">
             {#each [['mapa', 'Mapa'], ['satelite', 'Satélite']] as [v, texto] (v)}
               <button
                 type="button"
-                class="h-11 px-3 rounded-md font-semibold cursor-pointer {vista === v ? 'btn-primario' : 'text-secundario hover:text-primario'}"
+                class="h-9 px-3 rounded-md font-semibold cursor-pointer {vista === v ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
                 aria-pressed={vista === v}
                 onclick={() => vista !== v && cambiarVista()}
                 data-testid="vista-{v}"
@@ -613,9 +626,9 @@
             {/each}
           </div>
         {/if}
-        <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Acercar" onclick={() => mapa?.zoomIn()}>+</button>
-        <button type="button" class="btn-base btn-secundario w-11 px-0 text-lg shadow" aria-label="Alejar" onclick={() => mapa?.zoomOut()}>−</button>
-        <button type="button" class="btn-base btn-secundario w-11 px-0 shadow" aria-label="Encuadrar a todos" title="Encuadrar a todos" onclick={() => encuadrar(true)} data-testid="encuadrar">
+        <button type="button" class="ctrl-mapa w-11 h-11 flex items-center justify-center text-lg cursor-pointer" aria-label="Acercar" onclick={() => mapa?.zoomIn()}>+</button>
+        <button type="button" class="ctrl-mapa w-11 h-11 flex items-center justify-center text-lg cursor-pointer" aria-label="Alejar" onclick={() => mapa?.zoomOut()}>−</button>
+        <button type="button" class="ctrl-mapa w-11 h-11 flex items-center justify-center cursor-pointer" aria-label="Encuadrar a todos" title="Encuadrar a todos" onclick={() => encuadrar(true)} data-testid="encuadrar">
           <svg class="w-5 h-5" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
           </svg>
@@ -677,20 +690,18 @@
       </div>
     {/if}
 
-    <!-- Toggle de etiquetas sobre nodos no oficiales (disponible tanto en mapa topográfico como en grilla UTM) -->
-    <div class="absolute bottom-3 right-3 z-10 flex items-center gap-1.5">
-      <button
-        type="button"
-        class="btn-base text-xs px-3 shadow {mostrarEtiquetas ? 'btn-primario' : 'btn-secundario'}"
-        aria-pressed={mostrarEtiquetas}
-        onclick={() => (mostrarEtiquetas = !mostrarEtiquetas)}
-        data-testid="toggle-etiquetas-mapa"
-      >
-        {mostrarEtiquetas ? 'Etiquetas: ON' : 'Etiquetas: OFF'}
-      </button>
+    <!-- Esquina inferior izquierda: área de notificaciones apilada sobre el box de diálogo de nodo/cuadrilla -->
+    <div
+      class="absolute bottom-3 left-3 z-20 flex flex-col items-start gap-2 pointer-events-none max-w-[min(22rem,calc(100%-5.5rem))]"
+      data-testid="area-inferior-izquierda"
+    >
+      <div class="flex flex-col items-start gap-1.5 w-full empty:hidden" data-testid="area-notificaciones-mapa">
+        {@render notificaciones?.()}
+      </div>
+      <div class="pointer-events-auto empty:hidden">
+        {@render tarjeta?.()}
+      </div>
     </div>
-
-    {@render tarjeta?.()}
   </div>
 
   <div class="bg-superficie/95 border-t border-suave px-3 py-1.5 flex items-center justify-between gap-3 text-[11px] text-secundario whitespace-nowrap overflow-hidden">

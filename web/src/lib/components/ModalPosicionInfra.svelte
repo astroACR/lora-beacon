@@ -84,7 +84,7 @@
       <div>
         Fuente actual:
         <strong class="text-primario">
-          {nodo?.posicion_fuente === 'manual' ? 'Manual (D46)' : nodo?.posicion_fuente === 'gnss' ? 'GNSS del nodo' : 'Sin posición'}
+          {nodo?.posicion_fuente === 'manual' ? 'Manual' : nodo?.posicion_fuente === 'gnss' ? 'GNSS del nodo' : 'Sin posición'}
         </strong>
       </div>
       {#if nodo?.posicion}

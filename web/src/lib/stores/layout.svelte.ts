@@ -13,6 +13,10 @@ export const VERTICAL_DEFECTO = 56;
 export const VERTICAL_MIN = 32;
 export const VERTICAL_MAX = 74;
 
+export const PERSONAL_DEFECTO = 44;
+export const PERSONAL_MIN = 25;
+export const PERSONAL_MAX = 65;
+
 const PRESETS: Record<PresetLayout, { h: number; v: number }> = {
   default: { h: 480, v: 56 },
   mapa: { h: 360, v: 70 },
@@ -23,11 +27,11 @@ function clamp(valor: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(valor)));
 }
 
-function leerLayout(): { horizontalPx: number; verticalPct: number } {
+function leerLayout(): { horizontalPx: number; verticalPct: number; personalPct: number } {
   try {
     const raw = localStorage.getItem(CLAVE_LAYOUT);
-    if (!raw) return { horizontalPx: HORIZONTAL_DEFECTO, verticalPct: VERTICAL_DEFECTO };
-    const parsed = JSON.parse(raw) as Partial<{ horizontalPx: number; verticalPct: number }>;
+    if (!raw) return { horizontalPx: HORIZONTAL_DEFECTO, verticalPct: VERTICAL_DEFECTO, personalPct: PERSONAL_DEFECTO };
+    const parsed = JSON.parse(raw) as Partial<{ horizontalPx: number; verticalPct: number; personalPct: number }>;
     return {
       horizontalPx:
         typeof parsed.horizontalPx === 'number'
@@ -37,9 +41,13 @@ function leerLayout(): { horizontalPx: number; verticalPct: number } {
         typeof parsed.verticalPct === 'number'
           ? clamp(parsed.verticalPct, VERTICAL_MIN, VERTICAL_MAX)
           : VERTICAL_DEFECTO,
+      personalPct:
+        typeof parsed.personalPct === 'number'
+          ? clamp(parsed.personalPct, PERSONAL_MIN, PERSONAL_MAX)
+          : PERSONAL_DEFECTO,
     };
   } catch {
-    return { horizontalPx: HORIZONTAL_DEFECTO, verticalPct: VERTICAL_DEFECTO };
+    return { horizontalPx: HORIZONTAL_DEFECTO, verticalPct: VERTICAL_DEFECTO, personalPct: PERSONAL_DEFECTO };
   }
 }
 
@@ -52,6 +60,7 @@ function guardar(): void {
       JSON.stringify({
         horizontalPx: layout.horizontalPx,
         verticalPct: layout.verticalPct,
+        personalPct: layout.personalPct,
       }),
     );
   } catch {
@@ -66,6 +75,16 @@ export function fijarHorizontalPx(px: number): void {
 
 export function fijarVerticalPct(pct: number): void {
   layout.verticalPct = clamp(pct, VERTICAL_MIN, VERTICAL_MAX);
+  guardar();
+}
+
+export function fijarPersonalPct(pct: number): void {
+  layout.personalPct = clamp(pct, PERSONAL_MIN, PERSONAL_MAX);
+  guardar();
+}
+
+export function resetPersonalPct(): void {
+  layout.personalPct = PERSONAL_DEFECTO;
   guardar();
 }
 

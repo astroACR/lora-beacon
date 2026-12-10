@@ -89,7 +89,7 @@
 
 <Modal titulo="Enlazar Nodo Tardío ({dispositivo_id})" oncerrar={cerrarModal} testid="modal-nodo-tardio" ancho="xl">
   <p class="text-xs text-secundario mb-4">
-    Regla operativa (SW-ASG-05): un bombero que llega después se enlaza en el momento y sale en una cuadrilla nueva, nunca solo.
+    Regla operativa: un bombero que llega después se enlaza en el momento y sale en una cuadrilla nueva, nunca solo.
   </p>
 
   {#if nodo}

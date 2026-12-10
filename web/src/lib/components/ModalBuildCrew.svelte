@@ -138,7 +138,7 @@
         </div>
       {/if}
       <div class="sm:col-span-2">
-        <label class="block text-xs font-bold text-secundario mb-1" for="cu-tarea">Tarea táctica (texto libre - D13)</label>
+        <label class="block text-xs font-bold text-secundario mb-1" for="cu-tarea">Tarea táctica (texto libre)</label>
         <input id="cu-tarea" type="text" class="campo" placeholder="Ej. Liquidación perímetro norte" bind:value={tarea} autocomplete="off" data-testid="tarea-cuadrilla" />
       </div>
     </div>

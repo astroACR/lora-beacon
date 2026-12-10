@@ -197,7 +197,7 @@
       <!-- Barra de Exportación CSV (A12, A13, D58, D64) -->
       <section class="bg-superficie border border-suave rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4" data-testid="panel-exportacion">
         <div>
-          <h2 class="text-base font-bold text-primario">Exportación de Formularios SCI y Registros (SIS-DAT-02, SW-DAT-03)</h2>
+          <h2 class="text-base font-bold text-primario">Exportación de Formularios SCI y Registros</h2>
           <p class="text-xs text-secundario mt-0.5">
             SCI 211 y SCI 204 en <strong>formato provisorio (referencia CONAFOR, T0.7)</strong> · UTF-8 con BOM · Coordenadas UTM WGS-84.
           </p>
@@ -233,7 +233,7 @@
             class="btn-base btn-secundario text-xs no-underline"
             data-testid="export-despliegues"
           >
-            ⬇ Despliegues (D58)
+            ⬇ Despliegues
           </a>
         </div>
       </section>
@@ -250,7 +250,7 @@
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-superficie-alt text-secundario">
-                    <th class="p-2">Llegada (D64)</th>
+                    <th class="p-2">Llegada</th>
                     <th class="p-2">Equipo(s)</th>
                     <th class="p-2">Voluntario</th>
                     <th class="p-2">Estado</th>
@@ -299,7 +299,7 @@
         <section class="bg-superficie border border-suave rounded-xl p-4 flex flex-col h-[480px]" data-testid="panel-reproduccion">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
             <div>
-              <h3 class="text-sm font-bold text-primario">Reproducción Histórica del Incidente (SW-DAT-04, A21)</h3>
+              <h3 class="text-sm font-bold text-primario">Reproducción Histórica del Incidente</h3>
               <p class="text-xs text-secundario">
                 Línea de tiempo real desde <code>evento.ts_rx</code> ({horaServidorSeg(repro.incidente.inicio)} – {horaServidorSeg(repro.incidente.fin)}).
               </p>

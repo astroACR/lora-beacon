@@ -186,9 +186,9 @@ async def buscar_voluntarios(c: aiosqlite.Connection, q: str = "", limite: int =
         filas = await todos(
             c,
             "SELECT * FROM voluntarios WHERE activo = 1 "
-            "AND (numero_servicio = ? OR CAST(numero_servicio AS TEXT) LIKE ?) "
+            "AND (numero_servicio = ? OR CAST(numero_servicio AS TEXT) LIKE ? OR lower(coalesce(clave_radial, '')) LIKE lower(?)) "
             "ORDER BY (numero_servicio = ?) DESC, numero_servicio LIMIT ?",
-            (int(consulta), f"{consulta}%", int(consulta), limite),
+            (int(consulta), f"{consulta}%", f"{consulta}%", int(consulta), limite),
         )
         return [desde_fila(Voluntario, f) for f in filas]
     like = f"%{consulta}%"
@@ -201,6 +201,70 @@ async def buscar_voluntarios(c: aiosqlite.Connection, q: str = "", limite: int =
         (like, like, like, like, limite),
     )
     return [desde_fila(Voluntario, f) for f in filas]
+
+
+async def buscar_voluntarios_con_mando(
+    c: aiosqlite.Connection,
+    *,
+    q: str = "",
+    limite: int = 30,
+    companias_lista: Sequence[Compania] | None = None,
+    oficialidad_lista: Sequence[Oficialidad] | None = None,
+) -> list[tuple[Voluntario, int, str | None, str]]:
+    """Búsqueda en el padrón activo por nombre, número de servicio y clave radial/cargo resuelta (ej. '43', 'K1')."""
+    comps = companias_lista if companias_lista is not None else await companias(c)
+    ofs = oficialidad_lista if oficialidad_lista is not None else await oficialidad(c)
+    comp_por_id = {comp.id: comp for comp in comps}
+
+    filas = await todos(
+        c,
+        "SELECT * FROM voluntarios WHERE activo = 1 ORDER BY coalesce(compania_id, 0), numero_servicio",
+    )
+    todos_vols = [desde_fila(Voluntario, f) for f in filas]
+
+    consulta = normalizar_clave(q)
+    resultados: list[tuple[tuple[int, int, int, int], tuple[Voluntario, int, str | None, str]]] = []
+
+    for v in todos_vols:
+        cia = comp_por_id.get(v.compania_id) if v.compania_id is not None else None
+        orden_m, cod_of, ambito = info_mando_detalle(
+            v.rango,
+            v.compania_id,
+            clave_radial=v.clave_radial,
+            lista_oficialidad=ofs,
+            compania_codigo=None if cia is None else cia.codigo_efectivo,
+        )
+        cia_ord = v.compania_id if v.compania_id is not None else 0
+
+        if not consulta:
+            resultados.append(((0, cia_ord, orden_m, v.numero_servicio), (v, orden_m, cod_of, ambito)))
+            continue
+
+        cod_norm = normalizar_clave(cod_of) if cod_of else ""
+        num_txt = str(v.numero_servicio)
+        nombre_norm = normalizar_clave(v.nombre)
+        rango_norm = normalizar_clave(v.rango or "")
+        esp_norm = normalizar_clave(" ".join(v.especialidades))
+
+        prioridad: int | None = None
+        if num_txt == consulta:
+            prioridad = 0
+        elif cod_norm and cod_norm == consulta:
+            prioridad = 1
+        elif cod_norm and cod_norm.startswith(consulta):
+            prioridad = 2
+        elif num_txt.startswith(consulta):
+            prioridad = 3
+        elif nombre_norm.startswith(consulta) or any(pal.startswith(consulta) for pal in nombre_norm.split()):
+            prioridad = 4
+        elif consulta in nombre_norm or consulta in rango_norm or (cod_norm and consulta in cod_norm) or consulta in esp_norm:
+            prioridad = 5
+
+        if prioridad is not None:
+            resultados.append(((prioridad, orden_m, cia_ord, v.numero_servicio), (v, orden_m, cod_of, ambito)))
+
+    resultados.sort(key=lambda item: item[0])
+    return [item[1] for item in resultados[:limite]]
 
 
 def _parsear_especialidades(crudo: str) -> list[str]:

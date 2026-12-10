@@ -20,7 +20,7 @@ def test_tabla_4_1_valores_iniciales():
     assert (r.u_canal_pct, r.eirp_max_dbm, r.m_desv_db, r.m_obst_db) == (25, 27, 5, [10, 15])
     assert p.incidente.n_bomberos == 20
     assert p.incidente.t_rastro_defecto == "30m"
-    assert p.incidente.t_rastro_opciones == ["30m", "1h", "3h", "todo"]
+    assert p.incidente.t_rastro_opciones == ["10m", "30m", "1h"]
     assert p.incidente.t_zona_opciones_min == [120, 180, 240]  # opciones de la maqueta (PV con el GTO)
     assert p.v3.r_uwb_m == 15
 

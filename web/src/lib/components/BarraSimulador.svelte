@@ -48,7 +48,7 @@
 
 <!-- Una sola fila (se desplaza en horizontal): es una herramienta de demo y no debe quitarle alto al mapa. -->
 <div
-  class="mx-2.5 mb-2.5 px-3 py-2 rounded-xl bg-superficie border-2 border-dashed border-fuerte flex items-center gap-2 text-xs whitespace-nowrap overflow-x-auto shrink-0"
+  class="px-3 py-2 rounded-xl bg-superficie border border-dashed border-suave flex items-center gap-2 text-xs whitespace-nowrap overflow-x-auto shrink-0"
   data-testid="barra-simulador"
 >
   <span class="font-bold text-primario uppercase tracking-wider shrink-0">Datos simulados · simulador:</span>

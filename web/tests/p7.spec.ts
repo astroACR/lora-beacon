@@ -58,7 +58,7 @@ test('test_sw_ui_03_a16_a17_a23_d64_vista_rf_y_cero_peticiones_externas', async 
   await page.getByTestId('cambiar-tema').click();
 
   // Volver a operativa y comprobar que no se rompió el invariante de 20 bomberos sin scroll.
-  await page.getByTestId('rf-volver-operativa').click();
+  await page.getByTestId('nav-mapa').click();
   await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
   await sinDesplazamiento(page, 1280, 800);
   await page.setViewportSize({ width: 1180, height: 820 });

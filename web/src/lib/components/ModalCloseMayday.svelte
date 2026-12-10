@@ -70,7 +70,7 @@
   <Modal titulo="Cerrar Alarma de Mayday" oncerrar={cerrarModal} testid="modal-cerrar-mayday">
     <p class="text-sm text-secundario mb-4">
       Bombero: <strong class="text-primario">{quien}</strong> ({estado}, activado {horaServidor(alarma.ts_inicio)}). Reconocer o cancelar no cierra la
-      emergencia: selecciona obligatoriamente la vía de confirmación (SIS-CON-11).
+      emergencia: selecciona obligatoriamente la vía de confirmación.
     </p>
 
     <fieldset class="space-y-2">

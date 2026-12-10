@@ -215,4 +215,6 @@
 {/if}
 
 <ModalActivo />
-<Toasts />
+{#if pantalla !== 'operativa'}
+  <Toasts />
+{/if}

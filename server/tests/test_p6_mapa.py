@@ -174,7 +174,7 @@ def test_sw_ui_04_sin_carpeta_de_mapas_la_lista_queda_vacia(tmp_path):
 
 
 def test_t_rastro_en_segundos():
-    assert [config.segundos_t_rastro(v) for v in ["30m", "1h", "3h", "todo"]] == [1800, 3600, 10800, None]
+    assert [config.segundos_t_rastro(v) for v in ["10m", "30m", "1h", "todo"]] == [600, 1800, 3600, None]
     for malo in ["", "m", "0m", "-1h", "2d", "1.5h", "todo "]:
         with pytest.raises(config.ErrorConfig):
             config.segundos_t_rastro(malo)
@@ -182,7 +182,7 @@ def test_t_rastro_en_segundos():
 
 def test_t_rastro_opcion_ilegible_falla_al_arrancar(tmp_path):
     texto = config.RUTA_PARAMETROS.read_text(encoding="utf-8")
-    texto = texto.replace('t_rastro_opciones = ["30m", "1h", "3h", "todo"]', 't_rastro_opciones = ["30m", "1 hora", "todo"]')
+    texto = texto.replace('t_rastro_opciones = ["10m", "30m", "1h"]', 't_rastro_opciones = ["30m", "1 hora", "1h"]')
     ruta = tmp_path / "p.toml"
     ruta.write_text(texto, encoding="utf-8")
     with pytest.raises(config.ErrorConfig, match="1 hora"):
@@ -264,10 +264,15 @@ def test_sis_ubi_03_recorrido_por_t_rastro_y_por_bombero(con_reloj):
     assert r["rastros"][str(carla)][1][0] == (reloj() - timedelta(seconds=240.5)).isoformat(timespec="milliseconds")
     assert all(datetime.fromisoformat(p[0]) >= ventana for p in r["rastros"][str(ana)])
 
-    # "todo": desde la apertura; el mayday nunca entra (E7: su antigüedad puede ser desconocida).
-    _ok(c.patch(f"/api/incidentes/{inc}", json={"t_rastro": "todo"}, headers=CI))
+    # "10m": acota a los últimos 10 min; "1h": incluye desde T0+10 min en adelante (el mayday sin ts_fix nunca entra).
+    _ok(c.patch(f"/api/incidentes/{inc}", json={"t_rastro": "10m"}, headers=CI))
     r = _ok(c.get("/api/rastros"))
-    assert r["desde"] is None
+    assert reloj() - datetime.fromisoformat(r["desde"]) == timedelta(minutes=10)
+    assert _lats(r, ana) == pytest.approx([-33.505, -33.60])
+
+    _ok(c.patch(f"/api/incidentes/{inc}", json={"t_rastro": "1h"}, headers=CI))
+    r = _ok(c.get("/api/rastros"))
+    assert reloj() - datetime.fromisoformat(r["desde"]) == timedelta(minutes=60)
     assert _lats(r, ana) == pytest.approx([-33.50, -33.501, -33.502, -33.503, -33.504, -33.505, -33.60])
     assert _lats(r, carla) == [-33.80, -33.81]
 

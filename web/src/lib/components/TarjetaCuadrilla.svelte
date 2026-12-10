@@ -61,7 +61,7 @@
 </script>
 
 {#if c}
-  <div class="absolute bottom-3 left-3 z-10 bg-superficie border-2 border-fuerte rounded-xl p-3 shadow-lg w-80 text-xs max-h-[calc(100%-1.5rem)] overflow-y-auto" data-testid="tarjeta-cuadrilla" data-cuadrilla={c.id}>
+  <div class="relative bg-superficie border border-suave rounded-xl p-3 shadow-lg w-80 text-xs max-h-[56vh] overflow-y-auto" data-testid="tarjeta-cuadrilla" data-cuadrilla={c.id}>
     <div class="flex items-center justify-between gap-2 mb-1">
       <span class="font-bold text-sm text-primario truncate">{c.tarea ? `${c.nombre} · ${c.tarea}` : c.nombre}</span>
       <button type="button" class="text-secundario hover:text-primario font-bold w-11 h-11 -mr-2 -my-2 cursor-pointer shrink-0" onclick={oncerrar} aria-label="Cerrar">✕</button>

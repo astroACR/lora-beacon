@@ -92,7 +92,7 @@
     <section class="w-full max-w-xl bg-superficie border border-suave rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
       <div class="space-y-1.5">
         <span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-superficie-alt text-secundario">
-          App Tablet Android · Red WiFi local (D40)
+          App Tablet Android · Red WiFi local
         </span>
         <h1 class="text-2xl sm:text-3xl font-bold text-primario">Conectar con la laptop del PM</h1>
         <p class="text-sm text-secundario">

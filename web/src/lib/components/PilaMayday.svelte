@@ -77,7 +77,7 @@
       class="mx-2.5 mt-1.5 px-3 py-1.5 rounded-lg bg-superficie border border-fuerte text-xs font-semibold text-primario shrink-0"
       data-testid="motivo-cierre-bloqueado"
     >
-      Cierre del incidente deshabilitado: hay un mayday sin cerrar (ciérralo con «Emergencia superada», D49).
+      Cierre del incidente deshabilitado: hay un mayday sin cerrar (ciérralo con «Emergencia superada»).
     </div>
   {/if}
 {:else if alarmas.length >= 2 && hero}
@@ -92,7 +92,7 @@
         </span>
         {#if hayIncidente}
           <span class="font-semibold text-primario truncate" data-testid="motivo-cierre-bloqueado">
-            Cierre bloqueado: {alarmas.length} maydays sin cerrar (D49)
+            Cierre bloqueado: {alarmas.length} maydays sin cerrar
           </span>
         {/if}
       </div>

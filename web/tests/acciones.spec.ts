@@ -86,7 +86,7 @@ test('test_sw_asg_01_a10_d78_d80_armar_cuadrilla_desde_el_mapa_desplegar_reorden
   await entrar(page, demo.url, 'operador_rf');
   // SW-UI-03: Operador de RF abre en Vista Técnica RF; vuelve a la operativa para armar la cuadrilla.
   await expect(page.getByTestId('pantalla-rf')).toBeVisible();
-  await page.getByTestId('rf-volver-operativa').click();
+  await page.getByTestId('nav-mapa').click();
   await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
   const navarro = await demo.bomberoId('I. Navarro');
   const bravo = await demo.bomberoId('O. Bravo');
@@ -289,7 +289,10 @@ test('test_d63_d68_cambiar_equipo_y_quitar_en_la_operativa', async ({ page, demo
 test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('no-identificado');
-  const seccion = page.getByTestId('columna-mapa').getByTestId('no-identificados');
+  await expect(page.getByTestId('columna-mapa').getByTestId('notif-no-identificados')).toBeVisible();
+  await page.getByTestId('btn-notif-resolver-personal').click();
+
+  const seccion = page.getByTestId('panel-personal').getByTestId('no-identificados');
   const filaNodo = seccion.getByTestId('fila-no-identificado');
   await expect(filaNodo).toContainText('!0badcafe');
   // Pista automática: N. Silva (LB-12) está SIN REPORTE y se calló poco antes (D77). Los equipos
@@ -297,8 +300,7 @@ test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, d
   await expect(filaNodo.getByTestId('pista-aviso')).toContainText('LB-12 (N. Silva) dejó de reportar');
 
   // Marcar ajeno: pasa a la sección plegada, pero su mayday se sigue mostrando.
-  await filaNodo.click();
-  await page.getByTestId('tarjeta-inspeccion').getByTestId('marcar-ajeno').click();
+  await filaNodo.getByTestId('marcar-ajeno').click();
   await expect(page.getByTestId('no-identificados')).toHaveCount(0);
   const ajenos = page.getByTestId('ajenos');
   await expect(ajenos).toContainText('Ajenos (1)');
@@ -307,18 +309,15 @@ test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, d
   await expect(page.locator('[data-testid="banner-mayday"]', { hasText: 'Equipo no identificado · !0badcafe' })).toBeVisible();
   await expect(page.getByTestId('contador-mayday')).toHaveText('2 mayday');
 
-  // Se deshace (la tarjeta del nodo sigue abierta; la fila plegada se ve al desplegar la sección).
+  // Se deshace al desplegar la sección Ajenos en Panel Personal.
   await ajenos.getByTestId('ver-ajenos').click();
   await expect(ajenos.getByTestId('fila-no-identificado')).toContainText('!0badcafe');
-  const tarjeta = page.getByTestId('tarjeta-inspeccion');
-  await expect(tarjeta).toContainText('Marcado como ajeno.');
-  await tarjeta.getByTestId('marcar-ajeno').click();
+  await ajenos.getByTestId('marcar-ajeno').click();
   await expect(page.getByTestId('ajenos')).toHaveCount(0);
   await expect(page.getByTestId('no-identificados')).toBeVisible();
 
-  // Identificar como un equipo nuevo: queda registrado y aparece "sin enlazar" (SW-ASG-05). Su
-  // mayday no esperó a la identificación y ahora muestra la etiqueta.
-  await tarjeta.getByTestId('identificar-nodo').click();
+  // Identificar como un equipo nuevo: queda registrado y aparece como wearable disponible.
+  await page.getByTestId('no-identificados').getByTestId('identificar-nodo').click();
   const modal = page.getByTestId('modal-identificar');
   await expect(modal.getByTestId('pista')).toContainText('LB-12');
   await modal.getByTestId('caso-nuevo').check();
@@ -327,7 +326,6 @@ test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, d
   await modal.getByTestId('identificar-confirmar').click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByTestId('no-identificados')).toHaveCount(0);
-  await expect(page.getByTestId('sin-enlazar')).toContainText('LB-90');
   await expect(page.locator('[data-testid="banner-mayday"]', { hasText: 'LB-90' })).toBeVisible();
 
   const b = await demo.bitacora();
@@ -355,6 +353,9 @@ test('test_t_zona_y_t_rastro_se_cambian_durante_el_incidente', async ({ page, de
 
 test('test_a18_barra_del_simulador_con_demo', async ({ page, demo }) => {
   await entrar(page, demo.url);
+  // El simulador parte colapsado por defecto y se despliega con el texto destacado bajo el mapa.
+  await expect(page.getByTestId('barra-simulador')).toHaveCount(0);
+  await page.getByTestId('toggle-simulador').click();
   const barra = page.getByTestId('barra-simulador');
   await expect(barra).toContainText(/datos simulados/i);
   // El simulador inyecta en la misma cola que la ingesta real: el motor decide el estado.

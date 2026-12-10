@@ -60,6 +60,31 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
     await inputTarea.fill('Línea de control norte');
     await inputTarea.blur();
     await expect(inputTarea).toHaveValue('Línea de control norte');
+
+    // Slider divisor dinámico presente en Panel Personal
+    const divisor = page.getByTestId('panel-personal').getByTestId('divisor-paneles');
+    await expect(divisor).toBeVisible();
+  });
+
+  test('Panel 1 y 2: barra de compañía, escalas de rastro y búsqueda por clave de cargo (43)', async ({ page, demo }) => {
+    await page.goto(demo.url);
+    await page.getByTestId('perfil-ci').click();
+    await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+
+    // Escalas de rastro exactamente 10m, 30m y 1h
+    await expect(page.getByTestId('rastro-10m')).toBeVisible();
+    await expect(page.getByTestId('rastro-30m')).toBeVisible();
+    await expect(page.getByTestId('rastro-1h')).toBeVisible();
+    await expect(page.getByTestId('rastro-todo')).toHaveCount(0);
+
+    // Simulador colapsado por defecto y activable con toggle-simulador
+    await expect(page.getByTestId('barra-simulador')).toHaveCount(0);
+    await page.getByTestId('toggle-simulador').click();
+    await expect(page.getByTestId('barra-simulador')).toBeVisible();
+
+    // Lista de personal en mapa: barra vertical de compañía en modo Por Cuadrilla
+    await page.getByTestId('tab-por-cuadrilla').click();
+    await expect(page.getByTestId('barra-compania').first()).toBeVisible();
   });
 
   test('Apertura de incidente habilita Iniciar Vista Operativa sin enlaces previos', async ({ page, request }) => {

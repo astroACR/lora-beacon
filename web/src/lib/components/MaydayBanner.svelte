@@ -142,7 +142,7 @@
         type="button"
         class="btn-base btn-secundario px-4 text-sm lg:text-base shadow-sm"
         disabled={sinPerfil}
-        title={sinPerfil ? 'Elige un perfil para operar' : 'Cerrar con "Confirmado por" (SIS-CON-11)'}
+        title={sinPerfil ? 'Elige un perfil para operar' : 'Cerrar con "Confirmado por"'}
         onclick={() => abrirModal({ tipo: 'cerrar_mayday', alarma_id: a.id })}
         data-testid="cerrar-mayday"
       >

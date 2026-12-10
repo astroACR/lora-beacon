@@ -1233,22 +1233,21 @@ async def importar_cuerpo_xlsx(
 
 @router.get("/padron")
 async def buscar_padron(request: Request, q: str = "", limite: int = 30) -> dict[str, Any]:
-    """Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave radial."""
+    """Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave de cargo."""
     ctx = contexto(request)
     comps = await padron.companias(ctx.bd.lector)
     ofs = await padron.oficialidad(ctx.bd.lector)
     comp_por_id = {c.id: c for c in comps}
-    vols = await padron.buscar_voluntarios(ctx.bd.lector, q=q, limite=max(1, min(limite, 200)))
+    vols = await padron.buscar_voluntarios_con_mando(
+        ctx.bd.lector,
+        q=q,
+        limite=max(1, min(limite, 200)),
+        companias_lista=comps,
+        oficialidad_lista=ofs,
+    )
     resultado_vols = []
-    for v in vols:
+    for v, orden_m, cod_of, ambito in vols:
         cia = comp_por_id.get(v.compania_id) if v.compania_id is not None else None
-        orden_m, cod_of, ambito = padron.info_mando_detalle(
-            v.rango,
-            v.compania_id,
-            clave_radial=v.clave_radial,
-            lista_oficialidad=ofs,
-            compania_codigo=None if cia is None else cia.codigo_efectivo,
-        )
         resultado_vols.append(
             {
                 "numero_servicio": v.numero_servicio,

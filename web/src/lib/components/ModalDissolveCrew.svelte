@@ -54,7 +54,7 @@
   </p>
   {#if aviso}
     <div class="mt-4 p-3 rounded-lg text-sm bg-alerta-fondo text-alerta-texto border-2 border-alerta space-y-1" role="alert" data-testid="aviso-d59">
-      <p class="font-bold">Está desplegada desde las {horaServidor(aviso.desplegada_desde)}{aviso.tarea ? ` (${aviso.tarea})` : ''}. Al disolverla se repliega a esta hora (D59).</p>
+      <p class="font-bold">Está desplegada desde las {horaServidor(aviso.desplegada_desde)}{aviso.tarea ? ` (${aviso.tarea})` : ''}. Al disolverla se repliega a esta hora.</p>
       <p>Integrantes: {aviso.integrantes.map((i) => i.nombre).join(', ') || 'ninguno'}.</p>
       <p>Zona aproximada: {aviso.zona_aproximada ? textoUtm(aviso.zona_aproximada.utm) : 'sin posiciones'}.</p>
     </div>

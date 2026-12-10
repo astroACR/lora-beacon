@@ -77,7 +77,7 @@
 
 <Modal titulo="Condiciones Meteorológicas (PM)" oncerrar={cerrarModal} testid="modal-clima">
   <p class="text-sm text-secundario mb-4">
-    Registra la lectura de la estación portátil del puesto de mando (SW-UI-11, A15). Queda en la bitácora con hora y perfil.
+    Registra la lectura de la estación portátil del puesto de mando. Queda en la bitácora con hora y perfil.
   </p>
 
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

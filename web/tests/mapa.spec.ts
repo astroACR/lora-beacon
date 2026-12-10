@@ -214,18 +214,22 @@ test('test_sis_ubi_03_rastros_segun_t_rastro', async ({ page, demo }) => {
   const en30 = await puntosRastro(page, araya);
   expect(en30).toBeGreaterThan(1);
 
-  // "Todo": desde la apertura (3 h 12): más puntos. Lo cambia cualquier perfil y queda en la bitácora.
-  await page.getByTestId('rastro-todo').click();
-  await expect(page.getByTestId('rastro-todo')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => puntosRastro(page, araya)).toBeGreaterThan(en30 * 2);
+  // 10 min: acota aún más los puntos visibles; 1 h: muestra hasta 1 hora atrás.
+  await page.getByTestId('rastro-10m').click();
+  await expect(page.getByTestId('rastro-10m')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => puntosRastro(page, araya)).toBeLessThanOrEqual(en30);
+
+  await page.getByTestId('rastro-1h').click();
+  await expect(page.getByTestId('rastro-1h')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => puntosRastro(page, araya)).toBeGreaterThanOrEqual(en30);
   const api = await (await fetch(`${demo.url}/api/rastros`)).json();
-  expect(api.t_rastro).toBe('todo');
-  expect(api.desde).toBeNull();
+  expect(api.t_rastro).toBe('1h');
+  expect(api.desde).not.toBeNull();
 
   // De vuelta a 30 min: el rastro se recorta otra vez (solo cambia lo dibujado, SIS-DAT-03).
   await page.getByTestId('rastro-30m').click();
   await expect.poll(() => puntosRastro(page, araya)).toBeLessThanOrEqual(en30 + 2);
-  expect((await demo.bitacora()).filter((e) => e.tipo === 'incidente_parametros').length).toBe(2);
+  expect((await demo.bitacora()).filter((e) => e.tipo === 'incidente_parametros').length).toBe(3);
 
   // Una posición nueva por SSE alarga el rastro sin volver a pedirlo: la del mayday, que trae la hora
   // de su fix (E7, D67). En la patrulla del demo (0,1 m/s y D_mov = 12 m) una posición normal tarda

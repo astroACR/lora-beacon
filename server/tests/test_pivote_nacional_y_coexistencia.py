@@ -198,6 +198,16 @@ def test_d92_y_d93_api_completa_dry_run_nominal_promocion_y_sci(tmp_path) -> Non
         assert len(est["companias"]) == 6
         assert len(est["especialidades"]) == 4
 
+        # Búsqueda en padrón por nombre, número de bombero y clave de cargo ("43" -> Capitán 3ª)
+        pad_cargo = client.get("/api/padron?q=43").json()
+        assert pad_cargo["voluntarios"]
+        assert pad_cargo["voluntarios"][0]["codigo_oficial"] == "43"
+        assert pad_cargo["voluntarios"][0]["numero_servicio"] == 301
+        pad_num = client.get("/api/padron?q=301").json()
+        assert pad_num["voluntarios"][0]["numero_servicio"] == 301
+        pad_nom = client.get("/api/padron?q=rojas").json()
+        assert any(v["numero_servicio"] == 301 for v in pad_nom["voluntarios"])
+
         # 3. Abrir incidente y crear cuadrilla con 0 wearables (Sin tracking RF) + personal nominal + sin_nominar
         r_inc = client.post(
             "/api/incidentes",
