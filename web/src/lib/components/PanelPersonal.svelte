@@ -66,7 +66,7 @@
   // Estado de Drag & Drop
   type Arrastrado = { tipo: 'bombero'; bombero_id: number } | { tipo: 'libre'; dispositivo_id: string };
   let arrastrando = $state<Arrastrado | null>(null);
-  let destinoHover = $state<string | null>(null); // 'nueva' | `cuadrilla:${id}`
+  let destinoHover = $state<string | null>(null); // 'nueva' | 'sin_cia' | `cuadrilla:${id}`
 
   const todosBomberos = $derived(bomberos(servidor.entidades));
   const libres = $derived(nodos(servidor.entidades, 'sin_enlazar'));
@@ -112,7 +112,7 @@
     const sinCia: Bombero[] = [];
 
     for (const b of todosBomberos) {
-      if (!coincideFiltros(b)) continue;
+      if (!coincideFiltros(b) || b.cuadrilla_id !== null) continue;
       if (b.ambito_mando === 'comandancia') {
         comandancia.push(b);
       } else if (b.compania_id !== null && mapaCia.has(b.compania_id)) {
@@ -148,7 +148,7 @@
         });
       }
     }
-    if (sinCia.length > 0) {
+    if (sinCia.length > 0 || todosBomberos.some((b) => b.compania_id === null)) {
       res.push({
         clave: 'sin_cia',
         titulo: 'Sin compañía asignada',
@@ -461,6 +461,18 @@
     }
   }
 
+  async function soltarEnSinCia(e: DragEvent): Promise<void> {
+    e.preventDefault();
+    destinoHover = null;
+    const item = leerArrastrado(e);
+    arrastrando = null;
+    if (item?.tipo !== 'bombero') return;
+
+    const b = bomberoPorId.get(item.bombero_id);
+    if (!b || b.compania_id !== null || b.cuadrilla_id === null) return;
+    await retirarDeCuadrilla(b.cuadrilla_id, b.bombero_id);
+  }
+
   async function soltarEnCrearCuadrilla(e: DragEvent): Promise<void> {
     e.preventDefault();
     destinoHover = null;
@@ -673,7 +685,27 @@
         </div>
       {/if}
       {#each gruposPersonal as g (g.clave)}
-        <div class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs" data-testid="bloque-compania">
+        {@const esDestinoSinCia = g.clave === 'sin_cia'}
+        <div
+          class="rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs {esDestinoSinCia && destinoHover === 'sin_cia'
+            ? 'ring-2 ring-accion'
+            : ''}"
+          ondragover={(e) => {
+            if (!esDestinoSinCia) return;
+            e.preventDefault();
+            destinoHover = 'sin_cia';
+          }}
+          ondragleave={() => {
+            if (esDestinoSinCia && destinoHover === 'sin_cia') destinoHover = null;
+          }}
+          ondrop={(e) => {
+            if (esDestinoSinCia) void soltarEnSinCia(e);
+          }}
+          title={esDestinoSinCia ? 'Arrastra aquí desde una cuadrilla para dejar sin asignar' : undefined}
+          role="group"
+          aria-label={g.titulo}
+          data-testid="bloque-compania"
+        >
           <div
             class="px-3 py-1.5 flex items-center justify-between text-xs font-bold border-b border-suave/70"
             style="background-color: {g.color}; color: {textoSobreHex(g.color)}"
@@ -771,6 +803,11 @@
                 {/if}
               </div>
             {/each}
+            {#if esDestinoSinCia}
+              <div class="px-3 py-1.5 text-[10px] text-secundario border-t border-dashed border-suave">
+                Arrastra aquí desde una cuadrilla para dejar sin asignar.
+              </div>
+            {/if}
           </div>
         </div>
       {:else}

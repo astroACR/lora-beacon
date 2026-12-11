@@ -87,6 +87,40 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
     await expect(page.getByTestId('barra-compania').first()).toBeVisible();
   });
 
+  test('Panel Personal: asignar a una cuadrilla retira de Sin compañía asignada', async ({ page, demo }) => {
+    await page.goto(demo.url);
+    await page.getByTestId('perfil-ci').click();
+    await page.getByTestId('nav-cuadrillas').click();
+    await expect(page.getByTestId('panel-personal')).toBeVisible();
+
+    const entidades = await demo.entidades();
+    const bombero = Object.values(entidades).find(
+      (e) => e.tipo === 'bombero' && e.compania_id === null && e.cuadrilla_id === null,
+    );
+    const cuadrilla = Object.values(entidades).find((e) => e.tipo === 'cuadrilla' && e.nombre === 'C4');
+    expect(bombero).toBeDefined();
+    expect(cuadrilla).toBeDefined();
+
+    const idBombero = bombero!.bombero_id as number;
+    const idCuadrilla = cuadrilla!.id as number;
+    const columnaPersonal = page.getByTestId('columna-personal-companias');
+    const grupoSinCompania = columnaPersonal.getByTestId('bloque-compania').filter({ hasText: 'Sin compañía asignada' });
+    const tarjetaBombero = grupoSinCompania.locator(`[data-bombero-id="${idBombero}"]`);
+    await expect(tarjetaBombero).toBeVisible();
+
+    const tarjetaCuadrilla = page.locator(`[data-testid="tarjeta-cuadrilla-personal"][data-cuadrilla-id="${idCuadrilla}"]`);
+    const respuestaAsignacion = page.waitForResponse(
+      (respuesta) => respuesta.url().includes(`/api/cuadrillas/${idCuadrilla}`) && respuesta.request().method() === 'PATCH',
+    );
+    await tarjetaBombero.dragTo(tarjetaCuadrilla);
+    expect((await respuestaAsignacion).ok()).toBe(true);
+
+    await expect(tarjetaBombero).toHaveCount(0);
+    await expect(
+      tarjetaCuadrilla.getByTestId('miembro-cuadrilla-item').filter({ hasText: bombero!.nombre as string }),
+    ).toHaveCount(1);
+  });
+
   test('Apertura de incidente habilita Iniciar Vista Operativa sin enlaces previos', async ({ page, request }) => {
     const previo = (await (await request.get('/api/estado')).json()).entidades.incidente;
     if (previo) {
