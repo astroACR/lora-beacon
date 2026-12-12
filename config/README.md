@@ -3,7 +3,7 @@
 Archivos que reproducen la configuración del sistema (SIS-MNT-02).
 
 - `parametros.toml`: parámetros de la tabla 4.1 de la ERS (T_latido, T_inmóvil, U_term, B_baja, T_rastro, zona UTM…). Lo lee `server/`.
-- `nodos/`: configuración Meshtastic de cada modo (región ANZ, preset MediumFast, potencia), cuando llegue T1.1, e `inventario.csv` (`etiqueta ↔ node_id`, sin PII).
+- `nodos/`: perfiles Meshtastic versionados por modo (`wearable.toml`, `repetidor.toml`, `gateway.toml` con región `ANZ`, preset `MEDIUM_FAST`, canal `"cbpmesh"` y límites EIRP `≤ 27 dBm`), plantilla `canal.ejemplo.toml` e `inventario.csv` (`etiqueta ↔ node_id`, sin PII; `D72`, `FW1`).
 - `padron_cbp.csv`: padrón **sintético de demostración** para pruebas del rediseño CBP Peñaflor (6 compañías, sin datos médicos). **Nunca** subas un padrón con datos personales reales de voluntarios al repositorio: los padrones reales viven únicamente en `data/` (ignorado por git).
 
 **Nunca** se versiona la clave del canal privado: va en un archivo `*.local.*` (ignorado por git) o en una variable de entorno. Nunca se usa el canal por defecto de Meshtastic.

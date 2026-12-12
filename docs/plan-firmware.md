@@ -110,8 +110,8 @@ Los registros de las pruebas sin personas se guardan en `data/banco/` (ignorada 
 
 Una fase por sesión, en orden. Al cerrar una fase se marca su casilla y se anotan las desviaciones en la sección 11. Cada fase indica qué decisiones pendientes del chat de firmware (bloques B a E) la bloquean.
 
-- [ ] **FW0. Entorno y fork (diciembre).** Fork, rama `lb/2.7.26`, submódulo `firmware/`, entorno `rak4631_lorabeacon` con un módulo vacío, CI y Docker para las pruebas nativas. Carga del primer RAK4631. **Acepta:** el binario compila en CI y en la laptop; un equipo informa `2.7.26-lb.0`; una prueba nativa vacía pasa. Sin bloqueos (D69 y D70 aprobadas); falta crear el fork en GitHub.
-- [ ] **FW1. Configuración versionada y T1.1 (diciembre).** `config/nodos/`, `scripts/configurar_nodo.py` e inventario. Pruebas B-01, B-02 y B-11, con el firmware de FW0. **Acepta:** el criterio de T1.1 (6 nodos se ven y ninguno usa el canal por defecto) y que el repetidor retransmite el puerto 300. Bloquea: E2, la ganancia de la antena de cada modo (EIRP, H.1) y 6 kits armados. **Destraba P8** junto con los vectores.
+- [ ] **FW0. Entorno y fork (diciembre).** Fork público `astroACR/lb-firmware` (GPL-3.0), rama `lb/2.7.26` (`73657a9af`) desde `v2.7.26.54e0d8d`, submódulo `firmware/`, variante derivada `rak4631_lorabeacon` (`BUTTON_PIN = 31` / `P0.31`, región `ANZ`, preset `MediumFast`, canal `"cbpmesh"` sin PSK, versión `2.7.26-lb.0`), módulo esqueleto puerto `300`, prueba nativa `test_lorabeacon` y CI (`lorabeacon-ci.yml`). **Avance verificado (11-12-2026):** binario `.uf2` compilado localmente en laptop (`PlatformIO 6.2.0`, 1.519.104 B) y en GitHub Actions Ubuntu (`run 48709811692`); `pio test -e coverage -f test_lorabeacon` en verde en CI Ubuntu (Docker Desktop local quedó detenido; requiere inicio manual en Windows). **Pendiente para marcar `[x]`:** carga física en el primer `RAK4631` (llegada estimada próxima semana) para confirmar `2.7.26-lb.0` vía `meshtastic --info`.
+- [ ] **FW1. Configuración versionada y T1.1 (diciembre).** `config/nodos/{wearable,repetidor,gateway}.toml`, `config/nodos/canal.ejemplo.toml`, `scripts/configurar_nodo.py` (reglas `EIRP <= 27 dBm`, rechazo `AQ==`, doble paso `rebroadcast_mode = ALL`, actualización de `config/nodos/inventario.csv`) y pruebas unitarias `server/tests/test_fw1_configurar_nodo.py`. **Avance verificado (11-12-2026):** perfiles, script CLI (`--dry-run` en 3 modos) y `test_fw1_configurar_nodo.py` (`9 passed`; suite completa `server/` `384 passed, 4 failed` preexistentes en `test_redisenio_cbp.py`); hardware físico `RAK4631` aún pendiente de recepción (próxima semana). **Pendiente para marcar `[x]`:** pruebas físicas `B-01`, `B-02` y `B-11` en banco con nodos reales y cerrar `T1.1` / destrabar `P8b`.
 - [ ] **FW2. Codec y latido (diciembre–enero).** nanopb desde `proto/`, prueba nativa contra los vectores y latido cada T\_latido y al arrancar, con temperatura, contador y clave del gateway. El modo queda fijo en wearable hasta FW5 y el estado en "sin dato" hasta FW4. Prueba B-08. **Acepta:** los vectores del latido salen con los mismos bytes; el servidor (P8) decodifica latidos de equipos reales. Bloquea: B3 y B4; D1 (sensor de temperatura: el interno del nRF52840 sirve de forma provisoria).
 - [ ] **FW3. Mayday y cancelación (enero).** Botón, máquina del mayday, mensaje directo + difusión, ACK, repetición, `n_envio`, estado guardado e id aleatorio. Pruebas B-03 a B-06. **Acepta:** D28 probado; 50 maydays con su latencia medida; un reinicio retoma el mayday. Bloquea: B1, B2, B6, B7 (indicadores mínimos) y D1 (botón).
 - [ ] **FW4. Inmovilidad y térmica (enero–febrero).** Detector con el RAK1904, estado local en el latido, mensaje de inmovilidad y alerta térmica al cruzar U\_term. **Acepta:** la inmovilidad se dispara a T\_inmóvil ± 5 s en banco; los vectores de inmovilidad y térmica salen con los mismos bytes. Bloquea: B5 y D1.
@@ -150,8 +150,15 @@ Aprobadas por el autor el 01-12-2026 y registradas en el Anexo F de la ERS como 
 - La lista de ignorados no sirve para forzar saltos en el banco (sección 7).
 - En el RAK4631 el driver ya limita la potencia a 22 dBm; el EIRP depende de la antena de cada modo (sección 6, H.1).
 
-**Archivos de Meshtastic tocados:** ninguno todavía.
+**Archivos de Meshtastic tocados (`lb/2.7.26` @ `73657a9af`, base `v2.7.26.54e0d8d`):**
 
 | Archivo | Cambio | Fase |
 |---|---|---|
-| — | — | — |
+| `version.properties` | Agrega `lb = 0` para generar versión `2.7.26-lb.0` | FW0 |
+| `bin/readprops.py` | Soporta clave opcional `lb` en `version.properties` (`short-lb.N`) | FW0 |
+| `src/modules/Modules.cpp` | Registra `LoraBeaconModule` bajo `#ifdef LORABEACON` | FW0 |
+| `variants/nrf52840/rak4631_lorabeacon/platformio.ini` *(nuevo)* | Entorno `rak4631_lorabeacon` extendiendo `env:rak4631` (`LORABEACON=1`, `ANZ`, `MediumFast`, `"cbpmesh"` sin PSK) | FW0 |
+| `variants/nrf52840/rak4631_lorabeacon/variant.h` *(nuevo)* | Hereda `rak4631/variant.h`, reasigna `PIN_BUTTON1 = 31` (`P0.31`/`AIN1`), `PIN_GPS_PPS = 9` (`IO5`), `#undef PIN_BUZZER` y constantes `LB_*` de `D1` | FW0 |
+| `src/modules/lorabeacon/` *(nuevo)* | `lb_core.h`, `LoraBeaconModule.h`, `LoraBeaconModule.cpp` (puerto `300`) | FW0 |
+| `test/test_lorabeacon/test_main.cpp` *(nuevo)* | Prueba unitaria nativa Unity (constantes `LB_*` y `lb_clamp_tx_power`) | FW0 |
+| `.github/workflows/lorabeacon-ci.yml` *(nuevo)* | CI de compilación `.uf2` y prueba nativa `test_lorabeacon` en rama `lb/2.7.26` | FW0 |

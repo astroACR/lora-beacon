@@ -1,0 +1,38 @@
+# Perfil versionado de nodo Gateway (Puesto de Mando) — LoRa Beacon V1 Forestal (D37, D72, D76).
+# NUNCA poner la clave PSK aquí: va en config/canal.local.toml o LORA_BEACON_PSK.
+
+[perfil]
+modo = "gateway"
+tipo_inventario = "gateway"
+hw_version = "rev-a-rak4631"
+version_fw_esperada_prefijo = "2.7.26-lb."
+
+[radio]
+region = "ANZ"
+modem_preset = "MEDIUM_FAST"
+use_preset = true
+hop_limit = 3
+tx_enabled = true
+ignore_mqtt = true
+canal_nombre = "cbpmesh"
+tx_power_dbm = 21
+antena_ganancia_dbi = 5.8
+perdida_cable_db = 0.5
+eirp_max_dbm = 27.0          # SUBTEL Res. 1985 (SIS-REG-01, FMEA-03)
+hw_max_tx_power_dbm = 22     # Límite físico SX1262 en RAK4631
+
+[dispositivo]
+role = "CLIENT"
+rebroadcast_mode = "ALL"
+button_gpio = 31             # P0.31 / J11.AIN1 (Bloque D1)
+requiere_paso2_rebroadcast = false
+
+[posicion]
+gps_mode = "ENABLED"
+position_broadcast_secs = 900
+position_broadcast_smart_enabled = false
+gps_update_interval = 60     # D76: GNSS del gateway disponible por USB al servidor
+
+[telemetria]
+device_telemetry_enabled = true
+device_update_interval = 300

@@ -1,0 +1,10 @@
+# Plantilla de clave privada para el canal Meshtastic de LoRa Beacon (D72, SOP §1).
+#
+# Uso:
+#   1. Copia este archivo a `config/canal.local.toml` (ignorado por Git vía `*.local.*`).
+#   2. Genera una clave AES-256 aleatoria de 32 bytes:
+#        uv run --project server python -c "import os, base64; print(base64.b64encode(os.urandom(32)).decode())"
+#   3. Pega el resultado en `psk_base64` abajo. NUNCA subas `canal.local.toml` al repositorio.
+
+[canal]
+psk_base64 = "REEMPLAZAR_CON_CLAVE_BASE64_DE_32_BYTES"

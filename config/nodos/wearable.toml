@@ -1,0 +1,40 @@
+# Perfil versionado de nodo Wearable — LoRa Beacon V1 Forestal (D72, SIS-MNT-02).
+# NUNCA poner la clave PSK aquí: va en config/canal.local.toml o LORA_BEACON_PSK.
+
+[perfil]
+modo = "wearable"
+tipo_inventario = "wearable"
+hw_version = "rev-a-rak4631"
+version_fw_esperada_prefijo = "2.7.26-lb."
+
+[radio]
+region = "ANZ"
+modem_preset = "MEDIUM_FAST"
+use_preset = true
+hop_limit = 3
+tx_enabled = true
+ignore_mqtt = true
+canal_nombre = "cbpmesh"
+tx_power_dbm = 22
+antena_ganancia_dbi = 2.0
+perdida_cable_db = 0.0
+eirp_max_dbm = 27.0          # SUBTEL Res. 1985 (SIS-REG-01, FMEA-03)
+hw_max_tx_power_dbm = 22     # Límite físico SX1262 en RAK4631
+
+[dispositivo]
+role = "TRACKER"
+rebroadcast_mode = "ALL"
+button_gpio = 31             # P0.31 / J11.AIN1 (Bloque D1)
+requiere_paso2_rebroadcast = false
+
+[posicion]
+gps_mode = "ENABLED"
+position_broadcast_secs = 300               # T_reposo (config/parametros.toml)
+position_broadcast_smart_enabled = true
+broadcast_smart_minimum_distance = 12       # D_mov (m)
+broadcast_smart_minimum_interval_secs = 43  # T_mín (s) con MediumFast
+gps_update_interval = 30
+
+[telemetria]
+device_telemetry_enabled = true
+device_update_interval = 300                # T_tel wearable (s)

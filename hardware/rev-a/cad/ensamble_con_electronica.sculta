@@ -1,0 +1,381 @@
+units("mm")
+
+# LoRa Beacon Rev A v4 — Exterior Blender + Nucleo Watertight 2 Pisos
+# Exterior exacto desde mockup_carcasa_blender.obj (81.59 x 113.92 x 32.68 mm) con 6x M3 movidos.
+# Piso trasero (Z=2.8..13.8): bahia LiPo abierta (~41 x 60 x 11 mm) + motor ERM arriba derecha.
+# Piso frontal (Z=13.8..28.6): bandeja_pcb removible + RAK19007 + DRV2605L + accesos completos.
+
+# === 1. PARAMETROS PRINCIPALES v4 (mm) ===
+EXT_WAIST_X = 39.34
+EXT_WAIST_Y = 55.36
+Z_TOP = 28.60
+LID_T = 4.0834
+Z_LID_TOP = 32.6834
+
+INT_HW = 20.5
+INT_HH = 45.5
+INT_R = 5.0
+WALL_Z = 2.80
+CAV_H = Z_TOP - WALL_Z
+
+# Ranura O-ring principal continua dentro de los 6 tornillos (cordon Ø2.0 mm -> 2.4 x 1.5 mm)
+OR_IN_HW = 21.6
+OR_IN_HH = 46.6
+OR_IN_R = 6.1
+OR_OUT_HW = 24.0
+OR_OUT_HH = 49.0
+OR_OUT_R = 8.5
+OR_DEPTH = 1.5
+
+# 6 tornillos M3 exactos segun modelo Blender del usuario
+M3_INS_R = 2.3
+M3_INS_D = 6.5
+M3_CLR_R = 1.7
+M3_CB_R = 3.1
+M3_CB_D = 2.2
+CX = 28.17
+CY = 44.17
+EAR_X = 27.46
+
+# Tapa frontal libre para display + light-pipe cuadrado 3.2x3.2 mm
+LP_X = -8.50
+LP_Y = -40.40
+LP_SQ = 3.2
+
+# Boton Mayday Ø16 mm en flanco izquierdo (-X) + guarda forestal (FMEA-04)
+BTN_Y = 26.5
+BTN_Z = 15.5
+BTN_HOLE_R = 8.1
+BTN_NUT_R = 11.0
+GUARD_ID_R = 10.8
+GUARD_OD_R = 12.6
+GUARD_H = 6.0
+
+# Borde superior (+Y): pasamuros SMA LoRa (D-hole) y prensaestopas PG7 GNSS remoto
+Z_PORT = 16.5
+SMA_X = -13.0
+SMA_R = 3.25
+SMA_FLAT = 5.9
+PG7_X = 13.0
+PG7_R = 6.25
+
+# Bahia de servicio inferior embutida al ras (-Y): USB-C + RESET + SPDT D37 (NODO | INFRA)
+SVC_Z = 19.1
+SVC_REC_HW = 24.0
+SVC_REC_HH = 8.4
+SVC_REC_D = 3.8
+SVC_OR_IN_HW = 15.2
+SVC_OR_IN_HH = 5.5
+SVC_OR_OUT_HW = 17.6
+SVC_OR_OUT_HH = 7.7
+SVC_M3_X = 21.1
+
+# Disposicion 2 pisos: bahia LiPo abierta atras (Z=2.8..13.8) + bandeja/RAK19007/DRV2605L adelante
+TRAY_Z0 = 13.80
+TRAY_T = 1.80
+PCB_Z0 = 18.50
+ERM_X = 9.0
+ERM_Y = 38.0
+ERM_IN_R = 5.2
+ERM_OUT_R = 7.0
+ERM_H = 2.8
+
+# Clip trasero modular provisorio (2x M3 ciegos, NEC-08)
+CLIP_PAD_Z = 3.5
+CLIP_M3_DY = 14.0
+CLIP_GAP = 4.8
+
+# === 2. EXTERIOR BLENDER + CARCASA WATERTIGHT v4 ===
+_ext_shell = load("c:/Users/diego/OneDrive/Documentos/GitHub/lora-beacon/hardware/rev-a/cad/exterior_mockup.stl")
+_body_shell = _ext_shell | intersect(box(120.0, 140.0, Z_TOP + 2.0, z0=-2.0))
+_lid_shell = _ext_shell | intersect(box(120.0, 140.0, 20.0, z0=Z_TOP))
+
+_rear_pad = box(30.0, 44.0, CLIP_PAD_Z + 0.5, at=(0, 0, -CLIP_PAD_Z / 2 + 0.25))
+  | bevel(vertical, 4.0, segs=4)
+_rear_key = box(14.0, 8.0, 2.0, at=(0, 0, -CLIP_PAD_Z - 0.8))
+
+_cav = box(INT_HW * 2, INT_HH * 2, CAV_H + 1.0, z0=WALL_Z)
+  | bevel(vertical, INT_R, segs=6)
+
+_pad_sup = box(2.2, 8.0, TRAY_Z0 - WALL_Z)
+_pad_pts = [
+  (-INT_HW + 1.0, -37.0, (WALL_Z + TRAY_Z0) / 2),
+  (INT_HW - 1.0, -37.0, (WALL_Z + TRAY_Z0) / 2),
+  (-INT_HW + 1.0, 29.0, (WALL_Z + TRAY_Z0) / 2),
+  (INT_HW - 1.0, 29.0, (WALL_Z + TRAY_Z0) / 2)
+]
+_svc_in_boss = cyl(3.4, 2.4, segs=32, axis=y)
+
+_or_outer = box(OR_OUT_HW * 2, OR_OUT_HH * 2, OR_DEPTH + 0.5, z0=Z_TOP - OR_DEPTH)
+  | bevel(vertical, OR_OUT_R, segs=6)
+_or_inner = box(OR_IN_HW * 2, OR_IN_HH * 2, OR_DEPTH + 2.0, z0=Z_TOP - OR_DEPTH - 0.5)
+  | bevel(vertical, OR_IN_R, segs=6)
+_main_oring = _or_outer | cut(_or_inner)
+
+_erm_boss = cyl(ERM_OUT_R, ERM_H + 0.4, segs=48, at=(ERM_X, ERM_Y, 0), z0=WALL_Z - 0.4)
+_erm_hole = cyl(ERM_IN_R, ERM_H + 1.0, segs=48, at=(ERM_X, ERM_Y, 0), z0=WALL_Z - 0.1)
+
+_btn_bore = cyl(BTN_HOLE_R, 22.0, segs=64, axis=x, at=(-EXT_WAIST_X + 6.0, BTN_Y, BTN_Z))
+_btn_in_pocket = cyl(BTN_NUT_R, 17.0, segs=48, axis=x, at=(-EXT_WAIST_X + 0.7 + 3.5 + 8.5, BTN_Y, BTN_Z))
+_guard_ring = pipe(GUARD_OD_R, GUARD_ID_R, GUARD_H + 1.5, segs=64, z0=0)
+  | bevel(top_rim, 1.0, segs=2)
+  | rot(0, -90, 0)
+  | move(-EXT_WAIST_X + 1.5, BTN_Y, BTN_Z)
+_guard_drain = box(9.0, 9.5, 8.5, at=(-EXT_WAIST_X - GUARD_H + 1.2, BTN_Y - GUARD_OD_R + 1.5, BTN_Z))
+
+_sma_cyl = cyl(SMA_R, 16.0, segs=48, axis=y, at=(SMA_X, EXT_WAIST_Y - 4.0, Z_PORT))
+_sma_box = box(SMA_FLAT, 18.0, 8.0, at=(SMA_X - (SMA_R - SMA_FLAT / 2), EXT_WAIST_Y - 4.0, Z_PORT))
+_sma_dhole = _sma_cyl | intersect(_sma_box)
+_sma_in_pocket = cyl(7.0, 7.0, segs=48, axis=y, at=(SMA_X, INT_HH + 2.0, Z_PORT))
+
+_pg7_bore = cyl(PG7_R, 16.0, segs=48, axis=y, at=(PG7_X, EXT_WAIST_Y - 4.0, Z_PORT))
+_pg7_in_pocket = cyl(9.6, 7.0, segs=48, axis=y, at=(PG7_X, INT_HH + 2.0, Z_PORT))
+
+_svc_recess = box(SVC_REC_HW * 2, SVC_REC_HH * 2, SVC_REC_D + 0.6, z0=0)
+  | bevel(vertical, 2.8, segs=4)
+  | rot(-90, 0, 0)
+  | move(0, -EXT_WAIST_Y - 0.3, SVC_Z)
+
+_svc_or_out = box(SVC_OR_OUT_HW * 2, SVC_OR_OUT_HH * 2, OR_DEPTH + 0.5, z0=-0.2)
+  | bevel(vertical, 2.0, segs=4)
+_svc_or_in = box(SVC_OR_IN_HW * 2, SVC_OR_IN_HH * 2, OR_DEPTH + 2.0, z0=-0.6)
+  | bevel(vertical, 1.4, segs=4)
+_svc_oring = (_svc_or_out | cut(_svc_or_in))
+  | rot(-90, 0, 0)
+  | move(0, -EXT_WAIST_Y + SVC_REC_D, SVC_Z)
+
+_usbc_cut = box(12.2, 14.0, 6.8, at=(5.82, -EXT_WAIST_Y + SVC_REC_D + 5.0, 21.00))
+_rst_cut = cyl(1.5, 14.0, segs=32, axis=y, at=(-2.18, -EXT_WAIST_Y + SVC_REC_D + 5.0, 20.40))
+_d37_cut = box(9.2, 14.0, 4.6, at=(-9.5, -EXT_WAIST_Y + SVC_REC_D + 5.0, SVC_Z))
+
+_txt_nodo = text3d("NODO", height=1.7, depth=1.0)
+  | rot(90, 0, 0)
+  | move(-9.5, -EXT_WAIST_Y + SVC_REC_D, 22.8)
+_txt_infra = text3d("INFRA", height=1.7, depth=1.0)
+  | rot(90, 0, 0)
+  | move(-9.5, -EXT_WAIST_Y + SVC_REC_D, 15.2)
+
+_m3_ins_v = cyl(M3_INS_R, M3_INS_D + 0.4, segs=36)
+_m3_front_pts = [
+  (-CX, -CY, Z_TOP - M3_INS_D / 2 + 0.2),
+  (CX, -CY, Z_TOP - M3_INS_D / 2 + 0.2),
+  (-CX, CY, Z_TOP - M3_INS_D / 2 + 0.2),
+  (CX, CY, Z_TOP - M3_INS_D / 2 + 0.2),
+  (-EAR_X, 0, Z_TOP - M3_INS_D / 2 + 0.2),
+  (EAR_X, 0, Z_TOP - M3_INS_D / 2 + 0.2)
+]
+_m3_svc_v = cyl(M3_INS_R, 6.2, segs=36, axis=y)
+_m3_svc_pts = [(-SVC_M3_X, -EXT_WAIST_Y + SVC_REC_D + 2.9, SVC_Z), (SVC_M3_X, -EXT_WAIST_Y + SVC_REC_D + 2.9, SVC_Z)]
+_m3_clip_v = cyl(M3_INS_R, 5.0, segs=36)
+_m3_clip_pts = [(0, -CLIP_M3_DY, -CLIP_PAD_Z + 2.3), (0, CLIP_M3_DY, -CLIP_PAD_Z + 2.3)]
+
+cuerpo = _body_shell
+  | add(_guard_ring)
+  | cut(_guard_drain)
+  | add(_rear_pad)
+  | add(_rear_key)
+  | cut(_cav)
+  | add(_pad_sup, at=_pad_pts)
+  | add(_svc_in_boss, at=[(-SVC_M3_X, -INT_HH - 0.1, SVC_Z), (SVC_M3_X, -INT_HH - 0.1, SVC_Z)])
+  | add(_erm_boss)
+  | cut(_erm_hole)
+  | cut(_main_oring)
+  | cut(_btn_bore)
+  | cut(_btn_in_pocket)
+  | cut(_sma_dhole)
+  | cut(_sma_in_pocket)
+  | cut(_pg7_bore)
+  | cut(_pg7_in_pocket)
+  | cut(_svc_recess)
+  | cut(_svc_oring)
+  | cut(_usbc_cut)
+  | cut(_rst_cut)
+  | cut(_d37_cut)
+  | cut(_txt_nodo)
+  | cut(_txt_infra)
+  | cut(_m3_ins_v, at=_m3_front_pts)
+  | cut(_m3_svc_v, at=_m3_svc_pts)
+  | cut(_m3_clip_v, at=_m3_clip_pts)
+  | mat("charcoal_body", color=(0.20, 0.22, 0.25), metallic=0.0, roughness=0.65)
+
+_lid_recess = box(42.0, 68.0, 1.0, at=(0, 2.0, Z_LID_TOP - 0.1))
+  | bevel(vertical, 4.5, segs=4)
+_lp_boss = box(5.0, 5.0, 7.2, at=(LP_X, LP_Y, 26.5)) | bevel(vertical, 0.8, segs=2)
+_lp_bore = box(LP_SQ, LP_SQ, 16.0, at=(LP_X, LP_Y, 28.0))
+_lid_clr_v = cyl(M3_CLR_R, LID_T + 2.0, segs=36)
+_lid_cb_v = cyl(M3_CB_R, M3_CB_D + 0.5, segs=36)
+_lid_clr_pts = [
+  (-CX, -CY, Z_TOP + LID_T / 2), (CX, -CY, Z_TOP + LID_T / 2),
+  (-CX, CY, Z_TOP + LID_T / 2), (CX, CY, Z_TOP + LID_T / 2),
+  (-EAR_X, 0, Z_TOP + LID_T / 2), (EAR_X, 0, Z_TOP + LID_T / 2)
+]
+_lid_cb_pts = [
+  (-CX, -CY, Z_LID_TOP - M3_CB_D / 2 + 0.25), (CX, -CY, Z_LID_TOP - M3_CB_D / 2 + 0.25),
+  (-CX, CY, Z_LID_TOP - M3_CB_D / 2 + 0.25), (CX, CY, Z_LID_TOP - M3_CB_D / 2 + 0.25),
+  (-EAR_X, 0, Z_LID_TOP - M3_CB_D / 2 + 0.25), (EAR_X, 0, Z_LID_TOP - M3_CB_D / 2 + 0.25)
+]
+
+tapa_frontal = _lid_shell
+  | cut(_lid_recess)
+  | add(_lp_boss)
+  | cut(_lp_bore)
+  | cut(_lid_clr_v, at=_lid_clr_pts)
+  | cut(_lid_cb_v, at=_lid_cb_pts)
+  | mat("smoked_lid", color=(0.35, 0.42, 0.48), metallic=0.05, roughness=0.25, alpha=0.28)
+
+_svc_lid_base = box(47.2, 16.2, 3.6, z0=0.0)
+  | bevel(vertical, 2.4, segs=4)
+  | bevel(top_rim, 0.5, segs=2)
+  | rot(-90, 0, 0)
+  | move(0, -EXT_WAIST_Y + 0.2, SVC_Z)
+_svc_clr_v = cyl(M3_CLR_R, 6.0, segs=36, axis=y)
+_svc_cb_v = cyl(M3_CB_R, 2.2, segs=36, axis=y)
+
+tapa_servicio = _svc_lid_base
+  | cut(_svc_clr_v, at=[(-SVC_M3_X, -EXT_WAIST_Y + 2.0, SVC_Z), (SVC_M3_X, -EXT_WAIST_Y + 2.0, SVC_Z)])
+  | cut(_svc_cb_v, at=[(-SVC_M3_X, -EXT_WAIST_Y + 0.9, SVC_Z), (SVC_M3_X, -EXT_WAIST_Y + 0.9, SVC_Z)])
+  | mat("gunmetal_svc", color=(0.35, 0.38, 0.42), metallic=0.05, roughness=0.52, alpha=0.45)
+
+_tray_main = box(39.8, 82.0, TRAY_T, z0=TRAY_Z0)
+  | bevel(vertical, 4.5, segs=6)
+  | move(0, -1.0, 0)
+_tray_wire_notch = box(4.5, 10.0, TRAY_T + 2.0, at=(19.2, -32.0, TRAY_Z0 + TRAY_T / 2))
+_tray_sensor_recess = box(29.0, 29.0, 1.1, at=(1.5, -9.5, TRAY_Z0 + TRAY_T - 0.35))
+_standoff = cyl(3.0, PCB_Z0 - (TRAY_Z0 + TRAY_T) + 0.4, segs=32, z0=TRAY_Z0 + TRAY_T - 0.4)
+_m25_bore = cyl(1.6, 5.0, segs=32, z0=PCB_Z0 - 4.6)
+_pcb_pts = [(-8.5, -37.0, 0), (13.5, -37.0, 0), (-8.5, 15.0, 0), (15.5, 17.0, 0)]
+_drv_walls = box(21.0, 21.0, 3.2, at=(7.5, 30.0, TRAY_Z0 + TRAY_T + 1.4))
+  | cut(box(18.4, 18.4, 5.0, at=(7.5, 30.0, TRAY_Z0 + TRAY_T + 2.0)))
+
+bandeja_pcb = _tray_main
+  | cut(_tray_wire_notch)
+  | cut(_tray_sensor_recess)
+  | add(_standoff, at=_pcb_pts)
+  | add(_drv_walls)
+  | cut(_m25_bore, at=_pcb_pts)
+  | mat("tray_slate", color=(0.42, 0.47, 0.54), metallic=0.05, roughness=0.45)
+
+_clip_plate = box(26.0, 40.0, 4.0, at=(0, 0, -CLIP_PAD_Z - 2.0)) | bevel(vertical, 3.0, segs=4)
+_clip_key_cut = box(14.5, 8.5, 2.5, at=(0, 0, -CLIP_PAD_Z - 0.8))
+_clip_bridge = box(26.0, 10.0, CLIP_GAP + 4.2, at=(0, 15.0, -CLIP_PAD_Z - 4.0 - (CLIP_GAP + 4.2) / 2 + 0.4))
+_clip_arm = box(26.0, 44.0, 4.2, at=(0, -2.0, -CLIP_PAD_Z - 4.0 - CLIP_GAP - 2.1)) | bevel(vertical, 3.0, segs=4)
+_clip_barb = box(26.0, 5.0, 2.8, at=(0, -20.0, -CLIP_PAD_Z - 4.0 - CLIP_GAP + 1.0)) | bevel(all, 0.8)
+_clip_lip = box(26.0, 6.5, 4.0) | bevel(vertical, 2.0, segs=2) | rot(26, 0, 0) | move(0, -24.2, -CLIP_PAD_Z - 4.0 - CLIP_GAP - 3.1)
+_clip_clr_v = cyl(M3_CLR_R, 12.0, segs=36)
+_clip_cb_v = cyl(M3_CB_R, 3.0, segs=36)
+
+clip_trasero = _clip_plate
+  | add(_clip_bridge)
+  | add(_clip_arm)
+  | add(_clip_barb)
+  | add(_clip_lip)
+  | cut(_clip_key_cut)
+  | cut(_clip_clr_v, at=[(0, -CLIP_M3_DY, -CLIP_PAD_Z - 2.0), (0, CLIP_M3_DY, -CLIP_PAD_Z - 2.0)])
+  | cut(_clip_cb_v, at=[(0, -CLIP_M3_DY, -CLIP_PAD_Z - 3.5), (0, CLIP_M3_DY, -CLIP_PAD_Z - 3.5)])
+  | mat("clip_graphite", color=(0.30, 0.33, 0.36), metallic=0.05, roughness=0.55)
+
+# === 3. ELECTRONICA INTERNA Y EXTERNA v4 ===
+_pcb_m25_cut = cyl(1.35, 3.0, segs=24)
+pcb_rak19007 = box(30.0, 60.0, 1.05, at=(2.5, -11.0, PCB_Z0 + 0.525))
+  | bevel(vertical, 1.2, segs=2)
+  | cut(_pcb_m25_cut, at=[(-8.5, -37.0, PCB_Z0 + 0.5), (13.5, -37.0, PCB_Z0 + 0.5), (-8.5, 15.0, PCB_Z0 + 0.5), (15.5, 17.0, PCB_Z0 + 0.5)])
+  | mat("pcb_green", color=(0.08, 0.42, 0.22), metallic=0.1, roughness=0.45)
+
+con_usbc = box(8.94, 7.8, 3.2, at=(5.82, -37.9, PCB_Z0 + 1.05 + 1.6))
+  | bevel(vertical, 1.0, segs=2)
+  | mat("silver_metal", color=(0.76, 0.78, 0.82), metallic=0.88, roughness=0.25)
+
+con_jst_ph2 = box(6.0, 4.5, 4.5, at=(14.30, -31.94, PCB_Z0 + 1.05 + 2.25))
+  | mat("jst_white", color=(0.90, 0.90, 0.88), metallic=0.0, roughness=0.45)
+
+sw_reset = box(4.5, 3.5, 1.7, at=(-2.18, -39.13, PCB_Z0 + 1.05 + 0.85))
+  | mat("reset_btn", color=(0.68, 0.70, 0.74), metallic=0.6, roughness=0.35)
+
+led1_verde = box(1.6, 0.8, 0.6, at=(-10.34, -40.40, PCB_Z0 + 1.05 + 0.3))
+  | mat("led_green", color=(0.1, 0.95, 0.3), emissive=(0.1, 0.95, 0.3), emissive_strength=2.0)
+
+led2_azul = box(1.6, 0.8, 0.6, at=(-6.66, -40.40, PCB_Z0 + 1.05 + 0.3))
+  | mat("led_blue", color=(0.15, 0.55, 1.0), emissive=(0.15, 0.55, 1.0), emissive_strength=2.0)
+
+hdr_j11_j12 = box(3.0, 20.0, 6.0, at=(15.70, 3.20, PCB_Z0 + 1.05 + 3.0))
+  | mat("header_blk", color=(0.12, 0.12, 0.14), metallic=0.1, roughness=0.55)
+
+_core_pcb = box(26.0, 20.0, 1.0, at=(0.5, 7.0, PCB_Z0 + 1.05 + 1.35))
+_core_shield = box(16.0, 14.0, 3.2, at=(-0.5, 7.0, PCB_Z0 + 1.05 + 1.85 + 1.6))
+mod_rak4631 = _core_pcb
+  | add(_core_shield)
+  | mat("rak_shield", color=(0.66, 0.70, 0.74), metallic=0.75, roughness=0.30)
+
+mod_rak1901 = box(10.0, 10.0, 3.0, at=(2.3, -9.3, PCB_Z0 + 1.05 + 0.85 + 1.5))
+  | mat("sensor_blue", color=(0.12, 0.34, 0.64), metallic=0.1, roughness=0.45)
+
+mod_rak12501 = box(23.0, 10.0, 3.0, at=(3.5, -16.9, PCB_Z0 - 0.45 - 1.5))
+  | mat("gnss_purple", color=(0.24, 0.28, 0.56), metallic=0.15, roughness=0.42)
+
+mod_rak1904 = box(10.0, 10.0, 2.8, at=(-7.0, -1.2, PCB_Z0 - 0.45 - 1.4))
+  | mat("accel_teal", color=(0.14, 0.45, 0.48), metallic=0.1, roughness=0.45)
+
+_lipo_cell = box(34.0, 50.0, 10.0, at=(0.0, -10.0, WALL_Z + 5.2)) | bevel(vertical, 1.5, segs=2)
+_lipo_tab = box(26.0, 3.0, 8.0, at=(0.0, 16.3, WALL_Z + 5.2))
+bat_lipo_103450 = _lipo_cell
+  | add(_lipo_tab)
+  | mat("lipo_silver", color=(0.74, 0.76, 0.79), metallic=0.72, roughness=0.35)
+
+mod_drv2605l = box(18.0, 18.0, 3.5, at=(7.5, 30.0, TRAY_Z0 + TRAY_T + 0.2 + 1.75))
+  | mat("adafruit_blue", color=(0.10, 0.36, 0.78), metallic=0.1, roughness=0.42)
+
+motor_erm = cyl(5.0, 2.7, segs=36, at=(ERM_X, ERM_Y, 0), z0=WALL_Z + 0.1)
+  | mat("erm_steel", color=(0.78, 0.80, 0.83), metallic=0.9, roughness=0.22)
+
+_d37_body = box(9.0, 4.0, 4.0, at=(-9.5, -47.0, SVC_Z))
+_d37_knob = box(2.5, 2.5, 2.2, at=(-11.2, -49.5, SVC_Z))
+switch_d37 = _d37_body
+  | add(_d37_knob)
+  | mat("switch_amber", color=(0.82, 0.56, 0.14), metallic=0.1, roughness=0.45)
+
+_btn_bezel = cyl(9.0, 2.4, segs=48, axis=x, at=(-EXT_WAIST_X - 1.25, BTN_Y, BTN_Z))
+_btn_barrel = cyl(7.8, 11.0, segs=36, axis=x, at=(-EXT_WAIST_X + 4.3, BTN_Y, BTN_Z))
+_btn_nut = cyl(10.0, 3.2, segs=6, axis=x, at=(-EXT_WAIST_X + 0.7 + 3.5 + 1.65, BTN_Y, BTN_Z))
+_btn_rear = cyl(6.8, 8.0, segs=32, axis=x, at=(-EXT_WAIST_X + 13.5, BTN_Y, BTN_Z))
+btn_mayday_16mm = _btn_bezel
+  | add(_btn_barrel)
+  | add(_btn_nut)
+  | add(_btn_rear)
+  | mat("btn_ox_black", color=(0.12, 0.12, 0.14), metallic=0.7, roughness=0.32)
+
+btn_mayday_led = pipe(6.8, 5.2, 0.5, segs=48, z0=0)
+  | rot(0, -90, 0)
+  | move(-EXT_WAIST_X - 2.45, BTN_Y, BTN_Z)
+  | mat("btn_red_ring", color=(1.0, 0.12, 0.10), emissive=(1.0, 0.12, 0.10), emissive_strength=2.5)
+
+_sma_in_nut = cyl(5.5, 3.0, segs=6, axis=y, at=(SMA_X, INT_HH + 2.6, Z_PORT))
+_sma_th_cyl = cyl(3.1, 16.0, segs=32, axis=y, at=(SMA_X, EXT_WAIST_Y - 1.2, Z_PORT))
+_sma_th_box = box(5.7, 18.0, 8.0, at=(SMA_X - (3.1 - 5.7 / 2), EXT_WAIST_Y - 1.2, Z_PORT))
+_sma_thread = _sma_th_cyl | intersect(_sma_th_box)
+_sma_out_nut = cyl(5.5, 3.2, segs=6, axis=y, at=(SMA_X, EXT_WAIST_Y + 1.6, Z_PORT))
+con_sma_lora = _sma_in_nut
+  | add(_sma_thread)
+  | add(_sma_out_nut)
+  | mat("sma_brass", color=(0.82, 0.66, 0.28), metallic=0.92, roughness=0.24)
+
+ant_lora_whip = cyl(4.2, 42.0, segs=32, z0=0)
+  | bevel(top_rim, 1.5, segs=2)
+  | rot(-90, 0, 0)
+  | move(SMA_X, EXT_WAIST_Y + 7.5, Z_PORT)
+  | mat("ant_rubber", color=(0.14, 0.14, 0.16), metallic=0.0, roughness=0.70)
+
+_pg7_in_nut = cyl(8.8, 4.0, segs=6, axis=y, at=(PG7_X, INT_HH + 2.4, Z_PORT))
+_pg7_body = cyl(6.0, 17.0, segs=32, axis=y, at=(PG7_X, EXT_WAIST_Y + 0.5, Z_PORT))
+_pg7_cap = cyl(8.5, 8.0, segs=6, axis=y, at=(PG7_X, EXT_WAIST_Y + 11.0, Z_PORT))
+_pg7_cable = cyl(1.5, 24.0, segs=24, axis=y, at=(PG7_X, EXT_WAIST_Y + 24.0, Z_PORT))
+con_pg7_gnss = _pg7_in_nut
+  | add(_pg7_body)
+  | add(_pg7_cap)
+  | add(_pg7_cable)
+  | mat("pg7_nylon", color=(0.16, 0.17, 0.19), metallic=0.0, roughness=0.55)
+
+ant_ble_interna = box(0.6, 28.0, 7.0, at=(INT_HW - 0.6, 2.0, 21.5))
+  | mat("ble_copper", color=(0.80, 0.48, 0.18), metallic=0.65, roughness=0.35)
+
+lightpipe_acrilico = box(3.0, 3.0, 12.2, at=(LP_X, LP_Y, 26.6))
+  | mat("acrylic_clear", color=(0.82, 0.94, 1.0), transmission=0.85, ior=1.49, roughness=0.10)
