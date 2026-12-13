@@ -64,7 +64,7 @@
   let tZona = $state('');
   let modoSombra = $state(true);
   let abriendo = $state(false);
-  const puedeAbrir = $derived(nombre.trim() !== '' && tZona !== '' && !abriendo);
+  const puedeAbrir = $derived(tZona !== '' && !abriendo);
 
   function mensajeError(e: unknown): string {
     if (!(e instanceof ErrorApi)) return 'No se pudo contactar al servidor local.';
@@ -134,7 +134,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="incidente-abierto">
           <div>
             <div class="text-xs font-semibold text-secundario mb-1">Incidente abierto a las {horaServidor(inc.inicio)}</div>
-            <div class="font-bold text-primario">{inc.nombre}</div>
+            <div class="font-bold text-primario">{inc.nombre || 'Pendiente de asignar nombre'}</div>
             <div class="text-xs text-secundario capitalize">{inc.tipo_incidente}</div>
           </div>
           <div>
@@ -149,8 +149,8 @@
       {:else}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-secundario mb-1" for="inc-nombre">Nombre / Sector del incidente</label>
-            <input id="inc-nombre" type="text" class="campo" bind:value={nombre} placeholder="Ej. Forestal · Sector cerro norte" autocomplete="off" />
+            <label class="block text-xs font-semibold text-secundario mb-1" for="inc-nombre">Nombre / Sector del incidente (opcional)</label>
+            <input id="inc-nombre" type="text" class="campo" bind:value={nombre} placeholder="Puedes asignarlo una vez en el mapa" autocomplete="off" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-secundario mb-1" for="inc-tipo">Tipo</label>

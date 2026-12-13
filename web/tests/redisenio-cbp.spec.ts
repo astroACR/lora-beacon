@@ -1,33 +1,27 @@
 import { expect, test } from './servidor';
 
 test.describe('Rediseño operativo CBP Peñaflor', () => {
-  test('Panel 1: switch Compañía/Cuadrilla, toggle de etiquetas y hover tarjeta en mapa', async ({ page, demo }) => {
+  test('Mapa: listas laterales simultáneas y controles fuera del lienzo', async ({ page, demo }) => {
     await page.goto(demo.url);
     await page.getByTestId('perfil-ci').click();
     await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
 
-    // Switch [ Por Compañía | Por Cuadrilla ] por defecto en Por Compañía
-    await expect(page.getByTestId('tab-por-compania')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('lista-companias')).toBeVisible();
+    await expect(page.getByTestId('lista-cuadrillas-mapa')).toBeVisible();
     await expect(page.getByTestId('grupo-compania').first()).toBeVisible();
-
-    // Cambiar a Por Cuadrilla y volver a Por Compañía
-    await page.getByTestId('tab-por-cuadrilla').click();
-    await expect(page.getByTestId('tab-por-cuadrilla')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('grupo-cuadrilla').first()).toBeVisible();
 
-    await page.getByTestId('tab-por-compania').click();
-    await expect(page.getByTestId('tab-por-compania')).toHaveAttribute('aria-selected', 'true');
-
-    // Toggle de etiquetas en el mapa
+    // Los controles quedan en la columna izquierda y el mapa no recibe paneles superpuestos.
     const btnEtq = page.getByTestId('toggle-etiquetas-mapa');
     await expect(btnEtq).toHaveText('Etiquetas: OFF');
+    await expect(page.getByTestId('mapa').getByTestId('selector-incidente')).toHaveCount(0);
+    await expect(page.getByTestId('mapa').getByTestId('controles-mapa')).toHaveCount(0);
+    await expect(page.getByTestId('mapa').getByTestId('hover-tarjeta-nodo')).toHaveCount(0);
     await btnEtq.click();
     await expect(btnEtq).toHaveText('Etiquetas: ON');
-
-    // Hover sobre un marcador no oficial muestra su tarjeta flotante
-    const marcador = page.locator('[data-marcador^="bombero:"]').first();
-    await marcador.hover();
-    await expect(page.getByTestId('hover-tarjeta-nodo')).toBeVisible();
+    const cajaMapa = (await page.getByTestId('mapa').boundingBox())!;
+    const cajaBoton = (await btnEtq.boundingBox())!;
+    expect(cajaBoton.x + cajaBoton.width).toBeLessThanOrEqual(cajaMapa.x);
   });
 
   test('Panel 2 (Panel Personal): sin tag ERA, creación inline de cuadrillas sin modal y edición inline', async ({ page, demo }) => {
@@ -82,8 +76,7 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
     await page.getByTestId('toggle-simulador').click();
     await expect(page.getByTestId('barra-simulador')).toBeVisible();
 
-    // Lista de personal en mapa: barra vertical de compañía en modo Por Cuadrilla
-    await page.getByTestId('tab-por-cuadrilla').click();
+    // La lista por cuadrilla mantiene la identificación visual de compañía.
     await expect(page.getByTestId('barra-compania').first()).toBeVisible();
   });
 
@@ -129,13 +122,20 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
     await page.goto('/');
     await page.getByTestId('perfil-ci').click();
     await expect(page.getByTestId('pantalla-enlace')).toBeVisible();
+    const onboarding = page.getByRole('dialog', { name: 'Configurar Cuerpo de Bomberos' });
+    if (await onboarding.isVisible()) await onboarding.getByRole('button', { name: 'Cerrar' }).first().click();
 
-    await page.locator('#inc-nombre').fill('Forestal Peñaflor E2E');
     await page.locator('#inc-tzona').selectOption({ index: 1 });
     await page.getByTestId('abrir-incidente').click();
 
     await expect(page.getByTestId('iniciar-operativa')).toBeEnabled();
     await page.getByTestId('iniciar-operativa').click();
     await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+    await expect(page.getByTestId('form-nombre-incidente')).toBeVisible();
+    await expect(page.getByTestId('duracion-incidente')).toBeVisible();
+    await page.getByLabel('Nombre del incidente · pendiente').fill('Forestal Peñaflor E2E');
+    await page.getByTestId('guardar-nombre-incidente').click();
+    await expect(page.getByTestId('nombre-incidente')).toHaveText('Forestal Peñaflor E2E');
+    await expect(page.getByTestId('form-nombre-incidente')).toHaveCount(0);
   });
 });

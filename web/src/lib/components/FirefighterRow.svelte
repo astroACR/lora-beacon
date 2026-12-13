@@ -1,6 +1,5 @@
 <script lang="ts">
-  // Fila compacta (handoff-ui.md): ícono por forma, código oficial o ★ líder, nombre (o Nodo sin
-  // caracterizar), primera especialidad, insignia de estado, último contacto y tiempo desplegado.
+  // Fila compacta (handoff-ui.md): estado, identificación, alertas bajo el nombre y tiempos.
   import type { Bombero } from '../api/tipos';
   import { duracion, edad } from '../formato';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
@@ -22,11 +21,12 @@
   const espBadges = $derived(
     (b.especialidades ?? []).slice(0, 2).map((nombre) => ({ nombre, abrev: abrevEsp.get(nombre) ?? nombre })),
   );
+  const hayAlertas = $derived(b.estado !== 'ok' || b.insignias.length > 0 || b.alerta_t_zona);
 </script>
 
 <button
   type="button"
-  class="fila-bombero w-full min-h-[30px] px-3 py-0.5 flex items-center justify-between gap-2 border-b border-suave/40 text-left cursor-pointer select-none {enMayday
+  class="fila-bombero w-full min-h-[30px] px-3 py-1 flex items-center justify-between gap-2 border-b border-suave/40 text-left cursor-pointer select-none {enMayday
     ? 'bg-mayday-fondo'
     : ''} {enfocado ? 'ring-2 ring-inset ring-accion' : ''}"
   onclick={onenfocar}
@@ -35,54 +35,65 @@
   data-caracterizado={b.caracterizado}
   aria-label="{b.caracterizado ? b.nombre : `Nodo ${b.dispositivo_id} sin caracterizar`}, {b.estado}"
 >
-  <span class="flex items-center gap-1.5 min-w-0">
-    <StatusIcon estado={b.estado} />
-    {#if mostrarCompania}
-      <span
-        class="w-1 h-4 rounded-full shrink-0"
-        style="background-color: {b.compania_color ?? 'var(--color-borde-suave)'}"
-        title={b.compania_nombre ?? 'Sin compañía'}
-        data-testid="barra-compania"
-      ></span>
-    {/if}
-    {#if b.lider}<span class="text-xs font-bold text-primario shrink-0" title="Líder de cuadrilla">★</span>{/if}
-    {#if b.codigo_oficial}
-      <span
-        class="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-superficie-alt border border-fuerte/50 text-primario shrink-0"
-        title="{b.rango ?? 'Oficial'} ({b.compania_nombre_corto ?? ''})"
-        data-testid="codigo-oficial"
-      >
-        {b.codigo_oficial}
-      </span>
-    {/if}
-    {#if b.caracterizado}
-      <span class="text-[13.5px] truncate {enMayday ? 'font-bold text-mayday-texto' : 'font-medium text-primario'}">
-        {b.nombre}
-      </span>
-      {#if b.dispositivo_id}
-        <span class="text-[10.5px] font-mono text-secundario shrink-0" data-testid="baliza-id">#{b.dispositivo_id}</span>
+  <span class="flex min-w-0 flex-1 items-start gap-1.5">
+    <span class="flex shrink-0 items-center gap-1.5 pt-0.5">
+      <StatusIcon estado={b.estado} />
+      {#if mostrarCompania}
+        <span
+          class="w-1 h-4 rounded-full shrink-0"
+          style="background-color: {b.compania_color ?? 'var(--color-borde-suave)'}"
+          title={b.compania_nombre ?? 'Sin compañía'}
+          data-testid="barra-compania"
+        ></span>
       {/if}
-    {:else}
-      <span class="text-[13px] truncate italic text-secundario">
-        Nodo <strong class="not-italic font-mono text-primario">{b.dispositivo_id}</strong> · Sin caracterizar
+      {#if b.lider}<span class="text-xs font-bold text-primario shrink-0" title="Líder de cuadrilla">★</span>{/if}
+      {#if b.codigo_oficial}
+        <span
+          class="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-superficie-alt border border-fuerte/50 text-primario shrink-0"
+          title="{b.rango ?? 'Oficial'} ({b.compania_nombre_corto ?? ''})"
+          data-testid="codigo-oficial"
+        >
+          {b.codigo_oficial}
+        </span>
+      {/if}
+    </span>
+    <span class="flex min-w-0 flex-1 flex-col items-start">
+      <span class="flex min-w-0 max-w-full items-center gap-1.5">
+        {#if b.caracterizado}
+          <span class="text-[13.5px] truncate {enMayday ? 'font-bold text-mayday-texto' : 'font-medium text-primario'}">
+            {b.nombre}
+          </span>
+          {#if b.dispositivo_id}
+            <span class="text-[10.5px] font-mono text-secundario shrink-0" data-testid="baliza-id">#{b.dispositivo_id}</span>
+          {/if}
+        {:else}
+          <span class="text-[13px] truncate italic text-secundario">
+            Nodo <strong class="not-italic font-mono text-primario">{b.dispositivo_id}</strong> · Sin caracterizar
+          </span>
+        {/if}
+        {#each espBadges as esp (esp.nombre)}
+          <span
+            class="hidden sm:inline-block px-1 py-0.2 rounded text-[10px] font-bold bg-superficie-alt text-secundario border border-suave/70 whitespace-nowrap shrink-0"
+            title={esp.nombre}
+            data-testid="badge-especialidad"
+          >
+            {esp.abrev}
+          </span>
+        {/each}
       </span>
-    {/if}
-    {#each espBadges as esp (esp.nombre)}
-      <span
-        class="hidden sm:inline-block px-1 py-0.2 rounded text-[10px] font-bold bg-superficie-alt text-secundario border border-suave/70 whitespace-nowrap shrink-0"
-        title={esp.nombre}
-        data-testid="badge-especialidad"
-      >
-        {esp.abrev}
-      </span>
-    {/each}
+      {#if hayAlertas}
+        <span class="mt-0.5 flex max-w-full flex-wrap items-center gap-1 leading-none" data-testid="alertas-integrante">
+          {#if b.estado !== 'ok'}<StatusBadge estado={b.estado} bat={b.bat_pct} temp={b.temp_c} secundaria />{/if}
+          {#each b.insignias as i (i)}<StatusBadge estado={i} bat={b.bat_pct} temp={b.temp_c} secundaria />{/each}
+          {#if b.alerta_t_zona}
+            <span class="rounded border border-alerta bg-alerta-fondo px-1.5 text-[10px] font-semibold leading-[14px] text-alerta-texto">Rotar</span>
+          {/if}
+        </span>
+      {/if}
+    </span>
   </span>
 
   <span class="flex items-center gap-2 shrink-0">
-    <span class="flex items-center gap-1">
-      <StatusBadge estado={b.estado} bat={b.bat_pct} temp={b.temp_c} />
-      {#each b.insignias as i (i)}<StatusBadge estado={i} bat={b.bat_pct} temp={b.temp_c} secundaria />{/each}
-    </span>
     <span class="text-[12.5px] text-secundario w-10 text-right tabular-nums" title="Último contacto" data-testid="ultimo-contacto">
       {edad(contacto)}
     </span>

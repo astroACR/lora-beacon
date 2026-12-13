@@ -136,7 +136,7 @@
 
 {#if entidad}
   {@const e = entidad}
-  <div class="relative bg-superficie border border-suave rounded-xl p-3 shadow-lg w-80 text-xs max-h-[56vh] overflow-y-auto" data-testid="tarjeta-inspeccion">
+  <div class="relative w-full max-w-full bg-superficie border border-suave rounded-xl p-3 shadow-lg text-xs max-h-[56vh] overflow-y-auto" data-testid="tarjeta-inspeccion">
     <div class="flex items-center justify-between gap-2 mb-1">
       <div class="flex items-center gap-2 min-w-0">
         {#if e.tipo === 'bombero' && e.compania_color}

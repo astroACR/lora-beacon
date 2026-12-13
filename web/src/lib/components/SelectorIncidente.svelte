@@ -1,13 +1,17 @@
 <script lang="ts">
-  // Selectores de T_rastro y T_zona sobre el mapa (maqueta: "Rastro" y "Rotación"). Los cambia
-  // cualquier perfil durante el incidente y quedan en la bitácora con hora y perfil (PATCH). El
-  // servidor recalcula la alerta de T_zona (D56) y el mapa vuelve a pedir los rastros de la ventana
-  // nueva (SIS-UBI-03).
+  // Selectores de T_rastro y T_zona (maqueta: "Rastro" y "Rotación"). Los cambia cualquier perfil
+  // durante el incidente y quedan en la bitácora con hora y perfil (PATCH).
   import { operar, textoError } from '../acciones';
   import { horasMin } from '../formato';
   import { servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
   import { incidente } from '../vista';
+
+  interface Props {
+    mostrarRastro?: boolean;
+    mostrarRotacion?: boolean;
+  }
+  let { mostrarRastro = true, mostrarRotacion = true }: Props = $props();
 
   const inc = $derived(incidente(servidor.entidades));
   const rastros = $derived(servidor.parametros?.t_rastro_opciones ?? []);
@@ -36,34 +40,38 @@
 </script>
 
 {#if inc}
-  <div class="ctrl-mapa px-2.5 py-1 flex items-center gap-1.5 text-xs" data-testid="selector-incidente">
-    <span class="font-semibold text-secundario" title="Recorrido visible en el mapa">Rastro:</span>
-    {#each rastros as r (r)}
-      <button
-        type="button"
-        class="h-7 px-2 rounded-md font-semibold cursor-pointer {inc.t_rastro === r ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
+  <div class="ctrl-mapa flex items-center gap-1.5 px-2.5 py-1 text-xs" data-testid={mostrarRastro ? 'selector-rastro' : 'selector-rotacion'}>
+    {#if mostrarRastro}
+      <span class="font-semibold text-secundario" title="Recorrido visible en el mapa">Rastro:</span>
+      {#each rastros as r (r)}
+        <button
+          type="button"
+          class="h-7 rounded-md px-2 font-semibold cursor-pointer {inc.t_rastro === r ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
+          disabled={enviando}
+          aria-pressed={inc.t_rastro === r}
+          onclick={() => inc.t_rastro !== r && cambiar({ t_rastro: r }, `Rastro visible: ${textoRastro(r)}`)}
+          data-testid="rastro-{r}"
+        >
+          {textoRastro(r)}
+        </button>
+      {/each}
+    {/if}
+    {#if mostrarRastro && mostrarRotacion}<span class="mx-0.5 text-suave" aria-hidden="true">|</span>{/if}
+    {#if mostrarRotacion}
+      <label class="font-semibold text-secundario" for="sel-tzona" title="Alerta de tiempo en zona">Rotación:</label>
+      <select
+        id="sel-tzona"
+        class="h-7 rounded-md border border-suave bg-superficie-alt px-1.5 font-semibold text-secundario hover:text-primario cursor-pointer"
+        value={String(inc.t_zona_min)}
         disabled={enviando}
-        aria-pressed={inc.t_rastro === r}
-        onclick={() => inc.t_rastro !== r && cambiar({ t_rastro: r }, `Rastro visible: ${textoRastro(r)}`)}
-        data-testid="rastro-{r}"
+        onchange={(e) => {
+          const m = Number(e.currentTarget.value);
+          void cambiar({ t_zona_min: m }, `Alerta de rotación: ${horasMin(m)}`);
+        }}
+        data-testid="sel-tzona"
       >
-        {textoRastro(r)}
-      </button>
-    {/each}
-    <span class="text-suave mx-0.5" aria-hidden="true">|</span>
-    <label class="font-semibold text-secundario" for="sel-tzona" title="Alerta de tiempo en zona">Rotación:</label>
-    <select
-      id="sel-tzona"
-      class="h-7 bg-superficie-alt text-secundario hover:text-primario font-semibold rounded-md px-1.5 border border-suave cursor-pointer"
-      value={String(inc.t_zona_min)}
-      disabled={enviando}
-      onchange={(e) => {
-        const m = Number(e.currentTarget.value);
-        void cambiar({ t_zona_min: m }, `Alerta de rotación: ${horasMin(m)}`);
-      }}
-      data-testid="sel-tzona"
-    >
-      {#each zonas as m (m)}<option value={String(m)}>{horasMin(m)}</option>{/each}
-    </select>
+        {#each zonas as m (m)}<option value={String(m)}>{horasMin(m)}</option>{/each}
+      </select>
+    {/if}
   </div>
 {/if}

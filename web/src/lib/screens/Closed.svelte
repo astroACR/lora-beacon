@@ -156,7 +156,7 @@
     indice = idx === -1 ? repro.cuadros.length - 1 : idx;
   }
 
-  const nombreIncidente = $derived(resumen?.incidente.nombre ?? repro?.incidente.nombre ?? `Incidente #${incidenteId}`);
+  const nombreIncidente = $derived(resumen?.incidente.nombre || repro?.incidente.nombre || `Incidente #${incidenteId}`);
   const modoSombra = $derived(resumen?.incidente.modo_sombra ?? repro?.incidente.modo_sombra ?? false);
 </script>
 

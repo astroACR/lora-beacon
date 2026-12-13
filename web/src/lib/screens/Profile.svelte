@@ -72,7 +72,7 @@
           </p>
         {:else if inc}
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-bold text-sm text-primario">Incidente abierto: {inc.nombre}</span>
+            <span class="font-bold text-sm text-primario">Incidente abierto: {inc.nombre || 'Pendiente de asignar nombre'}</span>
             <span class="text-xs text-secundario">desde las {horaServidor(inc.inicio)}</span>
             {#if inc.modo_sombra}<AvisoModoSombra />{/if}
           </div>

@@ -36,11 +36,11 @@
   // * Con un mapa offline de la zona (maps/, GET /api/mapas): MapLibre dibuja el mapa topográfico
   //   (OpenStreetMap, sombreado y curvas de nivel) y encima va el mismo SVG de siempre, proyectado con
   //   el mapa: grilla UTM, rastros por T_rastro y marcadores por forma (nunca solo por color).
-  // * Si la zona trae imagen satelital (D87), el selector "Mapa / Satélite" la pone bajo caminos,
-  //   curvas y nombres. La elección queda guardada en el equipo, como el tema.
+  // * Si la zona trae imagen satelital (D87), el control externo "Mapa / Satélite" la pone bajo
+  //   caminos, curvas y nombres. La elección queda guardada en el equipo, como el tema.
   // * Sin mapa de la zona (o si falla al cargar): la grilla UTM sola, ajustada a las posiciones, como
   //   desde P4. Ninguno de los dos pide algo fuera de la red local.
-  // * El servidor calcula los estados; aquí solo se dibujan. Tocar un marcador abre su tarjeta.
+  // * El servidor calcula los estados; aquí solo se dibujan. Tocar un marcador enfoca su ficha externa.
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { Map as MapaLibre, type ErrorEvent as ErrorMapa } from 'maplibre-gl';
   import { untrack, type Snippet } from 'svelte';
@@ -62,13 +62,15 @@
     onenfocar: (clave: string | null) => void;
     antiguos: boolean;
     redimensionando?: boolean;
+    mostrarEtiquetas?: boolean;
     seleccionando?: boolean;
     onclicmapa?: (lat: number, lon: number) => void;
     oncancelarseleccion?: () => void;
-    superpuesto?: Snippet; // controles arriba a la izquierda (clima PM, etiquetas)
-    derecha?: Snippet; // controles arriba a la derecha (rastro y rotación)
-    notificaciones?: Snippet; // área de notificaciones apiladas sobre el diálogo (esquina inferior izquierda)
-    tarjeta?: Snippet; // tarjeta de inspección (esquina inferior izquierda)
+    limpio?: boolean;
+    superpuesto?: Snippet;
+    derecha?: Snippet;
+    notificaciones?: Snippet;
+    tarjeta?: Snippet;
   }
   let {
     marcadores,
@@ -80,9 +82,11 @@
     onenfocar,
     antiguos,
     redimensionando = false,
+    mostrarEtiquetas: etiquetasExternas,
     seleccionando = false,
     onclicmapa,
     oncancelarseleccion,
+    limpio = false,
     superpuesto,
     derecha,
     notificaciones,
@@ -91,16 +95,16 @@
 
   let ancho = $state(0);
   let alto = $state(0);
-  let mostrarEtiquetas = $state(false);
+  let etiquetasInternas = $state(false);
+  const mostrarEtiquetas = $derived(limpio ? (etiquetasExternas ?? false) : etiquetasInternas);
   let hoverClave = $state<string | null>(null);
 
   // Área de toque de cada marcador (px de radio): con guantes, más grande que la forma. Los rótulos no
   // reciben toques, para que el nombre de un vecino cercano no tape el marcador (hallazgo de P5).
   const RADIO_TOQUE = 12;
-  // Zoom máximo al encuadrar y margen alrededor de las posiciones (px): arriba quedan clima/etiquetas
-  // y los selectores; a la derecha, los botones de zoom/vista; abajo a la izquierda, notificaciones y diálogo.
+  // Zoom máximo al encuadrar y margen táctil alrededor de las posiciones (px).
   const ZOOM_ENCUADRE = 16;
-  const MARGEN_ENCUADRE_PX = { top: 64, bottom: 48, left: 48, right: 72 };
+  const MARGEN_ENCUADRE_PX = { top: 24, bottom: 24, left: 24, right: 24 };
   const ZOOM_MAXIMO = 18;
   // Puntos por línea de la grilla sobre el mapa: en Mercator una línea UTM es casi recta.
   const TRAMOS_GRILLA = 8;
@@ -177,6 +181,18 @@
   export function centrarEn(lat: number, lon: number): void {
     if (!mapa) return;
     mapa.flyTo({ center: [lon, lat], zoom: Math.max(mapa.getZoom(), 16), duration: 350 });
+  }
+
+  export function acercar(): void {
+    mapa?.zoomIn();
+  }
+
+  export function alejar(): void {
+    mapa?.zoomOut();
+  }
+
+  export function encuadrarTodos(): void {
+    encuadrar(true);
   }
 
   $effect(() => {
@@ -381,7 +397,6 @@
   const marcadorHover = $derived(
     hoverClave ? ordenados.find((m) => m.clave === hoverClave && !esOficial(m) && !esInfra(m)) ?? null : null,
   );
-
   function estiloPildoraOficial(estado: Marcador['estado']): { fondo: string; borde: string; texto: string; guion: string } {
     if (estado === 'mayday') {
       return { fondo: 'var(--color-estado-mayday-relleno)', borde: 'var(--color-fondo-superficie)', texto: 'var(--color-estado-mayday-sobre-relleno)', guion: '' };
@@ -438,7 +453,7 @@
 </script>
 
 <div
-  class="relative flex-1 min-h-[240px] m-2.5 rounded-xl border border-suave overflow-hidden flex flex-col bg-mapa-fondo"
+  class="relative flex min-h-[240px] flex-1 flex-col overflow-hidden bg-mapa-fondo {limpio ? '' : 'm-2.5 rounded-xl border border-suave'}"
   data-testid="mapa"
   data-modo={modo}
   data-zona={zonaActiva?.zona ?? ''}
@@ -592,24 +607,25 @@
       <div class="absolute inset-0 flex items-center justify-center text-sm text-secundario">Sin posiciones recibidas todavía</div>
     {/if}
 
-    <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
-      <div class="pointer-events-auto flex flex-wrap items-center gap-2">
-        {@render superpuesto?.()}
-        <button
-          type="button"
-          class="h-9 px-3 text-xs cursor-pointer {mostrarEtiquetas ? 'rounded-lg font-semibold border border-accion bg-accion text-sobre-accion shadow-sm' : 'ctrl-mapa'}"
-          aria-pressed={mostrarEtiquetas}
-          onclick={() => (mostrarEtiquetas = !mostrarEtiquetas)}
-          data-testid="toggle-etiquetas-mapa"
-        >
-          {mostrarEtiquetas ? 'Etiquetas: ON' : 'Etiquetas: OFF'}
-        </button>
+    {#if !limpio}
+      <div class="absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+          {@render superpuesto?.()}
+          <button
+            type="button"
+            class="h-9 px-3 text-xs cursor-pointer {mostrarEtiquetas ? 'rounded-lg font-semibold border border-accion bg-accion text-sobre-accion shadow-sm' : 'ctrl-mapa'}"
+            aria-pressed={mostrarEtiquetas}
+            onclick={() => (etiquetasInternas = !etiquetasInternas)}
+            data-testid="toggle-etiquetas-mapa"
+          >
+            {mostrarEtiquetas ? 'Etiquetas: ON' : 'Etiquetas: OFF'}
+          </button>
+        </div>
+        <div class="pointer-events-auto">{@render derecha?.()}</div>
       </div>
-      <div class="pointer-events-auto">{@render derecha?.()}</div>
-    </div>
+    {/if}
 
-    {#if modo === 'topografico' && listo}
-      <!-- Zoom, encuadre y vista Mapa/Satélite en esquina inferior derecha con botones consistentes. -->
+    {#if !limpio && modo === 'topografico' && listo}
       <div class="absolute bottom-3 right-3 z-10 flex flex-col items-end gap-1.5" data-testid="controles-mapa">
         {#if zonaActiva?.satelite}
           <div class="ctrl-mapa flex p-0.5 gap-0.5 text-xs" role="group" aria-label="Vista del mapa">
@@ -636,7 +652,7 @@
       </div>
     {/if}
 
-    {#if antiguos}
+    {#if antiguos && !limpio}
       <div class="datos-antiguos absolute inset-0 pointer-events-none" aria-hidden="true"></div>
     {/if}
 
@@ -648,27 +664,19 @@
         onclick={manejarClicLienzo}
         data-testid="capa-seleccion-mapa"
       ></button>
-      <div
-        class="absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-xl bg-superficie border-2 border-accion shadow-lg flex items-center gap-3 text-xs font-bold text-primario"
-        data-testid="aviso-seleccion-mapa"
-      >
-        <span>Toca un punto del mapa para fijar la posición</span>
-        {#if oncancelarseleccion}
-          <button
-            type="button"
-            class="px-2.5 py-1 rounded-md border border-fuerte bg-superficie-alt cursor-pointer"
-            onclick={(e) => {
-              e.stopPropagation();
-              oncancelarseleccion();
-            }}
-          >
-            Cancelar
-          </button>
-        {/if}
-      </div>
+      {#if !limpio}
+        <div class="absolute top-14 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border-2 border-accion bg-superficie px-3 py-2 text-xs font-bold text-primario shadow-lg" data-testid="aviso-seleccion-mapa">
+          <span>Toca un punto del mapa para fijar la posición</span>
+          {#if oncancelarseleccion}
+            <button type="button" class="rounded-md border border-fuerte bg-superficie-alt px-2.5 py-1" onclick={(e) => { e.stopPropagation(); oncancelarseleccion?.(); }}>
+              Cancelar
+            </button>
+          {/if}
+        </div>
+      {/if}
     {/if}
 
-    {#if proyeccion && marcadorHover}
+    {#if !limpio && proyeccion && marcadorHover}
       {@const [hx, hy] = proyeccion.marcador(marcadorHover)}
       <div
         class="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg bg-superficie border border-fuerte shadow-md text-[11px] leading-tight whitespace-nowrap"
@@ -680,9 +688,7 @@
             <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {marcadorHover.companiaColor}"></span>
           {/if}
           <span class="font-mono">Nodo {marcadorHover.dispositivoId ?? marcadorHover.etiqueta}</span>
-          {#if marcadorHover.companiaNombre}
-            <span class="text-secundario font-normal">· {marcadorHover.companiaNombre}</span>
-          {/if}
+          {#if marcadorHover.companiaNombre}<span class="text-secundario font-normal">· {marcadorHover.companiaNombre}</span>{/if}
         </div>
         <div class="text-secundario {marcadorHover.caracterizado ? 'font-medium text-primario' : 'italic'}">
           {marcadorHover.caracterizado ? marcadorHover.nombre : 'Sin caracterizar'}
@@ -690,19 +696,17 @@
       </div>
     {/if}
 
-    <!-- Esquina inferior izquierda: área de notificaciones apilada sobre el box de diálogo de nodo/cuadrilla -->
-    <div
-      class="absolute bottom-3 left-3 z-20 flex flex-col items-start gap-2 pointer-events-none max-w-[min(22rem,calc(100%-5.5rem))]"
-      data-testid="area-inferior-izquierda"
-    >
-      <div class="flex flex-col items-start gap-1.5 w-full empty:hidden" data-testid="area-notificaciones-mapa">
-        {@render notificaciones?.()}
+    {#if !limpio}
+      <div class="absolute bottom-3 left-3 z-20 flex max-w-[min(22rem,calc(100%-5.5rem))] flex-col items-start gap-2 pointer-events-none" data-testid="area-inferior-izquierda">
+        <div class="flex w-full flex-col items-start gap-1.5" data-testid="area-notificaciones-mapa">
+          {@render notificaciones?.()}
+        </div>
+        <div class="pointer-events-auto">
+          {@render tarjeta?.()}
+        </div>
       </div>
-      <div class="pointer-events-auto empty:hidden">
-        {@render tarjeta?.()}
-      </div>
+    {/if}
     </div>
-  </div>
 
   <div class="bg-superficie/95 border-t border-suave px-3 py-1.5 flex items-center justify-between gap-3 text-[11px] text-secundario whitespace-nowrap overflow-hidden">
     <div class="flex items-center gap-3 min-w-0 overflow-hidden">

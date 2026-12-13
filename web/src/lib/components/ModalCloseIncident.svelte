@@ -97,7 +97,7 @@
     {:else}
       <div class="space-y-3">
         <p class="text-sm text-secundario">
-          Se cerrará la contabilidad en vivo de <strong class="text-primario">{inc.nombre}</strong> y se habilitará la descarga de
+          Se cerrará la contabilidad en vivo de <strong class="text-primario">{inc.nombre || 'este incidente sin nombre asignado'}</strong> y se habilitará la descarga de
           <strong class="text-primario">SCI 211</strong>, <strong class="text-primario">SCI 204</strong>, <strong class="text-primario">registro completo</strong>
           y <strong class="text-primario">despliegues</strong> en CSV, además de la reproducción histórica del incidente.
         </p>

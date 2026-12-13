@@ -72,7 +72,7 @@
 </script>
 
 {#if alarmas.length === 1}
-  <MaydayBanner alarma={alarmas[0]} {oncentrar} />
+  <MaydayBanner alarma={alarmas[0]} {oncentrar} {compacto} />
   {#if hayIncidente}
     <div
       class="mx-2.5 mt-1.5 px-3 py-1.5 rounded-lg bg-superficie border border-fuerte text-xs font-semibold text-primario shrink-0"

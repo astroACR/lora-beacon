@@ -4,32 +4,25 @@
   // todos los beacons activos (caracterizados y sin caracterizar).
   import type { Bombero, Compania } from '../api/tipos';
   import { chipSobreHex, textoSobreHex } from '../formato';
-  import type { PresetLayout } from '../stores/layout.svelte';
   import { servidor } from '../stores/servidor.svelte';
   import { bomberos, grupos } from '../vista';
   import CrewHeader from './CrewHeader.svelte';
   import FirefighterRow from './FirefighterRow.svelte';
 
   interface Props {
+    agrupacion: 'compania' | 'cuadrilla';
     enfocado: string | null;
     onenfocar: (clave: string) => void;
     antiguos: boolean;
-    anchoPx?: number;
     esVertical?: boolean;
-    preset?: PresetLayout | 'custom';
-    onpreset?: (p: PresetLayout) => void;
   }
   let {
+    agrupacion,
     enfocado,
     onenfocar,
     antiguos,
-    anchoPx = 480,
     esVertical = false,
-    preset = 'default',
-    onpreset,
   }: Props = $props();
-
-  let modo = $state<'compania' | 'cuadrilla'>('compania');
 
   const listaCuadrillas = $derived(grupos(servidor.entidades));
   const todosBomberos = $derived(bomberos(servidor.entidades));
@@ -74,83 +67,21 @@
 </script>
 
 <aside
-  class="relative shrink-0 bg-superficie flex flex-col overflow-hidden {esVertical
-    ? 'w-full flex-1 min-h-0 border-t border-suave'
-    : 'border-l border-suave'}"
-  style={esVertical ? undefined : `width: ${anchoPx}px`}
+  class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-superficie"
   data-testid="panel-personal-operativo"
 >
-  <!-- Switch superior [ Por Compañía | Por Cuadrilla ] + Presets de proporción (D96) -->
-  <div class="px-3 py-2 border-b border-suave bg-superficie-alt/60 flex items-center justify-between gap-2 shrink-0">
-    <div class="inline-flex rounded-lg border border-suave bg-superficie p-0.5" role="tablist" aria-label="Agrupación de personal" data-testid="switch-agrupacion">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={modo === 'compania'}
-        class="px-3 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors {modo === 'compania'
-          ? 'bg-accion text-sobre-accion'
-          : 'text-secundario hover:text-primario'}"
-        onclick={() => (modo = 'compania')}
-        data-testid="tab-por-compania"
-      >
-        Por Compañía
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={modo === 'cuadrilla'}
-        class="px-3 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors {modo === 'cuadrilla'
-          ? 'bg-accion text-sobre-accion'
-          : 'text-secundario hover:text-primario'}"
-        onclick={() => (modo = 'cuadrilla')}
-        data-testid="tab-por-cuadrilla"
-      >
-        Por Cuadrilla
-      </button>
-    </div>
-    <div class="flex items-center gap-1.5 shrink-0">
-      {#if onpreset}
-        <div class="inline-flex rounded-md border border-suave bg-superficie p-0.5 text-[10px] font-bold" role="group" aria-label="Disposición de paneles" data-testid="presets-layout">
-          <button
-            type="button"
-            class="px-1.5 py-0.5 rounded cursor-pointer {preset === 'default' ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
-            onclick={() => onpreset('default')}
-            title="Proporción estándar"
-            data-testid="preset-default"
-          >
-            Est.
-          </button>
-          <button
-            type="button"
-            class="px-1.5 py-0.5 rounded cursor-pointer {preset === 'mapa' ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
-            onclick={() => onpreset('mapa')}
-            title="Priorizar mapa"
-            data-testid="preset-mapa"
-          >
-            Mapa+
-          </button>
-          <button
-            type="button"
-            class="px-1.5 py-0.5 rounded cursor-pointer {preset === 'personal' ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
-            onclick={() => onpreset('personal')}
-            title="Priorizar lista de personal"
-            data-testid="preset-personal"
-          >
-            Lista+
-          </button>
-        </div>
-      {/if}
-      <span class="text-[11px] font-semibold text-secundario tabular-nums">
-        {todosBomberos.length} activos
-      </span>
-    </div>
+  <div class="flex shrink-0 items-center justify-between gap-2 border-b border-suave bg-superficie-alt/60 px-3 py-2">
+    <h2 class="truncate text-xs font-bold uppercase tracking-wide text-primario">
+      {agrupacion === 'compania' ? 'Por compañía' : 'Por cuadrilla'}
+    </h2>
+    <span class="shrink-0 text-[11px] font-semibold tabular-nums text-secundario">{todosBomberos.length} activos</span>
   </div>
 
   <div
-    class="overflow-y-auto flex-1 {esVertical ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 content-start' : ''}"
-    data-testid="lista-personal"
+    class="min-h-0 flex-1 overflow-y-auto"
+    data-testid={agrupacion === 'compania' ? 'lista-companias' : 'lista-cuadrillas-mapa'}
   >
-    {#if modo === 'compania'}
+    {#if agrupacion === 'compania'}
       {#each gruposCompania as g (g.esComandancia ? 'comandancia' : (g.compania?.id ?? 'otra'))}
         {@const sinCar = g.filas.filter((x) => !x.caracterizado).length}
         {@const bgCia = g.esComandancia
@@ -160,10 +91,8 @@
           ? (servidor.cuerpo ? `Comandancia · ${servidor.cuerpo.sigla}` : 'Comandancia')
           : (g.compania?.nombre ?? 'Sin compañía asignada')}
         <div
-          class={esVertical
-            ? 'rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs self-start'
-            : 'mb-0.5'}
-          data-testid={esVertical ? 'tarjeta-grupo-vertical' : 'grupo-compania'}
+          class="overflow-hidden border-b border-suave"
+          data-testid="grupo-compania"
           data-compania-id={g.esComandancia ? 'comandancia' : (g.compania?.id ?? 'otra')}
         >
           <div
@@ -181,21 +110,20 @@
           {#each g.filas as b (b.bombero_id)}
             <FirefighterRow
               bombero={b}
+              mostrarCompania
               enfocado={enfocado === `bombero:${b.bombero_id}`}
               onenfocar={() => onenfocar(`bombero:${b.bombero_id}`)}
             />
           {/each}
         </div>
       {:else}
-        <p class="p-4 text-sm text-secundario {esVertical ? 'col-span-full' : ''}">Sin beacons activos en el incidente.</p>
+        <p class="p-4 text-sm text-secundario">Sin personal con compañía asignada.</p>
       {/each}
     {:else}
       {#each listaCuadrillas as g (g.cuadrilla?.id ?? 'pm')}
         <div
-          class={esVertical
-            ? 'rounded-xl border border-suave bg-superficie overflow-hidden shadow-xs self-start'
-            : 'mb-0.5'}
-          data-testid={esVertical ? 'tarjeta-grupo-vertical' : 'grupo-cuadrilla'}
+          class="overflow-hidden border-b border-suave"
+          data-testid="grupo-cuadrilla"
         >
           <CrewHeader
             cuadrilla={g.cuadrilla}
@@ -212,7 +140,7 @@
           {/each}
         </div>
       {:else}
-        <p class="p-4 text-sm text-secundario {esVertical ? 'col-span-full' : ''}">Sin beacons activos en el incidente.</p>
+        <p class="p-4 text-sm text-secundario">Sin cuadrillas disponibles.</p>
       {/each}
     {/if}
   </div>

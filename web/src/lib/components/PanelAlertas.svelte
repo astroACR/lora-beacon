@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Bombero, Nodo } from '../api/tipos';
+  import type { Alarma, Bombero, Nodo } from '../api/tipos';
   import { reloj, servidor } from '../stores/servidor.svelte';
   import { alarmasOrdenadas, bomberos, nodos, salud } from '../vista';
   import AvisosColumna from './AvisosColumna.svelte';
@@ -10,8 +10,9 @@
   interface Props {
     enfocado: string | null;
     onenfocar: (clave: string) => void;
+    oncentrar: (alarma: Alarma) => void;
   }
-  let { enfocado, onenfocar }: Props = $props();
+  let { enfocado, onenfocar, oncentrar }: Props = $props();
 
   const alarmas = $derived(alarmasOrdenadas(servidor.entidades));
   const personas = $derived(
@@ -62,7 +63,7 @@
       {#if alarmas.length}
         <section aria-label="Mayday">
           <h3 class="px-3 pt-2.5 text-xs font-bold uppercase tracking-wide text-secundario">Mayday</h3>
-          <PilaMayday compacto />
+          <PilaMayday compacto {oncentrar} />
         </section>
       {/if}
 
@@ -72,7 +73,7 @@
         </div>
       {/if}
 
-      <AvisosColumna {enfocado} {onenfocar} />
+      <AvisosColumna />
 
       {#if personas.length || infraestructura.length || ajenosAlertados.length}
         <section class="mx-2.5 mt-2.5 overflow-hidden rounded-lg border border-suave bg-superficie" aria-label="Estados de personal y equipos">
@@ -80,13 +81,13 @@
           {#each personas as b (b.bombero_id)}
             <button
               type="button"
-              class="flex min-h-11 w-full items-center gap-2 border-t border-suave/60 px-2.5 py-1.5 text-left hover:bg-superficie-alt {enfocado === `bombero:${b.bombero_id}` ? 'ring-2 ring-inset ring-accion' : ''}"
+              class="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 border-t border-suave/60 px-2.5 py-1.5 text-left hover:bg-superficie-alt {enfocado === `bombero:${b.bombero_id}` ? 'ring-2 ring-inset ring-accion' : ''}"
               onclick={() => enfocarBombero(b)}
               data-testid="alerta-personal"
             >
-              <StatusIcon estado={b.estado} />
-              <span class="min-w-0 flex-1 truncate text-xs font-semibold text-primario">{b.nombre}</span>
-              <span class="flex shrink-0 flex-wrap justify-end gap-1">
+              <span class="row-span-2 pt-0.5"><StatusIcon estado={b.estado} /></span>
+              <span class="min-w-0 truncate text-xs font-semibold text-primario">{b.nombre}</span>
+              <span class="flex min-w-0 flex-wrap gap-1" data-testid="alertas-integrante">
                 {#if b.estado !== 'ok'}<StatusBadge estado={b.estado} bat={b.bat_pct} temp={b.temp_c} />{/if}
                 {#each b.insignias as estado (estado)}<StatusBadge {estado} bat={b.bat_pct} temp={b.temp_c} secundaria />{/each}
                 {#if b.alerta_t_zona}<span class="rounded bg-alerta px-1.5 py-0.5 text-[10px] font-bold text-sobre-alerta">Rotar</span>{/if}

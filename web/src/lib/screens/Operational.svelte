@@ -1,42 +1,22 @@
 <script lang="ts">
-  // Pantalla 3: mapa a la izquierda; a la derecha, la ventana "Alarmas" sobre la lista de personal
-  // (D87). La ventana no cubre filas ni cambia el espacio del mapa; Alarmas y el registro se
-  // desplazan por separado cuando su contenido no cabe (D88).
-  // Sobre el mapa van los selectores de rastro y rotación, "Armar cuadrilla" y la tarjeta del
-  // bombero, nodo o cuadrilla elegida; abajo, el simulador (solo con --demo, A18). La vista RF y el
-  // cierre, en P7.
-  // P6: el mapa offline de la zona (si existe) con los rastros por T_rastro, los repetidores y el PM.
-  import type { Alarma } from '../api/tipos';
-  import AvisosColumna from '../components/AvisosColumna.svelte';
+  // Panel Mapa: listas laterales, mapa sin controles superpuestos y simulador plegable.
   import BarraSimulador from '../components/BarraSimulador.svelte';
-  import DivisorPanel from '../components/DivisorPanel.svelte';
+  import OperationalFooter from '../components/OperationalFooter.svelte';
+  import OperationalHeader from '../components/OperationalHeader.svelte';
   import PanelAlertas from '../components/PanelAlertas.svelte';
   import PersonnelPanel from '../components/PersonnelPanel.svelte';
-  import PilaMayday from '../components/PilaMayday.svelte';
-  import SelectorIncidente from '../components/SelectorIncidente.svelte';
   import TarjetaCuadrilla from '../components/TarjetaCuadrilla.svelte';
   import TarjetaInspeccion from '../components/TarjetaInspeccion.svelte';
   import Toasts from '../components/Toasts.svelte';
-  import TopBar from '../components/TopBar.svelte';
-  import { edad, horaServidor } from '../formato';
+  import { edad } from '../formato';
   import Mapa, { type Marcador, type Rastro } from '../map/Mapa.svelte';
-  import {
-    HORIZONTAL_MAX,
-    HORIZONTAL_MIN,
-    VERTICAL_MAX,
-    VERTICAL_MIN,
-    aplicarPreset,
-    fijarHorizontalPx,
-    fijarVerticalPct,
-    layout,
-    presetActual,
-  } from '../stores/layout.svelte';
-  import { cargarMapas } from '../stores/mapas.svelte';
+  import { cambiarVista, cargarMapas, mapas } from '../stores/mapas.svelte';
   import { abrirModal, cancelarSeleccionMapa, completarSeleccionMapa, seleccionMapa } from '../stores/modal.svelte';
   import { agregarPosiciones, cargarRastros, rastros, visibles } from '../stores/rastros.svelte';
   import { reloj, segundosDesde, servidor } from '../stores/servidor.svelte';
-  import { alternarListaManual, resetearListaManual, sesion } from '../stores/sesion.svelte';
-  import { bomberos, climaActual, cuadrillas, gateway, incidente, nodos, pmActual } from '../vista';
+  import { resetearListaManual, sesion } from '../stores/sesion.svelte';
+  import type { Alarma } from '../api/tipos';
+  import { bomberos, cuadrillas, gateway, incidente, nodos, pmActual } from '../vista';
 
   interface Props {
     oncambiarperfil: () => void;
@@ -45,20 +25,21 @@
 
   let enfocado = $state<string | null>(null);
   let simuladorAbierto = $state(false);
-  let mapaRef = $state<{ centrarEn: (lat: number, lon: number) => void } | null>(null);
-  let mainEl = $state<HTMLElement | null>(null);
+  let mostrarEtiquetas = $state(false);
+  let mapaRef = $state<{
+    centrarEn: (lat: number, lon: number) => void;
+    acercar: () => void;
+    alejar: () => void;
+    encuadrarTodos: () => void;
+  } | null>(null);
   let anchoVentana = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
   let altoVentana = $state(typeof window !== 'undefined' ? window.innerHeight : 800);
-  let arrastrandoDivisor = $state(false);
   const antiguos = $derived(servidor.conexion === 'sin_conexion');
   const gw = $derived(gateway(servidor.entidades));
   const pm = $derived(pmActual(servidor.entidades));
-  const clima = $derived(climaActual(servidor.entidades));
   const p2Conectada = $derived(servidor.pantallasSecundarias > 0);
   const mostrarLista = $derived(sesion.listaManual !== null ? sesion.listaManual : !p2Conectada);
   const esVertical = $derived(anchoVentana < 1024 || altoVentana > anchoVentana);
-  const anchoListaSeguro = $derived(Math.min(layout.horizontalPx, Math.max(HORIZONTAL_MIN, anchoVentana - 360)));
-  const presetActivo = $derived(presetActual(esVertical));
 
   // Cuando Pantalla 2 se conecta o desconecta, limpiamos cualquier anulación manual para aplicar el
   // comportamiento automático (expandir mapa en 2 pantallas, o volver al default de 1 pantalla).
@@ -70,15 +51,6 @@
     }
     p2Previo = actual;
   });
-
-  function moverDivisor(deltaPx: number): void {
-    if (!esVertical) {
-      fijarHorizontalPx(anchoListaSeguro - deltaPx);
-      return;
-    }
-    const altoMain = mainEl?.clientHeight ?? Math.max(400, altoVentana - 56);
-    fijarVerticalPct(layout.verticalPct + (deltaPx / altoMain) * 100);
-  }
 
   const marcadores = $derived.by(() => {
     const r: Marcador[] = [];
@@ -209,11 +181,8 @@
     enfocado = enfocado === clave ? null : clave;
   }
 
-  function centrarAlarma(a: Alarma): void {
-    if (a.posicion) mapaRef?.centrarEn(a.posicion.lat, a.posicion.lon);
-    if (a.bombero_id !== null) enfocado = `bombero:${a.bombero_id}`;
-    else if (a.dispositivo_id === null) enfocado = `no_identificado:${a.node_id_texto}`;
-    else enfocado = `sin_enlazar:${a.dispositivo_id}`;
+  function centrarAlarma(alarma: Alarma): void {
+    if (alarma.posicion) mapaRef?.centrarEn(alarma.posicion.lat, alarma.posicion.lon);
   }
 
   // Si el nodo enfocado desaparece (desenlace, identificación), se cierra la tarjeta.
@@ -224,150 +193,103 @@
 
 <svelte:window bind:innerWidth={anchoVentana} bind:innerHeight={altoVentana} />
 
-<div class="flex flex-col bg-lienzo h-screen overflow-hidden" data-testid="pantalla-operativa" data-orientacion={esVertical ? 'vertical' : 'horizontal'}>
-  <TopBar {oncambiarperfil} vista="operativa" mostrarListaActual={mostrarLista} />
+<div class="flex h-screen flex-col overflow-hidden bg-lienzo" data-testid="pantalla-operativa" data-orientacion={esVertical ? 'vertical' : 'horizontal'}>
+  <OperationalHeader
+    {oncambiarperfil}
+    seleccionando={seleccionMapa.destino !== null}
+    oncancelarseleccion={cancelarSeleccionMapa}
+  />
   <main
-    bind:this={mainEl}
-    class="flex-1 flex {esVertical ? 'flex-col' : 'flex-row'} min-h-0 overflow-hidden"
+    class="grid min-h-0 flex-1 overflow-hidden {mostrarLista
+      ? esVertical
+        ? 'grid-cols-[minmax(150px,0.8fr)_minmax(270px,1.4fr)_minmax(170px,0.9fr)]'
+        : 'grid-cols-[minmax(190px,0.8fr)_minmax(360px,1.8fr)_minmax(230px,0.9fr)]'
+      : 'grid-cols-1'}"
+    data-testid="disposicion-mapa"
   >
-    <div
-      class="flex flex-col min-w-0 min-h-0 overflow-y-auto {esVertical && mostrarLista ? '' : 'flex-1'} {esVertical
-        ? 'min-h-[240px]'
-        : 'min-w-[360px]'}"
-      style={esVertical && mostrarLista ? `flex: 0 0 ${layout.verticalPct}%` : undefined}
-      data-testid="columna-mapa"
-    >
-      <PilaMayday oncentrar={centrarAlarma} />
-      <AvisosColumna parte="critico" />
-    <div class="flex min-h-[420px] min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden" data-testid="columna-mapa">
-      <Mapa
-        bind:this={mapaRef}
-        {marcadores}
-        rastros={lineas}
-        {zona}
-        zonaUtm={servidor.parametros?.zona_utm ?? 19}
-        hemisferio={servidor.parametros?.hemisferio ?? 'S'}
-        {enfocado}
-        onenfocar={enfocar}
-        {antiguos}
-        redimensionando={arrastrandoDivisor}
-        seleccionando={seleccionMapa.destino !== null}
-        onclicmapa={completarSeleccionMapa}
-        oncancelarseleccion={cancelarSeleccionMapa}
-      >
-        {#snippet derecha()}<SelectorIncidente />{/snippet}
-        {#snippet superpuesto()}
-          <div class="flex flex-wrap items-center gap-2">
-            {#if antiguos}
-              <span class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-alerta-fondo border border-alerta text-alerta-texto" data-testid="datos-antiguos">
-                Datos antiguos · último dato hace {Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000))} s
-              </span>
-            {/if}
-            {#if p2Conectada && !mostrarLista}
-              <span
-                class="ctrl-mapa px-2.5 py-1.5 text-xs flex items-center gap-2"
-                data-testid="chip-mapa-expandido"
-              >
-                <span>Mapa expandido · Personal en P2</span>
-                <button
-                  type="button"
-                  class="underline font-bold text-accion cursor-pointer"
-                  onclick={() => alternarListaManual(false)}
-                  data-testid="btn-mostrar-lista-chip"
-                >
-                  Mostrar lista aquí
-                </button>
-              </span>
-            {/if}
-            <!-- Condiciones meteorológicas en el puesto de mando -->
+    {#if mostrarLista}
+      <aside class="flex min-h-0 min-w-0 flex-col overflow-hidden border-r border-suave" data-testid="columna-companias">
+        <Toasts embebido />
+        <PersonnelPanel
+          agrupacion="compania"
+          {enfocado}
+          onenfocar={enfocar}
+          {antiguos}
+          {esVertical}
+        />
+      </aside>
+    {/if}
+
+    <section class="flex min-h-0 min-w-0 flex-col overflow-hidden" data-testid="columna-mapa">
+      <div class="m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-suave bg-superficie" data-testid="marco-mapa">
+        <Mapa
+          bind:this={mapaRef}
+          {marcadores}
+          rastros={lineas}
+          {zona}
+          zonaUtm={servidor.parametros?.zona_utm ?? 19}
+          hemisferio={servidor.parametros?.hemisferio ?? 'S'}
+          {enfocado}
+          onenfocar={enfocar}
+          {antiguos}
+          limpio={true}
+          {mostrarEtiquetas}
+          seleccionando={seleccionMapa.destino !== null}
+          onclicmapa={completarSeleccionMapa}
+        />
+        {#if servidor.demo}
+          <div class="max-h-[45%] shrink-0 overflow-y-auto border-t border-suave bg-superficie">
             <button
               type="button"
-              class="ctrl-mapa h-9 px-2.5 text-xs cursor-pointer flex items-center gap-1"
-              onclick={() => abrirModal({ tipo: 'clima' })}
-              title="Registrar o actualizar condiciones meteorológicas del puesto de mando"
-              data-testid="clima-pill"
-            >
-              {#if clima}
-                {clima.temp_c !== null ? `${clima.temp_c} °C` : 'Clima'}
-                {#if clima.humedad_pct !== null}· HR {clima.humedad_pct}%{/if}
-                {#if clima.viento_kmh !== null}· Viento {clima.viento_kmh} km/h{clima.viento_dir ? ` ${clima.viento_dir}` : ''}{/if}
-                <span>· {horaServidor(clima.ts_lectura)}</span>
-              {:else}
-                + Clima PM
-              {/if}
-            </button>
-            {#if !pm}
-              <button
-                type="button"
-                class="ctrl-mapa h-9 px-2.5 text-xs cursor-pointer"
-                onclick={() => abrirModal({ tipo: 'pm' })}
-                title="El gateway no informa GNSS todavía: fija el PM a mano"
-                data-testid="marcar-pm-sin-gnss"
-              >
-                + Marcar PM
-              </button>
-            {/if}
-          </div>
-        {/snippet}
-        {#snippet notificaciones()}
-          <AvisosColumna parte="notificaciones" />
-          <Toasts embebido={true} />
-        {/snippet}
-        {#snippet tarjeta()}
-          {#if enfocado?.startsWith('cuadrilla:')}
-            <TarjetaCuadrilla clave={enfocado} oncerrar={() => (enfocado = null)} />
-          {:else if enfocado}
-            <TarjetaInspeccion
-              clave={enfocado}
-              oncerrar={() => (enfocado = null)}
-              oncentrar={(lat, lon) => mapaRef?.centrarEn(lat, lon)}
-            />
-          {/if}
-        {/snippet}
-      </Mapa>
-      {#if servidor.demo}
-        <div class="mx-2.5 mb-2 flex flex-col gap-1.5 shrink-0">
-          <div class="flex items-center justify-between px-0.5">
-            <button
-              type="button"
-              class="text-xs font-semibold text-accion underline underline-offset-2 decoration-accion/60 bg-alerta-fondo/60 border border-alerta/40 rounded px-2 py-0.5 cursor-pointer hover:bg-alerta-fondo"
+              class="w-full px-3 py-2 text-left text-xs font-semibold text-accion hover:bg-superficie-alt"
               onclick={() => (simuladorAbierto = !simuladorAbierto)}
               aria-expanded={simuladorAbierto}
               data-testid="toggle-simulador"
             >
-              {simuladorAbierto ? '▾ Ocultar simulador (datos simulados)' : '▸ Simulador de eventos (datos simulados)'}
+              {simuladorAbierto ? '▾ Ocultar simulador (datos simulados)' : '▸ Simulador de datos'}
             </button>
+            {#if simuladorAbierto}
+              <div class="px-2 pb-2"><BarraSimulador {enfocado} /></div>
+            {/if}
           </div>
-          {#if simuladorAbierto}
-            <BarraSimulador {enfocado} />
-          {/if}
-        </div>
-      {/if}
-    </div>
-    </div>
+        {/if}
+      </div>
+    </section>
+
     {#if mostrarLista}
-      <DivisorPanel
-        orientacion={esVertical ? 'vertical' : 'horizontal'}
-        valorActual={esVertical ? layout.verticalPct : anchoListaSeguro}
-        min={esVertical ? VERTICAL_MIN : HORIZONTAL_MIN}
-        max={esVertical ? VERTICAL_MAX : HORIZONTAL_MAX}
-        onmover={moverDivisor}
-        onarrastre={(v) => (arrastrandoDivisor = v)}
-        onreset={() => aplicarPreset('default', esVertical)}
-      />
-      <PersonnelPanel
-        {enfocado}
-        onenfocar={enfocar}
-        {antiguos}
-        anchoPx={anchoListaSeguro}
-        {esVertical}
-        preset={presetActivo}
-        onpreset={(p) => aplicarPreset(p, esVertical)}
-      />
+      <aside class="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-suave" data-testid="columna-personal">
+        <PanelAlertas {enfocado} onenfocar={enfocar} oncentrar={centrarAlarma} />
+        {#if enfocado}
+          <div class="max-h-[34%] shrink-0 overflow-y-auto border-b border-suave p-2">
+            {#if enfocado.startsWith('cuadrilla:')}
+              <TarjetaCuadrilla clave={enfocado} oncerrar={() => (enfocado = null)} />
+            {:else}
+              <TarjetaInspeccion
+                clave={enfocado}
+                oncerrar={() => (enfocado = null)}
+                oncentrar={(lat, lon) => mapaRef?.centrarEn(lat, lon)}
+              />
+            {/if}
+          </div>
+        {/if}
+        <PersonnelPanel
+          agrupacion="cuadrilla"
+          {enfocado}
+          onenfocar={enfocar}
+          {antiguos}
+          {esVertical}
+        />
+      </aside>
     {/if}
-    <div class="flex min-h-0 w-full flex-col lg:w-[480px] lg:shrink-0 lg:overflow-hidden" data-testid="columna-personal">
-      <PanelAlertas {enfocado} onenfocar={enfocar} />
-      <PersonnelPanel {enfocado} onenfocar={enfocar} {antiguos} />
-    </div>
   </main>
+  <OperationalFooter
+    vista="operativa"
+    mostrarListaActual={mostrarLista}
+    controlesMapa={mapaRef}
+    etiquetasMapa={mostrarEtiquetas}
+    onalternaretiquetas={() => (mostrarEtiquetas = !mostrarEtiquetas)}
+    haySatelite={mapas.zonas.some((z) => z.satelite)}
+    vistaMapa={mapas.vista}
+    oncambiarvista={cambiarVista}
+  />
 </div>

@@ -25,11 +25,6 @@ test('test_d94_paleta_carbon_neutro_y_clases_corregidas', async ({ page, demo })
     mapaCurva: '#292929',
   });
 
-  // Tab activo usa text-sobre-accion (#0A0A0A sobre #8AB4F8), no blanco omitido (espera transición CSS de 150 ms).
-  await expect
-    .poll(() => page.getByTestId('tab-por-compania').evaluate((el) => getComputedStyle(el).color))
-    .toBe('rgb(10, 10, 10)');
-
   // Todos los encabezados de compañía tienen color de texto calculado (oscuro en claros, blanco en oscuros).
   const encabezados = await page.getByTestId('grupo-compania').evaluateAll((gs) =>
     gs.map((g) => {
@@ -64,7 +59,7 @@ test('test_d95_hero_y_cola_compacta_con_5_maydays', async ({ page, demo }) => {
   await demo.demo('no-identificado/mayday');
 
   await expect(page.getByTestId('resumen-pila-mayday')).toContainText('5 MAYDAYS · 5 SIN RECONOCER');
-  await expect(page.getByTestId('motivo-cierre-bloqueado')).toContainText('5 maydays sin cerrar');
+  await expect(page.getByTestId('resumen-pila-mayday').getByTestId('motivo-cierre-bloqueado')).toContainText('5 maydays sin cerrar');
   await expect(page.getByTestId('banner-mayday')).toHaveCount(5);
 
   const mapaBox = (await page.getByTestId('mapa').boundingBox())!;

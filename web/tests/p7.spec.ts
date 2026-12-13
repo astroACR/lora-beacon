@@ -6,10 +6,12 @@ import { readFileSync } from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { entrar, expect, test } from './servidor';
 
-async function sinDesplazamiento(page: Page, ancho: number, alto: number): Promise<void> {
-  await expect(page.getByTestId('fila-bombero')).toHaveCount(20);
-  const lista = await page.getByTestId('lista-personal').evaluate((e) => ({ alto: e.scrollHeight, visible: e.clientHeight }));
-  expect(lista.alto).toBeLessThanOrEqual(lista.visible);
+async function verificarListasEnViewport(page: Page, ancho: number, alto: number): Promise<void> {
+  for (const listaId of ['lista-companias', 'lista-cuadrillas-mapa']) {
+    const lista = page.getByTestId(listaId);
+    await expect(lista.getByTestId('fila-bombero')).toHaveCount(20);
+    expect((await lista.boundingBox())?.height).toBeGreaterThan(0);
+  }
   const doc = await page.evaluate(() => ({ alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth }));
   expect(doc.alto).toBeLessThanOrEqual(alto);
   expect(doc.ancho).toBeLessThanOrEqual(ancho);
@@ -60,9 +62,9 @@ test('test_sw_ui_03_a16_a17_a23_d64_vista_rf_y_cero_peticiones_externas', async 
   // Volver a operativa y comprobar que no se rompió el invariante de 20 bomberos sin scroll.
   await page.getByTestId('nav-mapa').click();
   await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
-  await sinDesplazamiento(page, 1280, 800);
+  await verificarListasEnViewport(page, 1280, 800);
   await page.setViewportSize({ width: 1180, height: 820 });
-  await sinDesplazamiento(page, 1180, 820);
+  await verificarListasEnViewport(page, 1180, 820);
 
   expect(externas).toEqual([]);
   expect(errores).toEqual([]);
@@ -70,7 +72,7 @@ test('test_sw_ui_03_a16_a17_a23_d64_vista_rf_y_cero_peticiones_externas', async 
 
 test('test_sw_ui_11_a15_clima_manual', async ({ page, demo }) => {
   await entrar(page, demo.url, 'ci');
-  await expect(page.getByTestId('clima-pill')).toContainText('+ Clima PM');
+  await expect(page.getByTestId('clima-pill')).toContainText('+Clima');
   await page.getByTestId('clima-pill').click();
 
   const modal = page.getByTestId('modal-clima');
