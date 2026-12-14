@@ -51,7 +51,7 @@ async def abrir(
     abierto_ya = await abierto(tx)
     if abierto_ya is not None:
         raise ErrorDatos(f"ya hay un incidente abierto (id {abierto_ya.id}); ciérralo antes de abrir otro")
-    nombre = texto_no_vacio(nombre, "nombre del incidente")
+    nombre = nombre.strip()
     t_rastro = texto_no_vacio(t_rastro, "t_rastro")
     incidente_id = await insertar(
         tx,
@@ -101,10 +101,11 @@ async def cambiar_parametros(
     *,
     ts: datetime,
     perfil: str,
+    nombre: str | None = None,
     t_zona_min: int | None = None,
     t_rastro: str | None = None,
 ) -> None:
-    """Cambia T_zona o T_rastro durante el incidente (P5). modo_sombra no se puede cambiar."""
+    """Asigna una vez el nombre y cambia T_zona o T_rastro. modo_sombra no se puede cambiar."""
     exigir_tx(tx)
     inc = await _exigir_abierto(tx, incidente_id)
     cambios: dict[str, object] = {}
@@ -114,6 +115,10 @@ async def cambiar_parametros(
         cambios["t_zona_min"] = t_zona_min
     if t_rastro is not None:
         cambios["t_rastro"] = texto_no_vacio(t_rastro, "t_rastro")
+    if nombre is not None:
+        if inc.nombre.strip():
+            raise ErrorDatos("el nombre del incidente ya fue asignado y no se puede cambiar")
+        cambios["nombre"] = texto_no_vacio(nombre, "nombre del incidente")
     if not cambios:
         return
     columnas = ", ".join(f"{k} = ?" for k in cambios)

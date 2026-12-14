@@ -310,7 +310,7 @@ async def ver_rastros(request: Request) -> dict[str, Any]:
 
 
 class AbrirIncidente(BaseModel):
-    nombre: str
+    nombre: str = ""
     tipo: TipoIncidente = TipoIncidente.FORESTAL
     modo_sombra: StrictBool  # A3: se fija al abrir y no cambia
     t_zona_min: int = Field(gt=0)  # tabla 4.1: lo fija el CI por incidente
@@ -318,6 +318,7 @@ class AbrirIncidente(BaseModel):
 
 
 class CambioIncidente(BaseModel):
+    nombre: str | None = Field(default=None, min_length=1)
     t_zona_min: int | None = Field(default=None, gt=0)
     t_rastro: str | None = None
 
@@ -362,14 +363,20 @@ async def _exigir_incidente_abierto(c: aiosqlite.Connection, incidente_id: int) 
 async def cambiar_incidente(
     request: Request, incidente_id: int, cuerpo: CambioIncidente, x_perfil: XPerfil = None
 ) -> dict[str, Any]:
-    """Cambia T_zona o T_rastro durante el incidente (P5). El modo sombra no se cambia (A3)."""
+    """Asigna el nombre una vez o cambia T_zona/T_rastro durante el incidente."""
     ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     _validar_t_rastro(ctx, cuerpo.t_rastro)
     await _exigir_incidente_abierto(ctx.bd.lector, incidente_id)
     await accion(
         ctx,
         lambda tx, ts: incidentes.cambiar_parametros(
-            tx, incidente_id, ts=ts, perfil=perfil, t_zona_min=cuerpo.t_zona_min, t_rastro=cuerpo.t_rastro
+            tx,
+            incidente_id,
+            ts=ts,
+            perfil=perfil,
+            nombre=cuerpo.nombre,
+            t_zona_min=cuerpo.t_zona_min,
+            t_rastro=cuerpo.t_rastro,
         ),
     )
     return {"seq": ctx.difusor.seq}

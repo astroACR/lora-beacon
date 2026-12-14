@@ -165,6 +165,18 @@ def test_a3_abrir_incidente_valida_y_fija_el_modo_sombra(cliente):
     assert e[0]["perfil"] == "ayudante_general" and e[0]["detalle"]["despues"] == {"t_zona_min": 120, "t_rastro": "1h"}
 
 
+def test_nombre_incidente_pendiente_se_asigna_una_sola_vez(cliente):
+    r = ok(cliente.post("/api/incidentes", json={"modo_sombra": True, "t_zona_min": 180}, headers=CI), 201)
+    inc = r["id"]
+    assert entidades(cliente)["incidente"]["nombre"] == ""
+
+    r = ok(cliente.patch(f"/api/incidentes/{inc}", json={"nombre": "  Forestal Peñaflor  "}, headers=CI))
+    assert r["seq"] > 0
+    assert entidades(cliente)["incidente"]["nombre"] == "Forestal Peñaflor"
+    falla(cliente.patch(f"/api/incidentes/{inc}", json={"nombre": "Otro nombre"}, headers=CI), 409, "conflicto")
+    assert entidades(cliente)["incidente"]["nombre"] == "Forestal Peñaflor"
+
+
 # --- Enlaces ---------------------------------------------------------------------------------
 
 

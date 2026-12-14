@@ -88,12 +88,26 @@ async def migrar(
 
     for mig in migraciones[actual:objetivo]:
         sql = mig.ruta.read_text(encoding="utf-8")
-        script = f"BEGIN IMMEDIATE;\n{sql}\n;PRAGMA user_version = {mig.version};\nCOMMIT;\n"
+        requiere_fk_off = sql.lstrip().startswith("-- migration: foreign-keys-off")
+        if requiere_fk_off:
+            await conn.execute("PRAGMA foreign_keys = OFF")
+        script = f"BEGIN IMMEDIATE;\n{sql}\n;PRAGMA user_version = {mig.version};\n"
+        if not requiere_fk_off:
+            script += "COMMIT;\n"
         try:
             await conn.executescript(script)
+            if requiere_fk_off:
+                async with conn.execute("PRAGMA foreign_key_check") as cur:
+                    problemas = await cur.fetchall()
+                if problemas:
+                    raise ErrorMigracion(f"foreign_key_check falló en {mig.ruta.name}: {problemas[0]}")
+                await conn.execute("COMMIT")
         except Exception as e:
             if conn.in_transaction:
                 await conn.execute("ROLLBACK")
             raise ErrorMigracion(f"falló {mig.ruta.name}; la BD sigue en la versión {actual}: {e}") from e
+        finally:
+            if requiere_fk_off:
+                await conn.execute("PRAGMA foreign_keys = ON")
         actual = mig.version
     return actual
