@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PUERTO = 300  # D60: rango privado 256–511 de Meshtastic 2.7.26
-FORMATO = 1  # D62: la versión que este servidor conoce
+FORMATO = 2  # D62 / D99: versión actual (retrocompatible con formato 1)
 
 
 class Modo(StrEnum):
@@ -82,6 +82,7 @@ _TIPO = {
     "latido": TipoEvento.LATIDO,
     "inmovilidad": TipoEvento.INMOVIL,
     "termica": TipoEvento.TERMICA,
+    "confirmacion": TipoEvento.CONFIRMACION,
 }
 
 
@@ -192,6 +193,8 @@ def interpretar_crudo(crudo: bytes) -> dict[str, Any]:
         }
         if la.numero_servicio:
             e["numero_servicio"] = la.numero_servicio
+        if la.HasField("bat_pct"):
+            e["bat_pct"] = la.bat_pct
     elif c == "inmovilidad":
         e |= {
             "seg_quieto": p.inmovilidad.seg_quieto,
@@ -199,6 +202,8 @@ def interpretar_crudo(crudo: bytes) -> dict[str, Any]:
         }
     elif c == "termica":
         e |= {"temp_c": p.termica.temp_dc / 10}
+    elif c == "confirmacion":
+        e |= {"mayday_id": p.confirmacion.mayday_id}
     if c is None and not crudo:
         e["nota"] = "payload vacío"
     return e
@@ -251,7 +256,7 @@ def decodificar(
         log.warning(
             "nodo %#010x: formato %d mayor que el conocido (%d); se decodifica igual (D62)", node_id, p.formato, FORMATO
         )
-    elif p.formato < FORMATO:
+    elif p.formato < 1:
         log.warning("nodo %#010x: formato %d desconocido; se decodifica como formato %d", node_id, p.formato, FORMATO)
 
     pb = _pb()
@@ -287,6 +292,7 @@ def decodificar(
             "mayday_id": la.mayday_activo or None,
             "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None,  # 0 es 0,0 °C (D61)
             "numero_servicio": la.numero_servicio or None,
+            "bat_pct": la.bat_pct if la.HasField("bat_pct") else None,
         }
     elif c == "inmovilidad":
         campos |= {
@@ -295,6 +301,10 @@ def decodificar(
         }
     elif c == "termica":
         campos |= {"temp_c": p.termica.temp_dc / 10}
+    elif c == "confirmacion":
+        if p.confirmacion.mayday_id == 0:
+            raise _error(f"nodo {node_id:#010x}: confirmacion sin mayday_id (D50 exige un id distinto de 0)")
+        campos |= {"mayday_id": p.confirmacion.mayday_id}
     return EventoRadio(**campos)
 
 
@@ -385,9 +395,12 @@ def codificar_latido(
     mayday_activo: int | None = None,
     temp_c: float | None = None,
     numero_servicio: int | None = None,
+    bat_pct: int | None = None,
     formato: int = FORMATO,
 ) -> bytes:
-    """Latido (D51, D61): `temp_c=None` = sin sensor (campo ausente); 0.0 se envía como lectura."""
+    """Latido (D51, D61, D99): `temp_c=None` = sin sensor; `bat_pct=101` = alimentación externa."""
+    if bat_pct is not None and bat_pct < 0:
+        raise ValueError(f"bat_pct negativo: {bat_pct}")
     pb = _pb()
     p = _sobre(ts_tx, formato)
     la = p.latido
@@ -400,7 +413,19 @@ def codificar_latido(
         la.temp_dc = _deci(temp_c)
     if numero_servicio:
         la.numero_servicio = numero_servicio
+    if bat_pct is not None:
+        la.bat_pct = bat_pct
     p.latido.SetInParent()
+    return p.SerializeToString()
+
+
+def codificar_confirmacion(*, ts_tx: datetime | None, mayday_id: int, formato: int = FORMATO) -> bytes:
+    """Confirmación de recepción de Mayday desde servidor/gateway hacia el wearable (D99)."""
+    if not 0 < mayday_id <= 0xFFFF_FFFF:
+        raise ValueError(f"mayday_id fuera de rango (D50: nunca 0): {mayday_id}")
+    p = _sobre(ts_tx, formato)
+    p.confirmacion.mayday_id = mayday_id
+    p.confirmacion.SetInParent()
     return p.SerializeToString()
 
 

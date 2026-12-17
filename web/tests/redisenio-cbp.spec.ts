@@ -103,5 +103,10 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
     await expect(page.getByTestId('iniciar-operativa')).toBeEnabled();
     await page.getByTestId('iniciar-operativa').click();
     await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
+
+    const nuevo = (await (await request.get('/api/estado')).json()).entidades.incidente;
+    if (nuevo) {
+      await request.post(`/api/incidentes/${nuevo.id}/cerrar`, { headers: { 'X-Perfil': 'ci' } });
+    }
   });
 });

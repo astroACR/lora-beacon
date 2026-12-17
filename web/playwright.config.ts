@@ -13,6 +13,8 @@ const BD = '../data/ui-prueba.db';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
+  workers: process.env.CI ? 2 : 3,
+  expect: { timeout: 10_000 },
   reporter: 'list',
   timeout: 90_000,
   use: {
@@ -22,8 +24,8 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } }],
   webServer: {
     command:
-      `npm run build && uv run --project ../server python ../scripts/sembrar_equipos.py --bd ${BD} --recrear` +
-      ` && uv run --project ../server lora-beacon --puerto ${PUERTO} --bd ${BD} --mapas ../data/sin-mapas`,
+      `npm run build && uv run --no-sync --offline --project ../server python ../scripts/sembrar_equipos.py --bd ${BD} --recrear` +
+      ` && uv run --no-sync --offline --project ../server lora-beacon --puerto ${PUERTO} --bd ${BD} --mapas ../data/sin-mapas`,
     url: `http://127.0.0.1:${PUERTO}/`,
     reuseExistingServer: false,
     timeout: 180_000,

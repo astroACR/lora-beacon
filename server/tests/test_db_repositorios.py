@@ -148,6 +148,8 @@ async def test_d41_tipos_de_evento_segun_b2(bd):
     async with bd.escribir() as tx:
         await personal.registrar_dispositivo(tx, "LB-01", "wearable", T0, node_id=1)
         for tipo in TipoEvento:
+            if tipo is TipoEvento.CONFIRMACION:
+                continue
             await eventos.guardar(tx, EventoNuevo(node_id=1, tipo=tipo, ts_rx=T0))
     assert {e.tipo for e in await eventos.listar(bd.lector)} == {
         "pos", "latido", "mayday", "cancelacion", "inmovil", "termica", "telemetria"

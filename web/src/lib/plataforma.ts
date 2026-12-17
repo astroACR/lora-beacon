@@ -7,6 +7,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { RespuestaVersion } from './api/tipos';
 
 export const CLAVE_URL_SERVIDOR = 'lora_beacon.url_servidor';
+export const CLAVE_TOKEN_PM = 'lora_beacon.token_pm';
 export const CONTRATO_B4_ESPERADO = 1;
 
 export interface ResultadoServidorNativo {
@@ -32,23 +33,30 @@ export interface Plataforma {
   urlServidor(): string;
   urlGuardada(): string | null;
   fijarUrlServidor(url: string | null): string | null;
+  tokenPm(): string | null;
+  fijarTokenPm(token: string | null): void;
   mantenerPantallaEncendida(activo?: boolean): Promise<void>;
   descubrirServidor(timeoutMs?: number): Promise<string | null>;
 }
 
-export function normalizarUrlServidor(entrada: string | null | undefined): string | null {
-  if (!entrada) return null;
+export function extraerUrlYToken(entrada: string | null | undefined): { origin: string | null; token: string | null } {
+  if (!entrada) return { origin: null, token: null };
   const limpia = entrada.trim();
-  if (!limpia) return null;
+  if (!limpia) return { origin: null, token: null };
   const conEsquema = /^https?:\/\//i.test(limpia) ? limpia : `http://${limpia}`;
   try {
     const u = new URL(conEsquema);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    if (!u.hostname) return null;
-    return u.origin;
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { origin: null, token: null };
+    if (!u.hostname) return { origin: null, token: null };
+    const token = u.searchParams.get('token_pm')?.trim() || null;
+    return { origin: u.origin, token };
   } catch {
-    return null;
+    return { origin: null, token: null };
   }
+}
+
+export function normalizarUrlServidor(entrada: string | null | undefined): string | null {
+  return extraerUrlYToken(entrada).origin;
 }
 
 export async function consultarVersionServidor(baseUrl: string, timeoutMs = 4000): Promise<RespuestaVersion> {
@@ -66,6 +74,8 @@ export async function consultarVersionServidor(baseUrl: string, timeoutMs = 4000
       servidor: datos.servidor,
       contrato_b4: datos.contrato_b4,
       urls_lan: Array.isArray(datos.urls_lan) ? datos.urls_lan : [],
+      requiere_token_pm: Boolean(datos.requiere_token_pm),
+      token_pm: typeof datos.token_pm === 'string' ? datos.token_pm : undefined,
     };
   } finally {
     clearTimeout(temporizador);
@@ -101,9 +111,45 @@ function guardarUrl(url: string | null): void {
   }
 }
 
+function guardarToken(token: string | null): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (token === null) localStorage.removeItem(CLAVE_TOKEN_PM);
+    else localStorage.setItem(CLAVE_TOKEN_PM, token);
+  } catch {
+    // Sin localStorage disponible: el token queda solo en memoria durante la sesión.
+  }
+}
+
+function leerTokenGuardado(): string | null {
+  if (typeof window !== 'undefined') {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const tokUrl = sp.get('token_pm')?.trim();
+      if (tokUrl) {
+        guardarToken(tokUrl);
+        sp.delete('token_pm');
+        const q = sp.toString();
+        const limpia = `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`;
+        window.history.replaceState(null, '', limpia);
+        return tokUrl;
+      }
+    } catch {
+      // Ignorar si location o history no permiten limpieza.
+    }
+  }
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    return localStorage.getItem(CLAVE_TOKEN_PM)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 const nativa = Capacitor.isNativePlatform();
 const modoApp = esModoApp();
 let urlActual: string | null = modoApp ? leerUrlGuardada() : null;
+let tokenActual: string | null = leerTokenGuardado();
 
 async function probarGuardada(url: string, timeoutMs: number): Promise<string | null> {
   try {
@@ -141,11 +187,25 @@ export const plataforma: Plataforma = {
 
   fijarUrlServidor(entrada: string | null): string | null {
     if (!modoApp) return null;
-    const normalizada = entrada === null ? null : normalizarUrlServidor(entrada);
-    if (entrada !== null && normalizada === null) return null;
-    urlActual = normalizada;
-    guardarUrl(normalizada);
-    return normalizada;
+    const { origin, token } = entrada === null ? { origin: null, token: null } : extraerUrlYToken(entrada);
+    if (entrada !== null && origin === null) return null;
+    urlActual = origin;
+    guardarUrl(origin);
+    if (token) {
+      tokenActual = token;
+      guardarToken(token);
+    }
+    return origin;
+  },
+
+  tokenPm(): string | null {
+    return tokenActual;
+  },
+
+  fijarTokenPm(token: string | null): void {
+    const limpio = token?.trim() || null;
+    tokenActual = limpio;
+    guardarToken(limpio);
   },
 
   async mantenerPantallaEncendida(activo = true): Promise<void> {

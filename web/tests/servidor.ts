@@ -57,7 +57,7 @@ export class ServidorDemo {
 
   async arrancar(): Promise<void> {
     // --no-sync: el entorno ya lo sincronizó el webServer de playwright.config.ts.
-    const args = ['run', '--no-sync', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
+    const args = ['run', '--no-sync', '--offline', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
     this.proc = spawn('uv', args, { cwd: WEB, stdio: 'ignore', detached: process.platform !== 'win32' });
     await esperarListo(this.url);
   }

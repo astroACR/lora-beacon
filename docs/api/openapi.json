@@ -1677,7 +1677,7 @@
     "/api/padron": {
       "get": {
         "summary": "Buscar Padron",
-        "description": "Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave radial.",
+        "description": "Búsqueda instantánea en el padrón offline por número de servicio, nombre o clave de cargo.",
         "operationId": "buscar_padron_api_padron_get",
         "parameters": [
           {
@@ -2202,7 +2202,7 @@
     "/api/version": {
       "get": {
         "summary": "Obtener Version",
-        "description": "Devuelve versión del servidor, versión del contrato B4 y URLs LAN disponibles.",
+        "description": "Devuelve versión del servidor, contrato B4, URLs LAN y estado de emparejamiento (`D101`).",
         "operationId": "obtener_version_api_version_get",
         "responses": {
           "200": {
@@ -2213,6 +2213,55 @@
                   "additionalProperties": true,
                   "type": "object",
                   "title": "Response Obtener Version Api Version Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/token-pm/rotar": {
+      "post": {
+        "summary": "Rotar Token Pm",
+        "description": "Rota el token persistente LAN (solo perfil validado) devolviendo las URLs con token nuevo (`D101`).",
+        "operationId": "rotar_token_pm_api_token_pm_rotar_post",
+        "parameters": [
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Rotar Token Pm Api Token Pm Rotar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }

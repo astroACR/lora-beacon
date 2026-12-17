@@ -3,7 +3,7 @@
   // despliegues; A12, A13, D58, D64) y Reproducción histórica sobre el mapa desde evento.ts_rx
   // (SW-DAT-04, A21).
   import { onDestroy, onMount } from 'svelte';
-  import { obtener, url } from '../api/cliente';
+  import { obtener, urlConToken } from '../api/cliente';
   import type { RespuestaReproduccion, ResumenIncidente } from '../api/tipos';
   import AvisoModoSombra from '../components/AvisoModoSombra.svelte';
   import { duracion, horaServidor, horaServidorSeg } from '../formato';
@@ -23,6 +23,7 @@
   let resumen = $state<ResumenIncidente | null>(null);
   let repro = $state<RespuestaReproduccion | null>(null);
   let cargando = $state(true);
+  let cargandoRepro = $state(true);
   let error = $state<string | null>(null);
 
   let indice = $state(0);
@@ -36,17 +37,23 @@
 
   onMount(async () => {
     void cargarMapas(servidor.instancia || 'cerrado');
+    const promRepro = obtener<RespuestaReproduccion>(`/api/incidentes/${incidenteId}/reproduccion`)
+      .then((rep) => {
+        repro = rep;
+        indice = Math.max(0, rep.cuadros.length - 1);
+      })
+      .catch(() => {
+        if (!resumen) error = 'No se pudo cargar el resumen y la reproducción del incidente cerrado.';
+      })
+      .finally(() => {
+        cargandoRepro = false;
+      });
     try {
-      const [res, rep] = await Promise.all([
-        obtener<ResumenIncidente>(`/api/incidentes/${incidenteId}/resumen`),
-        obtener<RespuestaReproduccion>(`/api/incidentes/${incidenteId}/reproduccion`),
-      ]);
-      resumen = res;
-      repro = rep;
-      indice = Math.max(0, rep.cuadros.length - 1);
+      resumen = await obtener<ResumenIncidente>(`/api/incidentes/${incidenteId}/resumen`);
+      cargando = false;
+      await promRepro;
     } catch {
       error = 'No se pudo cargar el resumen y la reproducción del incidente cerrado.';
-    } finally {
       cargando = false;
     }
   });
@@ -204,7 +211,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <a
-            href={url(`/api/export/sci211.csv?incidente_id=${incidenteId}`)}
+            href={urlConToken(`/api/export/sci211.csv?incidente_id=${incidenteId}`)}
             download="SCI_211_Control_Recursos.csv"
             class="btn-base btn-primario text-xs no-underline"
             data-testid="export-sci211"
@@ -212,7 +219,7 @@
             ⬇ SCI 211 (Llegadas)
           </a>
           <a
-            href={url(`/api/export/sci204.csv?incidente_id=${incidenteId}`)}
+            href={urlConToken(`/api/export/sci204.csv?incidente_id=${incidenteId}`)}
             download="SCI_204_Asignaciones_Tacticas.csv"
             class="btn-base btn-primario text-xs no-underline"
             data-testid="export-sci204"
@@ -220,7 +227,7 @@
             ⬇ SCI 204 (Cuadrillas)
           </a>
           <a
-            href={url(`/api/export/registro.csv?incidente_id=${incidenteId}`)}
+            href={urlConToken(`/api/export/registro.csv?incidente_id=${incidenteId}`)}
             download="LoRa_Beacon_Registro_Completo.csv"
             class="btn-base btn-secundario text-xs no-underline"
             data-testid="export-registro"
@@ -228,7 +235,7 @@
             ⬇ Registro completo (CSV)
           </a>
           <a
-            href={url(`/api/export/despliegues.csv?incidente_id=${incidenteId}`)}
+            href={urlConToken(`/api/export/despliegues.csv?incidente_id=${incidenteId}`)}
             download="LoRa_Beacon_Despliegues.csv"
             class="btn-base btn-secundario text-xs no-underline"
             data-testid="export-despliegues"
@@ -295,7 +302,11 @@
       {/if}
 
       <!-- Reproducción del Incidente sobre el Mapa desde evento.ts_rx (SW-DAT-04, A21) -->
-      {#if repro}
+      {#if cargandoRepro && !repro}
+        <section class="bg-superficie border border-suave rounded-xl p-4 text-sm text-secundario" data-testid="panel-reproduccion-cargando">
+          Construyendo línea de tiempo…
+        </section>
+      {:else if repro}
         <section class="bg-superficie border border-suave rounded-xl p-4 flex flex-col h-[480px]" data-testid="panel-reproduccion">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
             <div>

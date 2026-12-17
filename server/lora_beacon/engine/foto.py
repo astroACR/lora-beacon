@@ -135,6 +135,7 @@ class VistaAlarma:
     desenlazado: datetime | None = None
     cuadrilla_dotacion: int | None = None  # D93: total integrantes de la cuadrilla en alerta
     cuadrilla_sin_wearable: int = 0  # D93: integrantes sin wearable en esa cuadrilla
+    posible_reinicio_nodo: bool = False  # D100: llegó latido mayday_activo=0 tras abrir alarma
 
 
 @dataclass(frozen=True)
@@ -359,6 +360,12 @@ def componer(
         previa = ultima_cerrada.get(dispositivo) if f is None and dispositivo is not None else None
         anterior = None if previa is None else bomberos.get(previa.bombero_id)
         vc_al = vista_cu_por_id.get(f.cuadrilla_id) if (f is not None and f.cuadrilla_id is not None) else None
+        posible_reinicio = bool(
+            al.ts_cancelacion is None
+            and nodo is not None
+            and nodo.latido_sin_mayday_ts is not None
+            and nodo.latido_sin_mayday_ts > al.ts_inicio
+        )
         vistas.append(
             VistaAlarma(
                 alarma=al,
@@ -371,6 +378,7 @@ def componer(
                 desenlazado=None if previa is None else previa.hasta,
                 cuadrilla_dotacion=None if vc_al is None else vc_al.dotacion_total,
                 cuadrilla_sin_wearable=0 if vc_al is None else vc_al.sin_wearable,
+                posible_reinicio_nodo=posible_reinicio,
             )
         )
 

@@ -63,8 +63,16 @@
   let tipo = $state('forestal');
   let tZona = $state('');
   let modoSombra = $state(true);
+  let modoSombraInicializado = false;
   let abriendo = $state(false);
   const puedeAbrir = $derived(nombre.trim() !== '' && tZona !== '' && !abriendo);
+
+  $effect(() => {
+    if (!modoSombraInicializado && servidor.parametros) {
+      modoSombraInicializado = true;
+      modoSombra = servidor.parametros.modo_sombra_defecto ?? true;
+    }
+  });
 
   function mensajeError(e: unknown): string {
     if (!(e instanceof ErrorApi)) return 'No se pudo contactar al servidor local.';

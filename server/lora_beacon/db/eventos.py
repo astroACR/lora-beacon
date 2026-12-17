@@ -186,18 +186,55 @@ async def llegadas_bomberos(c: aiosqlite.Connection, incidente_id: int) -> dict[
     """
     asignaciones: dict[str, list[tuple[int, datetime, datetime | None]]] = {}
     for f in await todos(
-        c, "SELECT bombero_id, dispositivo_id, desde, hasta FROM asignacion WHERE incidente_id = ? ORDER BY id", (incidente_id,)
+        c, "SELECT bombero_id, dispositivo_id, desde, hasta FROM asignacion WHERE incidente_id = ? AND dispositivo_id IS NOT NULL ORDER BY id", (incidente_id,)
     ):
         asignaciones.setdefault(f["dispositivo_id"], []).append(
             (f["bombero_id"], tiempo.desde_texto(f["desde"]), tiempo.opcional(f["hasta"]))
         )
-    filas = await todos(
-        c,
-        "SELECT dispositivo_id, ts_rx FROM evento WHERE incidente_id = ? AND dispositivo_id IS NOT NULL ORDER BY id",
-        (incidente_id,),
-    )
+    if not asignaciones:
+        return {}
+
     llegadas: dict[int, datetime] = {}
-    for f in filas:
+    # Fast-path O(equipos) cuando cada dispositivo tuvo una sola asignación en el incidente (A4-04).
+    if all(len(lista) == 1 for lista in asignaciones.values()):
+        filas = await todos(
+            c,
+            "SELECT dispositivo_id, MIN(ts_rx) AS primera_ts FROM evento "
+            "WHERE incidente_id = ? AND dispositivo_id IS NOT NULL GROUP BY dispositivo_id",
+            (incidente_id,),
+        )
+        # Validar que el primer evento ocurrió dentro de la ventana [desde, hasta]; si el equipo reportó
+        # antes del enlace único (ej. desenlace/reenlace o pre-enlace), caer al escaneo exacto para ese equipo.
+        equipos_revisar: list[str] = []
+        for f in filas:
+            did = f["dispositivo_id"]
+            lista_did = asignaciones.get(did)
+            if not lista_did:
+                continue
+            bombero_id, inicio, fin = lista_did[0]
+            ts_rx = tiempo.desde_texto(f["primera_ts"])
+            if inicio <= ts_rx and (fin is None or ts_rx < fin):
+                previa = llegadas.get(bombero_id)
+                if previa is None or ts_rx < previa:
+                    llegadas[bombero_id] = ts_rx
+            else:
+                equipos_revisar.append(did)
+        if not equipos_revisar:
+            return llegadas
+        placeholders = ", ".join("?" * len(equipos_revisar))
+        filas_det = await todos(
+            c,
+            f"SELECT dispositivo_id, ts_rx FROM evento WHERE incidente_id = ? AND dispositivo_id IN ({placeholders}) ORDER BY id",
+            (incidente_id, *equipos_revisar),
+        )
+    else:
+        filas_det = await todos(
+            c,
+            "SELECT dispositivo_id, ts_rx FROM evento WHERE incidente_id = ? AND dispositivo_id IS NOT NULL ORDER BY id",
+            (incidente_id,),
+        )
+
+    for f in filas_det:
         ts_rx = tiempo.desde_texto(f["ts_rx"])
         for bombero_id, inicio, fin in asignaciones.get(f["dispositivo_id"], ()):
             if inicio <= ts_rx and (fin is None or ts_rx < fin):

@@ -105,19 +105,23 @@ test('test_sw_asg_01_a10_d78_d80_armar_cuadrilla_desde_el_mapa_desplegar_reorden
   await modal.locator(`[data-bombero="${bravo}"] input`).check();
   await modal.getByTestId(`lider-${bravo}`).click();
   // D80: 2 integrantes < N_mín_cuadrilla = 5: aviso, sin bloquear.
-  await expect(modal.getByTestId('aviso-minimo')).toContainText('2 integrantes; el mínimo es 5');
+  await expect(modal.getByTestId('aviso-minimo')).toContainText('2 integrantes; el mínimo recomendado es 5');
   await modal.getByTestId('nombre-cuadrilla').fill('C5');
   await modal.getByTestId('tarea-cuadrilla').fill('Apoyo flanco este');
   await modal.getByTestId('guardar-cuadrilla').click();
   await expect(modal).toHaveCount(0);
+  await sinDesplazamiento(page);
 
   // D57: la cuadrilla nueva queda al final de la lista, replegada; el líder primero (★).
+  await page.getByTestId('tab-por-cuadrilla').click();
   const titulos = page.getByTestId('encabezado-cuadrilla');
-  await expect(titulos.last()).toContainText('C5 · Apoyo flanco este');
-  await expect(titulos.last()).toContainText('Replegada');
-  await expect(page.getByTestId('grupo-cuadrilla').last().getByTestId('fila-bombero').first()).toContainText('★');
-  await expect(page.getByTestId('grupo-cuadrilla').last().getByTestId('fila-bombero').first()).toContainText('O. Bravo');
-  await sinDesplazamiento(page);
+  const c5 = encabezado(page, 'C5');
+  await expect(c5).toContainText('C5 · Apoyo flanco este');
+  await expect(c5).toContainText('Replegada');
+  const grupoC5 = page.getByTestId('grupo-cuadrilla').filter({ has: c5 });
+  await expect(grupoC5.getByTestId('fila-bombero').first()).toContainText('★');
+  await expect(grupoC5.getByTestId('fila-bombero').first()).toContainText('O. Bravo');
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800);
 
   // Tarjeta de la cuadrilla (encabezado de 32 px → acciones de 44 px): Desplegar con aviso (D80).
   await encabezado(page, 'C5').click();
@@ -149,22 +153,23 @@ test('test_sw_asg_01_a10_d78_d80_armar_cuadrilla_desde_el_mapa_desplegar_reorden
 
 test('test_sw_asg_03_sw_asg_04_editar_cuadrilla_integrantes_lider_y_tarea', async ({ page, demo }) => {
   await entrar(page, demo.url);
+  await page.getByTestId('tab-por-cuadrilla').click();
   const navarro = await demo.bomberoId('I. Navarro');
-  await encabezado(page, 'C1').click();
+  await encabezado(page, 'C3').click();
   await page.getByTestId('tarjeta-cuadrilla').getByTestId('editar-cuadrilla').click();
   const modal = page.getByTestId('modal-cuadrilla');
   await expect(modal.getByTestId('destino-cuadrilla')).toHaveValue(/\d+/);
-  await expect(modal.locator('[data-testid="fila-integrante"] input:checked')).toHaveCount(5);
+  await expect(modal.locator('[data-testid="fila-integrante"] input:checked')).toHaveCount(4);
   await modal.locator(`[data-bombero="${navarro}"] input`).check();
   await modal.getByTestId(`lider-${navarro}`).click();
-  await modal.getByTestId('tarea-cuadrilla').fill('Línea norte, sector alto');
-  await expect(modal.getByTestId('aviso-minimo')).toHaveCount(0); // 6 ≥ 5
+  await modal.getByTestId('tarea-cuadrilla').fill('Cortafuego sur ampliado');
+  await expect(modal.getByTestId('aviso-minimo')).toHaveCount(0); // 5 ≥ 5
   await modal.getByTestId('guardar-cuadrilla').click();
-  await expect(encabezado(page, 'C1')).toContainText('C1 · Línea norte, sector alto');
-  const c1 = page.getByTestId('grupo-cuadrilla').filter({ has: encabezado(page, 'C1') });
-  await expect(c1.getByTestId('fila-bombero')).toHaveCount(6);
-  await expect(c1.getByTestId('fila-bombero').first()).toContainText('★');
-  await expect(c1.getByTestId('fila-bombero').first()).toContainText('I. Navarro');
+  await expect(encabezado(page, 'C3')).toContainText('C3 · Cortafuego sur ampliado');
+  const c3 = page.getByTestId('grupo-cuadrilla').filter({ has: encabezado(page, 'C3') });
+  await expect(c3.getByTestId('fila-bombero')).toHaveCount(5);
+  await expect(c3.getByTestId('fila-bombero').first()).toContainText('★');
+  await expect(c3.getByTestId('fila-bombero').first()).toContainText('I. Navarro');
   // SW-ASG-03: entra a una cuadrilla desplegada y cuenta desde que entra (D56).
   await expect(fila(page, 'I. Navarro')).toContainText('0 h 00');
   const tipos = (await demo.bitacora()).slice(-3).map((e) => e.tipo);
@@ -173,18 +178,19 @@ test('test_sw_asg_03_sw_asg_04_editar_cuadrilla_integrantes_lider_y_tarea', asyn
 
 test('test_d59_disolver_cuadrilla_desplegada_con_aviso', async ({ page, demo }) => {
   await entrar(page, demo.url);
-  await encabezado(page, 'C4').click();
+  await page.getByTestId('tab-por-cuadrilla').click();
+  await encabezado(page, 'C3').click();
   await page.getByTestId('tarjeta-cuadrilla').getByTestId('disolver-cuadrilla').click();
   const modal = page.getByTestId('modal-disolver');
   await modal.getByTestId('disolver-confirmar').click();
   // Está desplegada: primero el aviso de D59 (hora, integrantes, tarea y zona aproximada).
   const aviso = modal.getByTestId('aviso-d59');
-  await expect(aviso).toContainText('Vigía y patrullaje oeste');
-  await expect(aviso).toContainText('B. Araya');
+  await expect(aviso).toContainText('Cortafuego sur');
+  await expect(aviso).toContainText('S. Reyes');
   await expect(aviso).toContainText(/19H \d{6} E \d{7} N/);
-  await expect(encabezado(page, 'C4')).toHaveCount(1); // nada cambió sin confirmar
+  await expect(encabezado(page, 'C3')).toHaveCount(1); // nada cambió sin confirmar
   await modal.getByTestId('disolver-confirmar-d59').click();
-  await expect(encabezado(page, 'C4')).toHaveCount(0);
+  await expect(encabezado(page, 'C3')).toHaveCount(0);
   await expect(page.getByTestId('fila-bombero')).toHaveCount(20); // siguen en la lista, en el PM
   await expect(encabezado(page, 'Sin asignar · en PM')).toHaveCount(1);
   const tipos = (await demo.bitacora()).slice(-2).map((e) => e.tipo);
@@ -194,48 +200,48 @@ test('test_d59_disolver_cuadrilla_desplegada_con_aviso', async ({ page, demo }) 
 test('test_sw_asg_05_a11_d78_nodo_sin_enlazar_se_enlaza_y_despliega_en_cuadrilla_nueva', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await demo.demo('nodo-tardio');
-  // D78: el aviso va en la columna del mapa; la lista no cambia de alto.
-  const aviso = page.getByTestId('columna-mapa').getByTestId('sin-enlazar');
-  await expect(aviso).toContainText('Nodo sin enlazar detectado: LB-21');
-  await expect(page.getByTestId('lista-personal').getByTestId('sin-enlazar')).toHaveCount(0);
+  // D90/D78: la píldora compacta avisa en el mapa y LB-21 aparece como marcador sin enlazar sin scroll en lista.
+  await expect(page.getByTestId('columna-mapa').getByTestId('pildora-sin-caracterizar')).toBeVisible();
+  await expect(page.locator('[data-marcador="sin_enlazar:LB-21"]')).toBeVisible();
   await sinDesplazamiento(page);
 
-  await aviso.getByTestId('enlazar-ahora').click();
-  const modal = page.getByTestId('modal-nodo-tardio');
-  await expect(modal.getByTestId('tardio-desplegar')).toBeDisabled();
-  await modal.getByTestId('tardio-nombre').fill('C. Mendoza');
-  await expect(modal.getByTestId('tardio-desplegar')).toBeDisabled(); // nadie sale solo
-  // A11: cualquier bombero puede ser compañero, también uno de una cuadrilla desplegada.
+  // Caracterizar LB-21 desde su tarjeta en el mapa y desplegarlo con compañeros en una cuadrilla nueva.
+  await page.locator('[data-marcador="sin_enlazar:LB-21"]').click();
+  const tarjeta = page.getByTestId('tarjeta-inspeccion');
+  await tarjeta.getByTestId('enlazar-ahora-tarjeta').click();
+  await tarjeta.getByTestId('input-caracterizar-inline').fill('C. Mendoza');
+  await tarjeta.getByTestId('btn-guardar-caracterizar').click();
+  await expect(page.getByTestId('fila-bombero')).toHaveCount(21);
+
+  await fila(page, 'C. Mendoza').click();
+  await page.getByTestId('tarjeta-inspeccion').getByTestId('asignar-cuadrilla').click();
+  const modal = page.getByTestId('modal-cuadrilla');
   const flores = await demo.bomberoId('K. Flores');
   const navarro = await demo.bomberoId('I. Navarro');
-  await modal.locator(`[data-testid="fila-companero"][data-bombero="${flores}"] input`).check();
-  await modal.locator(`[data-testid="fila-companero"][data-bombero="${navarro}"] input`).check();
-  await expect(modal.getByTestId('aviso-minimo')).toContainText('3 integrantes; el mínimo es 5');
-  // El bombero recién enlazado puede ser el líder (pedido del autor al revisar P5).
-  await expect(modal.getByTestId('fila-nuevo')).toContainText('C. Mendoza');
-  await modal.getByTestId('lider-nuevo').click();
-  await expect(modal.getByTestId('lider-nuevo')).toHaveAttribute('aria-pressed', 'true');
-  await modal.getByTestId('tardio-tarea').fill('Apoyo segundo carro');
-  await modal.getByTestId('tardio-desplegar').click();
+  await modal.locator(`[data-bombero="${flores}"] input`).check();
+  await modal.locator(`[data-bombero="${navarro}"] input`).check();
+  await expect(modal.getByTestId('aviso-minimo')).toContainText('3 integrantes; el mínimo recomendado es 5');
+  await modal.getByTestId('nombre-cuadrilla').fill('C5');
+  await modal.getByTestId('tarea-cuadrilla').fill('Apoyo segundo carro');
+  await modal.getByTestId('guardar-cuadrilla').click();
   await expect(modal).toHaveCount(0);
 
-  await expect(page.getByTestId('sin-enlazar')).toHaveCount(0);
-  await expect(page.getByTestId('fila-bombero')).toHaveCount(21);
+  await page.getByTestId('tab-por-cuadrilla').click();
   const c5 = encabezado(page, 'C5 · Apoyo segundo carro');
   await expect(c5).toBeVisible();
+  await c5.click();
+  await page.getByTestId('tarjeta-cuadrilla').getByTestId('desplegar-replegar').click();
   await expect(c5).not.toContainText('Replegada');
+
   const grupo = page.getByTestId('grupo-cuadrilla').filter({ has: c5 });
   await expect(grupo.getByTestId('fila-bombero')).toHaveCount(3);
   await expect(grupo.getByTestId('fila-bombero').first()).toContainText('★');
-  await expect(grupo.getByTestId('fila-bombero').first()).toContainText('C. Mendoza'); // líder: el recién enlazado
+  await expect(grupo.getByTestId('fila-bombero').first()).toContainText('C. Mendoza');
 
   const b = await demo.bitacora();
-  const desde = b.findIndex((e) => e.tipo === 'asignacion_abierta' && JSON.stringify(e.detalle).includes('LB-21'));
-  expect(desde).toBeGreaterThanOrEqual(0);
-  const tipos = b.slice(desde).map((e) => e.tipo);
-  expect(tipos[0]).toBe('asignacion_abierta');
+  const tipos = b.map((e) => e.tipo);
   expect(tipos).toContain('cuadrilla_creada');
-  const despliegue = b.slice(desde).find((e) => e.tipo === 'cuadrilla_desplegada')!;
+  const despliegue = b.findLast((e) => e.tipo === 'cuadrilla_desplegada')!;
   expect(despliegue.detalle).toMatchObject({ bajo_minimo: { integrantes: 3, minimo: 5 } });
 });
 
@@ -265,17 +271,17 @@ test('test_d63_d68_cambiar_equipo_y_quitar_en_la_operativa', async ({ page, demo
   await quitar.getByRole('button', { name: 'Cancelar' }).click();
   await expect(fila(page, 'J. Soto')).toHaveCount(1);
 
-  // En una cuadrilla desplegada: aviso y confirmación antes de sacarlo de la lista (D63).
-  await fila(page, 'P. Rojas').click();
+  // En una cuadrilla desplegada (C3): aviso y confirmación antes de sacarlo de la lista (D63).
+  await fila(page, 'T. Contreras').click();
   await page.getByTestId('tarjeta-inspeccion').getByTestId('quitar').click();
   quitar = page.getByTestId('modal-quitar');
   await expect(quitar.getByTestId('quitar-confirmar')).toBeDisabled(); // motivo obligatorio
   await quitar.getByTestId('motivo-sale_del_incidente').check();
   await quitar.getByTestId('quitar-confirmar').click();
-  await expect(quitar.getByTestId('aviso-quitar')).toContainText('Está en la cuadrilla C1, desplegada desde las');
-  await expect(fila(page, 'P. Rojas')).toHaveCount(1); // nada cambió sin confirmar
+  await expect(quitar.getByTestId('aviso-quitar')).toContainText('Está en la cuadrilla C3, desplegada desde las');
+  await expect(fila(page, 'T. Contreras')).toHaveCount(1); // nada cambió sin confirmar
   await quitar.getByTestId('confirmar-quitar').click();
-  await expect(fila(page, 'P. Rojas')).toHaveCount(0);
+  await expect(fila(page, 'T. Contreras')).toHaveCount(0);
   await expect(page.getByTestId('fila-bombero')).toHaveCount(19);
 
   const b = await demo.bitacora();
@@ -338,6 +344,7 @@ test('test_sw_asg_06_d77_identificar_nodo_pista_y_marca_ajeno', async ({ page, d
 
 test('test_t_zona_y_t_rastro_se_cambian_durante_el_incidente', async ({ page, demo }) => {
   await entrar(page, demo.url);
+  await page.getByTestId('tab-por-cuadrilla').click();
   await expect(page.locator('[data-testid="encabezado-cuadrilla"][data-rotar="true"]')).toHaveCount(1); // C3: 3 h 05 > 3 h
   await page.getByTestId('sel-tzona').selectOption('240');
   // El servidor recalcula la alerta de T_zona (D56): 3 h 05 < 4 h.

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
@@ -15,6 +16,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -85,8 +87,17 @@ public class LoraBeaconNativoPlugin extends Plugin {
         final AtomicBoolean terminado = new AtomicBoolean(false);
         final AtomicBoolean resolviendo = new AtomicBoolean(false);
         final NsdManager.DiscoveryListener[] holder = new NsdManager.DiscoveryListener[1];
+        final Object[] infoCbHolder = new Object[1];
 
         final Runnable liberar = () -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && infoCbHolder[0] != null) {
+                try {
+                    nsdManager.unregisterServiceInfoCallback((NsdManager.ServiceInfoCallback) infoCbHolder[0]);
+                } catch (Exception ignored) {
+                    // Callback ya desregistrado.
+                }
+                infoCbHolder[0] = null;
+            }
             if (holder[0] != null) {
                 try {
                     nsdManager.stopServiceDiscovery(holder[0]);
@@ -122,6 +133,59 @@ public class LoraBeaconNativoPlugin extends Plugin {
                 String tipo = service.getServiceType();
                 if (tipo == null || !tipo.contains("_lorabeacon._tcp")) return;
                 if (!resolviendo.compareAndSet(false, true)) return;
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    NsdManager.ServiceInfoCallback cb = new NsdManager.ServiceInfoCallback() {
+                        @Override
+                        public void onServiceInfoCallbackRegistrationFailed(int errorCode) {
+                            resolviendo.set(false);
+                        }
+
+                        @Override
+                        public void onServiceUpdated(NsdServiceInfo serviceInfo) {
+                            List<InetAddress> hosts = serviceInfo.getHostAddresses();
+                            int puerto = serviceInfo.getPort();
+                            if (hosts == null || puerto <= 0) return;
+                            String ipv4 = null;
+                            for (InetAddress h : hosts) {
+                                if (h instanceof Inet4Address) {
+                                    String raw = h.getHostAddress();
+                                    if (raw != null && !raw.isEmpty() && !raw.startsWith("127.")) {
+                                        ipv4 = raw;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (ipv4 == null) return;
+                            int pct = ipv4.indexOf('%');
+                            if (pct > 0) ipv4 = ipv4.substring(0, pct);
+
+                            if (terminado.compareAndSet(false, true)) {
+                                handler.removeCallbacks(porTiempo);
+                                liberar.run();
+                                JSObject res = new JSObject();
+                                res.put("url", "http://" + ipv4 + ":" + puerto);
+                                res.put("host", ipv4);
+                                res.put("puerto", puerto);
+                                res.put("nombre", serviceInfo.getServiceName());
+                                call.resolve(res);
+                            }
+                        }
+
+                        @Override
+                        public void onServiceLost() {
+                            resolviendo.set(false);
+                        }
+
+                        @Override
+                        public void onServiceInfoCallbackUnregistered() {
+                            // Limpieza completada.
+                        }
+                    };
+                    infoCbHolder[0] = cb;
+                    nsdManager.registerServiceInfoCallback(service, ctx.getMainExecutor(), cb);
+                    return;
+                }
 
                 nsdManager.resolveService(
                     service,

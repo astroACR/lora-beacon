@@ -37,9 +37,21 @@ export function desbloquear(): void {
   if (sonido.desbloqueado) return;
   try {
     ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
-    tono('sine', [[660, 0]], 0.03, 0.08); // confirmación sutil
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          if (!ctx || ctx.state !== 'running') return;
+          sonido.desbloqueado = true;
+          tono('sine', [[660, 0]], 0.03, 0.08);
+        })
+        .catch(() => {
+          // Navegador bloqueó audio sin gesto válido; el chip "Activar sonido" sigue visible.
+        });
+      return;
+    }
     sonido.desbloqueado = true;
+    tono('sine', [[660, 0]], 0.03, 0.08); // confirmación sutil
   } catch (e) {
     console.warn('AudioContext no disponible:', e);
   }

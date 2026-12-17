@@ -31,6 +31,8 @@ u_canal_pct = 25            # U_canal, uso máximo del canal. Plan (blog técnic
 eirp_max_dbm = 27           # EIRP_máx. SUBTEL, Res. 1985. Ver.
 m_desv_db = 5               # M_desv, margen de desvanecimiento. Hernández Ortiz et al. 2026. Lim.
 m_obst_db = [10, 15]        # M_obst, margen por concreto (V2). Hernández Ortiz et al. 2026. Lim.
+rssi_alerta_dbm = -115      # D100: umbral de RSSI bajo en Vista RF (ShortSlow SF8 / -123,5 dBm).
+modo_normativo_eirp = false # D98: permisivo hasta 22 dBm en prototipo; true activa tope <= 27 dBm SUBTEL.
 
 [incidente]
 n_bomberos = 20                                 # N_bomberos por incidente. Contexto operativo. Ver.
@@ -47,6 +49,7 @@ n_min_cuadrilla = 5                             # N_mín_cuadrilla, integrantes 
 # registrados que dejaron de reportar hasta esta cantidad de segundos antes de su primer paquete.
 # La sugerencia no decide nada: la identificación la hace una persona. Inf.
 ventana_pista_s = 600
+modo_sombra_defecto = true                      # D97: activo en primeras salidas en el Cuerpo; apagable en producción.
 
 [v3]
 r_uwb_m = 15                # R_uwb, alcance UWB a través de 1 muro (≥). Plan. PV.

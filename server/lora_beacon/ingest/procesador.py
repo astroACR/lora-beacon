@@ -66,6 +66,7 @@ class Procesador:
         *,
         periodo_evaluacion_s: float,
         al_cambiar: AlCambiar | None = None,
+        al_nuevo_mayday: Callable[[int], None] | None = None,
         ventana_pista_s: float | None = None,
     ) -> None:
         self._bd = bd
@@ -74,6 +75,8 @@ class Procesador:
         self._periodo = periodo_evaluacion_s
         self._ventana_pista = ventana_pista_s  # pista automática de un nodo no identificado (D77)
         self.al_cambiar = al_cambiar
+        self.al_nuevo_mayday = al_nuevo_mayday
+        self._lock = asyncio.Lock()
         self.observadores: list[Observador] = []
         self.ultimo_paquete: datetime | None = None  # ts_rx del último paquete guardado (SIS-INT-03)
         self._nodos: dict[int, EstadoNodo] = {}
@@ -108,15 +111,21 @@ class Procesador:
 
     async def iniciar(self) -> Foto:
         """Reconstruye el motor desde la tabla evento y compone la primera foto."""
-        guardados = await eventos.desde_ultimo_cierre(self._bd.lector)
-        self._nodos = reconstruir((EventoRadio.desde_evento(e) for e in guardados), self._p)
-        return await self.refrescar()
+        async with self._lock:
+            guardados = await eventos.desde_ultimo_cierre(self._bd.lector)
+            self._nodos = reconstruir((EventoRadio.desde_evento(e) for e in guardados), self._p)
+            self.ultimo_paquete = max((e.ts_rx for e in guardados), default=self.ultimo_paquete)
+            return await self._refrescar_sin_lock()
 
     async def refrescar(self) -> Foto:
         """Vuelve a leer personal, cuadrillas y alarmas (tras una acción de un operador).
 
-        Lee todo primero y lo asigna de una vez, sin esperas entre medio: la evaluación periódica,
-        que corre en el mismo bucle, nunca ve una mezcla de datos nuevos y viejos."""
+        Protegido con `asyncio.Lock` y lectura atómica en `bd.lector` para evitar mezclas
+        inconsistentes entre `bomberos` y `asignaciones` (`KeyError` en `componer()`)."""
+        async with self._lock:
+            return await self._refrescar_sin_lock()
+
+    async def _refrescar_sin_lock(self) -> Foto:
         c = self._bd.lector
         incidente = await incidentes.abierto(c)
         bomberos = {b.id: b for b in await personal.bomberos(c)}
@@ -188,53 +197,86 @@ class Procesador:
     async def procesar(self, lote: Sequence[EventoRadio]) -> Foto:
         """Guarda y aplica un lote de eventos. Si la BD rechaza el lote, reintenta uno por uno para
         no perder los demás (SIS-INT-03): solo se descarta, con un error en el registro, el que falla."""
-        try:
-            guardados, cambio_alarmas, cambio_personal = await self._guardar(lote)
-        except ErrorDatos:
-            if len(lote) == 1:
-                log.exception("la BD rechazó un evento de %s; se descarta", lote[0].node_id)
-                return self.evaluar()
-            guardados, cambio_alarmas, cambio_personal = [], False, False
-            for e in lote:
-                try:
-                    g, c, cp = await self._guardar([e])
-                except ErrorDatos:
-                    log.exception("la BD rechazó un evento de %s; se descarta", e.node_id)
-                    continue
-                guardados += g
-                cambio_alarmas |= c
-                cambio_personal |= cp
-        equipo_por_node = {d.node_id: d.id for d in self._dispositivos if d.node_id is not None}
-        asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones if a.dispositivo_id is not None}
-        for e in guardados:
-            self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
-            if self.ultimo_paquete is None or e.ts_rx > self.ultimo_paquete:
-                self.ultimo_paquete = e.ts_rx
-            if self._incidente is not None:
-                eq = equipo_por_node.get(e.node_id)
-                asg = None if eq is None else asign_por_equipo.get(eq)
-                if asg is not None and asg.desde <= e.ts_rx:
-                    prev = self._llegadas.get(asg.bombero_id)
-                    if prev is None or e.ts_rx < prev:
-                        self._llegadas[asg.bombero_id] = e.ts_rx
-        if cambio_personal:
-            return await self.refrescar()
-        if cambio_alarmas:
-            self._alarmas = await alarmas.abiertas(self._bd.lector)
-        return self.evaluar()
+        async with self._lock:
+            lote_ord = sorted(
+                lote,
+                key=lambda e: 0 if e.tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION) else 1,
+            )
+            try:
+                guardados, cambio_alarmas, cambio_personal, nuevos_maydays = await self._guardar(lote_ord)
+            except ErrorDatos:
+                if len(lote_ord) == 1:
+                    log.exception("la BD rechazó un evento de %s; se descarta", lote_ord[0].node_id)
+                    return self.evaluar()
+                guardados, cambio_alarmas, cambio_personal, nuevos_maydays = [], False, False, []
+                for e in lote_ord:
+                    try:
+                        g, c, cp, nm = await self._guardar([e])
+                    except ErrorDatos:
+                        log.exception("la BD rechazó un evento de %s; se descarta", e.node_id)
+                        continue
+                    guardados += g
+                    cambio_alarmas |= c
+                    cambio_personal |= cp
+                    nuevos_maydays += nm
+            equipo_por_node = {d.node_id: d.id for d in self._dispositivos if d.node_id is not None}
+            asign_por_equipo = {a.dispositivo_id: a for a in self._asignaciones if a.dispositivo_id is not None}
+            for e in guardados:
+                self._nodos[e.node_id] = aplicar(self._nodos.get(e.node_id), e, self._p)
+                if self.ultimo_paquete is None or e.ts_rx > self.ultimo_paquete:
+                    self.ultimo_paquete = e.ts_rx
+                if self._incidente is not None:
+                    eq = equipo_por_node.get(e.node_id)
+                    asg = None if eq is None else asign_por_equipo.get(eq)
+                    if asg is not None and asg.desde <= e.ts_rx:
+                        prev = self._llegadas.get(asg.bombero_id)
+                        if prev is None or e.ts_rx < prev:
+                            self._llegadas[asg.bombero_id] = e.ts_rx
+            if cambio_personal:
+                foto = await self._refrescar_sin_lock()
+            else:
+                if cambio_alarmas:
+                    self._alarmas = await alarmas.abiertas(self._bd.lector)
+                foto = self.evaluar()
+        if self.al_nuevo_mayday is not None:
+            for mid in nuevos_maydays:
+                self.al_nuevo_mayday(mid)
+        return foto
 
-    async def _guardar(self, lote: Sequence[EventoRadio]) -> tuple[list[EventoRadio], bool, bool]:
+    async def _guardar(self, lote: Sequence[EventoRadio]) -> tuple[list[EventoRadio], bool, bool, list[int]]:
         cambio_alarmas = False
         cambio_personal = False
+        nuevos_maydays: list[int] = []
+        lote_bd = [e for e in lote if e.tipo is not TipoEvento.CONFIRMACION]
         contadores_prev: dict[int, int | None] = {
             nid: nodo.contador for nid, nodo in self._nodos.items()
         }
         async with self._bd.escribir() as tx:
             inc = await incidentes.abierto(tx)
             inc_id = None if inc is None else inc.id
-            await eventos.guardar_lote(tx, [e.a_evento_nuevo(inc_id) for e in lote])
+            if lote_bd:
+                await eventos.guardar_lote(tx, [e.a_evento_nuevo(inc_id) for e in lote_bd])
             comps = await padron.companias(tx) if inc_id is not None else []
-            for e in lote:
+            disp_por_node = (
+                {d.node_id: d for d in await personal.dispositivos(tx) if d.node_id is not None}
+                if inc_id is not None and lote_bd
+                else {}
+            )
+            asg_por_disp = (
+                {
+                    a.dispositivo_id: a
+                    for a in await incidentes.asignaciones(tx, inc_id)
+                    if a.hasta is None and a.dispositivo_id is not None
+                }
+                if inc_id is not None and lote_bd
+                else {}
+            )
+            bomberos_por_id = (
+                {b.id: b for b in await personal.bomberos(tx)}
+                if inc_id is not None and lote_bd
+                else {}
+            )
+            for e in lote_bd:
                 if e.mayday_id is not None:
                     if e.tipo is TipoEvento.MAYDAY or e.tipo is TipoEvento.LATIDO:
                         # D50 reglas 1 y 2; D51: un latido con un mayday activo desconocido lo crea.
@@ -242,6 +284,8 @@ class Procesador:
                             tx, node_id=e.node_id, mayday_id=e.mayday_id, ts=e.ts_rx, incidente_id=inc_id
                         )
                         cambio_alarmas |= r.nueva
+                        if r.nueva:
+                            nuevos_maydays.append(e.mayday_id)
                     elif e.tipo is TipoEvento.CANCELACION:
                         # D50 reglas 3 y 4; SIS-CON-10.
                         _, rc = await alarmas.registrar_cancelacion(
@@ -250,9 +294,9 @@ class Procesador:
                         cambio_alarmas |= rc in (ResultadoCancelacion.CANCELADA, ResultadoCancelacion.SIN_MAYDAY)
 
                 if inc_id is not None:
-                    disp = await personal.dispositivo_por_node_id(tx, e.node_id)
+                    disp = disp_por_node.get(e.node_id)
                     if disp is not None and disp.tipo == TipoDispositivo.WEARABLE:
-                        asg = await incidentes.asignacion_abierta(tx, inc_id, disp.id)
+                        asg = asg_por_disp.get(disp.id)
                         # Auto-incorporación de wearables CBP (X10+) o con numero_servicio en telemetría.
                         if asg is None and (
                             padron.inferir_compania_id(disp.id, comps) is not None
@@ -262,10 +306,18 @@ class Procesador:
                                 tx, incidente_id=inc_id, dispositivo_id=disp.id, ts=e.ts_rx, perfil="ci"
                             )
                             if asg is not None:
+                                asg_por_disp[disp.id] = asg
+                                b_nuevo = await personal.obtener_bombero(tx, asg.bombero_id)
+                                if b_nuevo is not None:
+                                    bomberos_por_id[b_nuevo.id] = b_nuevo
                                 cambio_personal = True
 
                         if e.tipo is TipoEvento.LATIDO and asg is not None:
-                            b = await personal.obtener_bombero(tx, asg.bombero_id)
+                            b = bomberos_por_id.get(asg.bombero_id)
+                            if b is None:
+                                b = await personal.obtener_bombero(tx, asg.bombero_id)
+                                if b is not None:
+                                    bomberos_por_id[b.id] = b
                             prev_c = contadores_prev.get(e.node_id)
                             if e.contador is not None:
                                 contadores_prev[e.node_id] = e.contador
@@ -283,6 +335,12 @@ class Procesador:
                                             origen="telemetria",
                                             numero_servicio=e.numero_servicio,
                                         )
+                                        asg_act = await incidentes.asignacion_abierta(tx, inc_id, disp.id)
+                                        if asg_act is not None:
+                                            asg_por_disp[disp.id] = asg_act
+                                            b_act = await personal.obtener_bombero(tx, asg_act.bombero_id)
+                                            if b_act is not None:
+                                                bomberos_por_id[b_act.id] = b_act
                                         cambio_personal = True
                                 elif b.numero_servicio != e.numero_servicio and asg.conflicto_servicio != e.numero_servicio:
                                     vol = await padron.obtener_voluntario(tx, e.numero_servicio)
@@ -290,6 +348,9 @@ class Procesador:
                                     await padron.registrar_conflicto_servicio(
                                         tx, asg.id, numero_servicio=e.numero_servicio, nombre=nombre_conf
                                     )
+                                    asg_act = await incidentes.asignacion_abierta(tx, inc_id, disp.id)
+                                    if asg_act is not None:
+                                        asg_por_disp[disp.id] = asg_act
                                     cambio_personal = True
                             elif (
                                 e.numero_servicio is None
@@ -304,8 +365,11 @@ class Procesador:
                                 await padron.registrar_sugerencia_reinicio(
                                     tx, asg.id, numero_servicio=b.numero_servicio, nombre=b.nombre
                                 )
+                                asg_act = await incidentes.asignacion_abierta(tx, inc_id, disp.id)
+                                if asg_act is not None:
+                                    asg_por_disp[disp.id] = asg_act
                                 cambio_personal = True
-        return list(lote), cambio_alarmas, cambio_personal
+        return list(lote_bd), cambio_alarmas, cambio_personal, nuevos_maydays
 
     async def ejecutar(self, cola: asyncio.Queue[EventoRadio]) -> None:
         """Consume la cola hasta que lo cancelen. Sin eventos, evalúa cada periodo."""
@@ -313,7 +377,8 @@ class Procesador:
             try:
                 primero = await asyncio.wait_for(cola.get(), timeout=self._periodo)
             except TimeoutError:
-                self.evaluar()
+                async with self._lock:
+                    self.evaluar()
                 continue
             lote = [primero]
             while len(lote) < LOTE_MAXIMO and not cola.empty():

@@ -347,6 +347,10 @@ async def abrir_incidente(request: Request, cuerpo: AbrirIncidente, x_perfil: XP
             perfil=perfil,
         ),
     )
+    fuente = getattr(request.app.state, "fuente", None)
+    anunciar = getattr(fuente, "anunciar_gateway", None)
+    if callable(anunciar):
+        anunciar()
     return {"id": inc, "seq": ctx.difusor.seq}
 
 

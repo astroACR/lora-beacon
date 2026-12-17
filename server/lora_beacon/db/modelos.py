@@ -47,6 +47,7 @@ class TipoEvento(StrEnum):
     INMOVIL = "inmovil"
     TERMICA = "termica"
     TELEMETRIA = "telemetria"
+    CONFIRMACION = "confirmacion"
 
 
 class ConfirmadoPor(StrEnum):

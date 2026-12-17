@@ -20,7 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lora_beacon import config
-from lora_beacon.db import incidentes, padron, personal
+from lora_beacon.db import cuerpo_xlsx, incidentes, padron, personal
 from lora_beacon.db.modelos import TipoDispositivo, TipoEvento
 from lora_beacon.export.sci204 import datos_sci204
 from lora_beacon.export.sci211 import datos_sci211
@@ -40,18 +40,33 @@ def _t(seg: float) -> datetime:
     return T0 + timedelta(seconds=seg)
 
 
+async def _cargar_cbp_xlsx(bd) -> None:
+    ruta_xlsx = Path(__file__).resolve().parents[2] / "config" / "ejemplos" / "cbp_penaflor.xlsx"
+    res = await cuerpo_xlsx.analizar_xlsx(ruta_xlsx.read_bytes(), bd.lector)
+    assert res.valido is True
+    async with bd.escribir() as tx:
+        await cuerpo_xlsx.aplicar_xlsx(tx, res, ts=T0, perfil="ci")
+
+
 def test_info_mando_precedencia_y_codigos_cbp() -> None:
-    assert padron.info_mando("Capitán", 3) == (1, "43")
-    assert padron.info_mando("Capitan", 1) == (1, "41")
-    assert padron.info_mando("Teniente 1º", 3) == (2, "301")
-    assert padron.info_mando("Teniente 2º", 3) == (3, "302")
-    assert padron.info_mando("Teniente 3º", 2) == (4, "203")
+    assert padron.info_mando("1º Comandante", None) == (1, "K1")
+    assert padron.info_mando("Capitán", 3) == (10, "43")
+    assert padron.info_mando("Capitan", 1) == (10, "41")
+    assert padron.info_mando("Teniente 1º", 3) == (11, "301")
+    assert padron.info_mando("Teniente 2º", 3) == (12, "302")
+    assert padron.info_mando("Teniente 3º", 2) == (13, "203")
+    assert padron.info_mando("Ayudante", 3) == (15, "305")
     # Cargos sin voz de mando en incidente: basta caracterizarlos
-    for cargo in ("Director", "Ayudante", "Secretario", "Tesorero", "Maquinista", "Intendente", "Voluntario"):
-        assert padron.info_mando(cargo, 3) == (99, None), cargo
+    for cargo in ("Director", "Secretario", "Tesorero", "Maquinista", "Intendente", "Voluntario"):
+        orden, codigo = padron.info_mando(cargo, 3)
+        assert orden >= 90, cargo
+        assert codigo is None, cargo
 
 
 async def test_migracion_0004_companias_y_padron_csv(bd) -> None:
+    assert await padron.companias(bd.lector) == []
+    await _cargar_cbp_xlsx(bd)
+
     comps = await padron.companias(bd.lector)
     assert len(comps) == 6
     assert [(c.id, c.color_hex, c.rango_inicio, c.rango_fin) for c in comps] == [
@@ -84,6 +99,7 @@ async def test_migracion_0004_companias_y_padron_csv(bd) -> None:
 
 async def test_auto_incorporacion_telemetria_reinicio_y_conflicto(bd) -> None:
     p = ParamsMotor.desde(config.cargar())
+    await _cargar_cbp_xlsx(bd)
     ruta_csv = Path(__file__).resolve().parents[2] / "config" / "padron_cbp.csv"
     async with bd.escribir() as tx:
         await padron.sincronizar_csv(tx, ruta_csv)
@@ -139,7 +155,7 @@ async def test_auto_incorporacion_telemetria_reinicio_y_conflicto(bd) -> None:
     assert f312.nombre == "P. Rojas"
     assert f312.rango == "Capitán"
     assert f312.codigo_oficial == "43"
-    assert f312.orden_mando == 1
+    assert f312.orden_mando == 10
     assert f312.origen_caracterizacion == "telemetria"
 
     # 3. Reinicio de Nodo 312: contador cae (5 -> 0) y numero_servicio llega en 0 (None)
@@ -197,6 +213,12 @@ def test_api_inline_cuadrillas_caracterizacion_y_export_sci(tmp_path: Path) -> N
     app = crear_app(config.cargar(), ruta_bd=ruta_bd, reloj=lambda: reloj[0])
 
     with TestClient(app) as cliente:
+        # Cargar Cuerpo/Compañías/Padrón ejemplo CBP Peñaflor (D92)
+        r_ej = cliente.get("/api/cuerpo/plantilla.xlsx?ejemplo=true")
+        assert r_ej.status_code == 200
+        r_imp = cliente.post("/api/cuerpo/importar?dry_run=false", content=r_ej.content, headers=HDR_CI)
+        assert r_imp.status_code == 200 and r_imp.json()["aplicado"] is True
+
         # Abrir incidente
         r = cliente.post(
             "/api/incidentes",

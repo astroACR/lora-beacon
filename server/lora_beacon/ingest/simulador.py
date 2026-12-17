@@ -283,17 +283,21 @@ class Simulador:
         t_latido = self._e.t_latido_s
         if latido_hace_s is None:
             primero = desde
+            primera_tel = desde
+            primera_pos = desde if n.etiqueta is not None else desde + self._s(self._rng.uniform(5.0, self._e.t_min_s))
         else:
             ultimo = self._t0 - self._s(latido_hace_s)
             vueltas = (ultimo - desde).total_seconds() // t_latido
             primero = ultimo - self._s(vueltas * t_latido)
+            primera_tel = desde + self._s(self._rng.uniform(0, n.t_tel_s))
+            primera_pos = desde + self._s(self._rng.uniform(0, self._e.t_min_s))
         self._programar(primero, n, "latido")
-        self._programar(desde + self._s(self._rng.uniform(0, n.t_tel_s)), n, "tel")
+        self._programar(primera_tel, n, "tel")
         # Posición según SIS-UBI-01. La infraestructura también emite su GNSS (D46, rama "si el
         # firmware la emite"; decisión del autor en P6 para probar SW-UI-05 en el demo): como no se
         # mueve, solo cada T_reposo. El mapa usa la del gateway como PM mientras no se marque a mano
         # (D76, P7).
-        self._programar(desde + self._s(self._rng.uniform(0, self._e.t_min_s)), n, "pos")
+        self._programar(primera_pos, n, "pos")
 
     def _programar(self, ts: datetime, n: _Nodo, accion: str, carga: EventoRadio | None = None) -> None:
         heapq.heappush(self._cola, (ts, next(self._seq), n.node_id, accion, carga))

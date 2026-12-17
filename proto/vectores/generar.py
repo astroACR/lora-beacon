@@ -136,10 +136,24 @@ VECTORES: list[dict] = [
          descripcion="Alerta térmica a 61,2 °C (supera U_term = 60 °C).",
          servidor="SIS-CON-06 y D53: alerta térmica mientras la última lectura supere U_term.",
          formato=1, ts_tx=t(100), cuerpo="termica", temp_c=61.2),
+    dict(nombre="latido_con_bateria", paquete=DIFUSION,
+         descripcion="Latido Formato 2 con batería en mallas sin TELEMETRY_APP RF (D99).",
+         servidor="D99: bat_pct viaja en Latido cada 60 s y alimenta Estado.BATERIA_BAJA sin saturar canal.",
+         formato=2, ts_tx=t(120), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=45,
+         clave_gateway=True, mayday_activo=0, temp_c=37.0, numero_servicio=319, bat_pct=84),
+    dict(nombre="latido_alimentacion_externa", paquete=DIFUSION,
+         descripcion="Latido Formato 2 de repetidor conectado a alimentación externa (bat_pct = 101).",
+         servidor="D99 / SIS-CON-08: bat_pct = 101 indica alimentación externa sin TELEMETRY_APP.",
+         formato=2, ts_tx=t(120), cuerpo="latido", modo="REPETIDOR", estado="ESTADO_SIN_DATO", contador=301,
+         clave_gateway=False, mayday_activo=0, temp_c=None, bat_pct=101),
+    dict(nombre="confirmacion_mayday", paquete=DIFUSION,
+         descripcion="Confirmación Formato 2 enviada por servidor/gateway tras guardar un Mayday (D99).",
+         servidor="D99: wearable recibe confirmacion(mayday_id) para ACK vibratorio < 3 s incluso sin PKC.",
+         formato=2, ts_tx=t(5), cuerpo="confirmacion", mayday_id=ID_A),
     dict(nombre="formato_futuro", paquete=DIRECTO,
-         descripcion="Mayday con formato 2 y un campo que el formato 1 no conoce (campo 20 del sobre).",
+         descripcion="Mayday con formato 3 y un campo que el formato 2 no conoce (campo 20 del sobre).",
          servidor="D62: se intenta decodificar igual y se registra; nunca se descarta un mayday por la versión.",
-         formato=2, ts_tx=t(0), cuerpo="mayday", mayday_id=ID_A, n_envio=0, pos=POS_1, extra_hex="a0012a"),
+         formato=3, ts_tx=t(0), cuerpo="mayday", mayday_id=ID_A, n_envio=0, pos=POS_1, extra_hex="a0012a"),
     dict(nombre="robustez_truncado", paquete=DIRECTO,
          descripcion="Los primeros 20 bytes del mayday_primer_envio (paquete truncado).",
          servidor="Por decidir en P8. Propuesta: no se cae, guarda el evento crudo y lo muestra en la vista técnica.",
@@ -193,19 +207,23 @@ def armar(pb, v: dict) -> bytes:
             p.latido.temp_dc = round(v["temp_c"] * 10)
         if v.get("numero_servicio"):
             p.latido.numero_servicio = v["numero_servicio"]
+        if v.get("bat_pct") is not None:
+            p.latido.bat_pct = v["bat_pct"]
         p.latido.SetInParent()
     elif c == "inmovilidad":
         p.inmovilidad.seg_quieto = v["seg_quieto"]
         p.inmovilidad.ts_inicio = epoch(v["ts_inicio"])
     elif c == "termica":
         p.termica.temp_dc = round(v["temp_c"] * 10)
+    elif c == "confirmacion":
+        p.confirmacion.mayday_id = v["mayday_id"]
     return p.SerializeToString() + bytes.fromhex(v.get("extra_hex", ""))
 
 
 MODO = {"MODO_DESCONOCIDO": "desconocido", "WEARABLE": "wearable", "REPETIDOR": "repetidor", "GATEWAY": "gateway"}
 ESTADO = {"ESTADO_SIN_DATO": "sin_dato", "EN_MOVIMIENTO": "movimiento", "QUIETO": "quieto", "INMOVIL": "inmovil"}
 TIPO = {"mayday": "mayday", "cancelacion": "cancelacion", "latido": "latido",
-        "inmovilidad": "inmovil", "termica": "termica", None: None}
+        "inmovilidad": "inmovil", "termica": "termica", "confirmacion": "confirmacion", None: None}
 
 
 def esperado(v: dict) -> dict:
@@ -221,10 +239,14 @@ def esperado(v: dict) -> dict:
               "tiene_clave_gw": v["clave_gateway"], "mayday_id": v["mayday_activo"] or None, "temp_c": v["temp_c"]}
         if v.get("numero_servicio"):
             e["numero_servicio"] = v["numero_servicio"]
+        if v.get("bat_pct") is not None:
+            e["bat_pct"] = v["bat_pct"]
     elif c == "inmovilidad":
         e |= {"seg_quieto": v["seg_quieto"], "ts_ultimo_movimiento": iso(v["ts_inicio"])}
     elif c == "termica":
         e |= {"temp_c": v["temp_c"]}
+    elif c == "confirmacion":
+        e |= {"mayday_id": v["mayday_id"]}
     return e
 
 
@@ -255,10 +277,14 @@ def interpretar(pb, crudo: bytes) -> dict:
               "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None}
         if la.numero_servicio:
             e["numero_servicio"] = la.numero_servicio
+        if la.HasField("bat_pct"):
+            e["bat_pct"] = la.bat_pct
     elif c == "inmovilidad":
         e |= {"seg_quieto": p.inmovilidad.seg_quieto, "ts_ultimo_movimiento": desde_epoch(p.inmovilidad.ts_inicio)}
     elif c == "termica":
         e |= {"temp_c": p.termica.temp_dc / 10}
+    elif c == "confirmacion":
+        e |= {"mayday_id": p.confirmacion.mayday_id}
     if c is None and not crudo:
         e["nota"] = "payload vacío"
     return e
@@ -284,10 +310,10 @@ def generar(pb) -> dict:
         salida.append({"nombre": v["nombre"], "descripcion": v["descripcion"], "paquete_meshtastic": v["paquete"],
                        "hex": crudo.hex(), "bytes": len(crudo), "esperado": esp, "servidor": v["servidor"]})
     return {
-        "formato": 1,
+        "formato": 2,
         "puerto": 300,
         "proto": "proto/lorabeacon.proto",
-        "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67 y D91 de la ERS",
+        "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67, D91 y D99 de la ERS",
         "generado_con": {
             "script": "proto/vectores/generar.py",
             "protobuf": importlib.metadata.version("protobuf"),
@@ -303,6 +329,24 @@ def generar(pb) -> dict:
     }
 
 
+def _verificar_copia_firmware() -> None:
+    """Verifica que las copias en el submódulo firmware/ coincidan con proto/ (P-F3 / D71)."""
+    lb_dir = PROTO_DIR.parent / "firmware" / "src" / "modules" / "lorabeacon"
+    fw_proto_dir = lb_dir / "proto"
+    if not lb_dir.exists():
+        print("Aviso: submódulo firmware/src/modules/lorabeacon no presente; se omite verificación de copia")
+        return
+    pares = [
+        (PROTO_DIR / "lorabeacon.proto", fw_proto_dir / "lorabeacon.proto"),
+        (SALIDA, fw_proto_dir / "formato1.json"),
+    ]
+    for src, dst in pares:
+        if not dst.exists():
+            sys.exit(f"Falta copia en firmware: {dst.relative_to(PROTO_DIR.parent)}")
+        if src.read_bytes() != dst.read_bytes():
+            sys.exit(f"La copia en firmware difiere de {src.relative_to(PROTO_DIR.parent)}: {dst.relative_to(PROTO_DIR.parent)}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--verificar", action="store_true", help="compara con formato1.json en vez de escribirlo")
@@ -313,6 +357,7 @@ def main() -> None:
         actual = json.loads(SALIDA.read_text(encoding="utf-8"))
         if actual["vectores"] != datos["vectores"]:
             sys.exit("formato1.json no coincide con lo que genera el script: vuelve a generarlo y revisa el cambio")
+        _verificar_copia_firmware()
         print(f"OK: {len(datos['vectores'])} vectores coinciden")
         return
     SALIDA.write_text(texto, encoding="utf-8", newline="\n")

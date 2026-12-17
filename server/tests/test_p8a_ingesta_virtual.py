@@ -144,9 +144,16 @@ def test_normalizar_paquete_descarta_malformado_y_normaliza_posicion_y_telemetri
         ts_rx=T0,
     )
     assert ev_tel is not None
-    assert (ev_tel.tipo, ev_tel.bat_pct, ev_tel.voltage, ev_tel.channel_utilization, ev_tel.air_util_tx, ev_tel.temp_c, ev_tel.presion_hpa) == (
-        TipoEvento.TELEMETRIA, 84, 4.05, 11.2, 1.3, 27.5, 970.4
-    )
+    assert (
+        ev_tel.tipo,
+        ev_tel.bat_pct,
+        ev_tel.voltage,
+        ev_tel.channel_utilization,
+        ev_tel.air_util_tx,
+        ev_tel.temp_c,
+        ev_tel.temp_ambiente_c,
+        ev_tel.presion_hpa,
+    ) == (TipoEvento.TELEMETRIA, 84, 4.05, 11.2, 1.3, None, 27.5, 970.4)
 
 
 @pytest.mark.anyio

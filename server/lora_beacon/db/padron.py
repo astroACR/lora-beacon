@@ -417,6 +417,50 @@ async def caracterizar_nodo(
     if numero_servicio is not None:
         if numero_servicio <= 0:
             raise ErrorDatos("numero_servicio debe ser mayor que 0")
+        # Evitar duplicar un voluntario ya incorporado en el incidente (X-06 / D93).
+        otra_asg = await uno(
+            tx,
+            "SELECT a.id AS asg_id, a.bombero_id, a.dispositivo_id "
+            "FROM asignacion a JOIN bombero b ON b.id = a.bombero_id "
+            "WHERE a.incidente_id = ? AND a.hasta IS NULL AND b.numero_servicio = ? AND a.id != ? LIMIT 1",
+            (incidente_id, numero_servicio, asg.id),
+        )
+        if otra_asg is not None:
+            if otra_asg["dispositivo_id"] is not None:
+                raise ErrorDatos(
+                    f"el voluntario #{numero_servicio} ya está activo con el equipo {otra_asg['dispositivo_id']}"
+                )
+            # La asignación previa es nominal sin equipo: promover transfiriendo dispositivo_id y cerrando
+            # la asignación provisional anónima del wearable para conservar cuadrilla, llegada y T_zona.
+            t_txt = tiempo.a_texto(ts)
+            await modificar(tx, "UPDATE asignacion SET hasta = ? WHERE id IN (?, ?)", (t_txt, asg.id, otra_asg["asg_id"]))
+            await modificar(
+                tx,
+                "UPDATE bombero SET activo = 0 WHERE id = ? AND caracterizado = 0",
+                (asg.bombero_id,),
+            )
+            nueva_asg_id = await insertar(
+                tx,
+                "INSERT INTO asignacion (incidente_id, bombero_id, dispositivo_id, desde) VALUES (?, ?, ?, ?)",
+                (incidente_id, otra_asg["bombero_id"], dispositivo_id, t_txt),
+            )
+            await bitacora.registrar(
+                tx,
+                incidente_id=incidente_id,
+                ts=ts,
+                perfil=perfil,
+                tipo=TipoBitacora.NOMINAL_PROMOVIDO,
+                detalle={
+                    "bombero_id": otra_asg["bombero_id"],
+                    "dispositivo_id": dispositivo_id,
+                    "numero_servicio": numero_servicio,
+                    "asignacion_anterior": otra_asg["asg_id"],
+                    "asignacion_nueva": nueva_asg_id,
+                    "origen": origen,
+                },
+            )
+            return int(otra_asg["bombero_id"]), nueva_asg_id
+
         vol = await obtener_voluntario(tx, numero_servicio)
         if vol is not None:
             nombre_final = nombre_final or vol.nombre
@@ -461,7 +505,6 @@ async def caracterizar_nodo(
             "dispositivo_id": dispositivo_id,
             "bombero_id": asg.bombero_id,
             "numero_servicio": numero_servicio,
-            "nombre": nombre_final,
             "compania_id": cia_final,
             "rango": rango_final,
             "clave_radial": clave_final,
@@ -564,7 +607,6 @@ async def agregar_nominal(
             "bombero_id": bombero_id,
             "asignacion_id": asg_id,
             "numero_servicio": numero_servicio,
-            "nombre": nombre_final,
             "cuadrilla_id": cuadrilla_id,
         },
     )

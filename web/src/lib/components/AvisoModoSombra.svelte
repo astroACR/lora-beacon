@@ -4,7 +4,7 @@
 </script>
 
 <span
-  class="chip-barra font-bold tracking-wide bg-alerta-fondo text-alerta-texto border-alerta"
+  class="chip-barra shrink-0 whitespace-nowrap font-bold tracking-wide bg-alerta-fondo text-alerta-texto border-alerta"
   title="Modo sombra activo: no decidir con este sistema"
   aria-label="Modo sombra: no decidir con este sistema"
   data-testid="modo-sombra"

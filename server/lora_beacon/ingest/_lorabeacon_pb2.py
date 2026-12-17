@@ -69,6 +69,7 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     _campo(m, "latido", 5, _F.TYPE_MESSAGE, tipo_nombre="Latido", oneof=0)
     _campo(m, "inmovilidad", 6, _F.TYPE_MESSAGE, tipo_nombre="Inmovilidad", oneof=0)
     _campo(m, "termica", 7, _F.TYPE_MESSAGE, tipo_nombre="Termica", oneof=0)
+    _campo(m, "confirmacion", 8, _F.TYPE_MESSAGE, tipo_nombre="Confirmacion", oneof=0)
 
     # message Posicion { sfixed32 lat_i = 1; sfixed32 lon_i = 2; sint32 alt_m = 3; fixed32 ts_fix = 4; }
     m = a.message_type.add()
@@ -98,6 +99,8 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     m.oneof_decl.add().name = "_temp_dc"  # oneof sintético del `optional` de proto3
     _campo(m, "temp_dc", 6, _F.TYPE_SINT32, oneof=0, opcional_proto3=True)
     _campo(m, "numero_servicio", 7, _F.TYPE_UINT32)
+    m.oneof_decl.add().name = "_bat_pct"
+    _campo(m, "bat_pct", 8, _F.TYPE_UINT32, oneof=1, opcional_proto3=True)
 
     # message Inmovilidad { uint32 seg_quieto = 1; fixed32 ts_inicio = 2; }
     m = a.message_type.add()
@@ -109,6 +112,11 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     m = a.message_type.add()
     m.name = "Termica"
     _campo(m, "temp_dc", 1, _F.TYPE_SINT32)
+
+    # message Confirmacion { fixed32 mayday_id = 1; }
+    m = a.message_type.add()
+    m.name = "Confirmacion"
+    _campo(m, "mayday_id", 1, _F.TYPE_FIXED32)
 
     _enum(a, "Modo", [("MODO_DESCONOCIDO", 0), ("WEARABLE", 1), ("REPETIDOR", 2), ("GATEWAY", 3)])
     _enum(a, "EstadoLocal", [("ESTADO_SIN_DATO", 0), ("EN_MOVIMIENTO", 1), ("QUIETO", 2), ("INMOVIL", 3)])
@@ -128,6 +136,7 @@ Paquete = _clase("Paquete")
 Posicion = _clase("Posicion")
 Mayday = _clase("Mayday")
 Cancelacion = _clase("Cancelacion")
+Confirmacion = _clase("Confirmacion")
 Latido = _clase("Latido")
 Inmovilidad = _clase("Inmovilidad")
 Termica = _clase("Termica")
@@ -138,6 +147,7 @@ EstadoLocal = DESCRIPTOR.enum_types_by_name["EstadoLocal"]
 __all__ = [
     "DESCRIPTOR",
     "Cancelacion",
+    "Confirmacion",
     "EstadoLocal",
     "Inmovilidad",
     "Latido",

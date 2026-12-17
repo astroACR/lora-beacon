@@ -26,13 +26,31 @@ MARCA_PROVISORIA_SCI = (
 )
 
 
+_PREFIJOS_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitizar_celda_csv(v: Any) -> Any:
+    """Neutraliza CSV injection (A10-06) preservando números negativos válidos."""
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        return v
+    if v and v[0] in _PREFIJOS_FORMULA:
+        try:
+            float(v.strip())
+            return v
+        except ValueError:
+            return "'" + v
+    return v
+
+
 def a_csv(filas: Sequence[Sequence[Any]]) -> bytes:
     """Serializa filas a CSV en UTF-8 con BOM (para que Excel y LibreOffice abran acentos)."""
     buf = io.StringIO()
     buf.write(BOM_UTF8)
     writer = csv.writer(buf, lineterminator="\r\n")
     for fila in filas:
-        writer.writerow(["" if v is None else v for v in fila])
+        writer.writerow([_sanitizar_celda_csv(v) for v in fila])
     return buf.getvalue().encode("utf-8")
 
 

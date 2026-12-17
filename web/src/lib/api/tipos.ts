@@ -216,6 +216,7 @@ export interface Alarma {
   cancelado_por: string | null;
   cuadrilla_dotacion?: number | null;
   cuadrilla_sin_wearable?: number;
+  posible_reinicio_nodo?: boolean;
 }
 
 /** Pista automática de un nodo no identificado (D77): sugiere un cambio de node_id, no lo decide. */
@@ -389,6 +390,8 @@ export interface Parametros {
   zona_utm: number;
   hemisferio: string;
   pulso_sse_s: number;
+  rssi_alerta_dbm?: number;
+  modo_sombra_defecto?: boolean;
 }
 
 export interface Foto {
@@ -435,4 +438,6 @@ export interface RespuestaVersion {
   servidor: string;
   contrato_b4: number;
   urls_lan: string[];
+  requiere_token_pm?: boolean;
+  token_pm?: string;
 }

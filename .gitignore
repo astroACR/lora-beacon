@@ -54,3 +54,6 @@ referencias/
 
 # Skills de agentes
 .agents/skills/
+
+# Residuales de FreeCAD
+*.FCBak

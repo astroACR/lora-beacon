@@ -4,7 +4,7 @@
   // sin descargas de modelos ML ni llamadas externas.
   import jsQR from 'jsqr';
   import { onDestroy, onMount } from 'svelte';
-  import { normalizarUrlServidor } from '../plataforma';
+  import { extraerUrlYToken } from '../plataforma';
   import Modal from './Modal.svelte';
 
   interface Props {
@@ -22,6 +22,8 @@
   let stream: MediaStream | null = null;
   let rafId = 0;
   let activo = true;
+  let ultimoEscaneoMs = 0;
+  const INTERVALO_QR_MS = 100; // ~10 fps para reducir consumo térmico/CPU en tablet Android
 
   function detenerCamara(): void {
     activo = false;
@@ -37,28 +39,32 @@
 
   function escanearCuadro(): void {
     if (!activo) return;
-    const video = videoEl;
-    const canvas = canvasEl;
-    if (video && canvas && video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
-      const ancho = video.videoWidth;
-      const alto = video.videoHeight;
-      if (canvas.width !== ancho || canvas.height !== alto) {
-        canvas.width = ancho;
-        canvas.height = alto;
-      }
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (ctx) {
-        ctx.drawImage(video, 0, 0, ancho, alto);
-        const imagen = ctx.getImageData(0, 0, ancho, alto);
-        const qr = jsQR(imagen.data, ancho, alto, { inversionAttempts: 'dontInvert' });
-        if (qr?.data) {
-          const urlValida = normalizarUrlServidor(qr.data);
-          if (urlValida) {
-            detenerCamara();
-            ondetectar(urlValida);
-            return;
+    const ahora = performance.now();
+    if (ahora - ultimoEscaneoMs >= INTERVALO_QR_MS) {
+      ultimoEscaneoMs = ahora;
+      const video = videoEl;
+      const canvas = canvasEl;
+      if (video && canvas && video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+        const ancho = video.videoWidth;
+        const alto = video.videoHeight;
+        if (canvas.width !== ancho || canvas.height !== alto) {
+          canvas.width = ancho;
+          canvas.height = alto;
+        }
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, ancho, alto);
+          const imagen = ctx.getImageData(0, 0, ancho, alto);
+          const qr = jsQR(imagen.data, ancho, alto, { inversionAttempts: 'dontInvert' });
+          if (qr?.data) {
+            const { origin } = extraerUrlYToken(qr.data);
+            if (origin) {
+              detenerCamara();
+              ondetectar(qr.data.trim());
+              return;
+            }
+            avisoLectura = 'El código QR leído no contiene una dirección HTTP del servidor.';
           }
-          avisoLectura = 'El código QR leído no contiene una dirección HTTP del servidor.';
         }
       }
     }

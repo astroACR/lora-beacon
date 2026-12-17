@@ -135,6 +135,7 @@ class EstadoNodo:
     posicion: Posicion | None = None
     bat_pct: int | None = None
     temp_c: float | None = None
+    temp_ambiente_c: float | None = None
     inmovil_desde: datetime | None = None
     ref_inmovil: Posicion | None = None  # posición al empezar la inmovilidad (E4)
     # Último latido (PROVISORIO)
@@ -144,6 +145,7 @@ class EstadoNodo:
     tiene_clave_gw: bool | None = None
     numero_servicio: int | None = None
     ultimo_reinicio: datetime | None = None
+    latido_sin_mayday_ts: datetime | None = None  # D100: aviso si llega mayday_activo=0 con alarma abierta
     # Último paquete recibido y telemetría de radio (SIS-DAT-03, SIS-RAD-03)
     rssi: int | None = None
     snr: float | None = None
@@ -163,7 +165,7 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
         "ultimo_contacto": e.ts_rx if n.ultimo_contacto is None else max(n.ultimo_contacto, e.ts_rx),
         "primer_contacto": e.ts_rx if n.primer_contacto is None else min(n.primer_contacto, e.ts_rx),
     }
-    for campo in ("rssi", "snr", "hops", "bat_pct", "temp_c", "channel_utilization", "air_util_tx"):
+    for campo in ("rssi", "snr", "hops", "bat_pct", "temp_c", "temp_ambiente_c", "channel_utilization", "air_util_tx"):
         v = getattr(e, campo)
         if v is not None:
             cambios[campo] = v
@@ -183,17 +185,24 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
                 elif distancia_m(ref.lat, ref.lon, posicion.lat, posicion.lon) > p.d_mov_m:
                     inmovil_desde, ref = None, None
         else:
-            # "Última posición conocida" del mayday o la cancelación (B2, D51). Con la hora del fix
-            # (D62) se ubica en el reloj del servidor (D67) y reemplaza a una posición más antigua;
-            # sin ella, solo se usa si no hay otra, con antigüedad desconocida. No termina una
-            # inmovilidad: no es una posición nueva del bombero.
+            # "Última posición conocida" del mayday o la cancelación (B2, D51, D100). Con hora del fix
+            # (D62) se ubica en el reloj del servidor (D67); si ts_tx == 0 (ts is None), igualmente
+            # reemplaza una posición previa que ya superó el umbral de sin reporte (D100).
             ts = hora_del_fix(e)
-            if posicion is None or (ts is not None and (posicion.ts is None or ts > posicion.ts)):
+            previa_vieja = (
+                posicion is not None
+                and posicion.ts is not None
+                and (e.ts_rx - posicion.ts).total_seconds() >= p.umbral_sin_reporte_s
+            )
+            if posicion is None or (ts is not None and (posicion.ts is None or ts > posicion.ts)) or (ts is None and previa_vieja):
                 posicion = Posicion(e.lat, e.lon, e.alt_m, ts)
 
-    if e.tipo is TipoEvento.LATIDO:
+    if e.tipo is TipoEvento.MAYDAY:
+        cambios["latido_sin_mayday_ts"] = None
+    elif e.tipo is TipoEvento.LATIDO:
         if e.contador is not None and n.contador is not None and e.contador < n.contador:
             cambios["ultimo_reinicio"] = e.ts_rx
+        cambios["latido_sin_mayday_ts"] = e.ts_rx if e.mayday_id is None else None
         for campo in ("modo", "estado_local", "contador", "tiene_clave_gw"):
             v = getattr(e, campo)
             if v is not None:

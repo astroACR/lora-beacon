@@ -9,18 +9,19 @@ version_fw_esperada_prefijo = "2.7.26-lb."
 
 [radio]
 region = "ANZ"
-modem_preset = "MEDIUM_FAST"
+modem_preset = "SHORT_SLOW"
 use_preset = true
 hop_limit = 3
 tx_enabled = true
 ignore_mqtt = true
 canal_nombre = "cbpmesh"
-# Conservador antes de calibrar en B-11: 21 + 5.8 - 0.5 = 26.3 dBm EIRP (margen 0.7 dB <= 27.0 dBm)
+# Antena >= 2,0–2,5 m (D98); en modo normativo respetar <= 27 dBm EIRP
 tx_power_dbm = 21
 antena_ganancia_dbi = 5.8
 perdida_cable_db = 0.5
 eirp_max_dbm = 27.0          # SUBTEL Res. 1985 (SIS-REG-01, FMEA-03)
 hw_max_tx_power_dbm = 22     # Límite físico SX1262 en RAK4631
+modo_normativo_eirp = false  # D98: permisivo en prototipo; true para comercialización
 
 [dispositivo]
 role = "ROUTER"
@@ -30,10 +31,10 @@ requiere_paso2_rebroadcast = true  # Meshtastic 2.7.26 fija CORE_PORTNUMS_ONLY a
 
 [posicion]
 gps_mode = "ENABLED"
-position_broadcast_secs = 1800
+position_broadcast_secs = 3600
 position_broadcast_smart_enabled = false
 gps_update_interval = 120
 
 [telemetria]
-device_telemetry_enabled = true
-device_update_interval = 600                # T_tel repetidor (s)
+device_telemetry_enabled = false            # D99: alimentación (bat_pct=101) viaja en Latido Formato 2
+device_update_interval = 600                # Referencia histórica; RF apagada

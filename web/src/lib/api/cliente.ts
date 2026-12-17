@@ -19,6 +19,14 @@ export function url(ruta: string): string {
   return plataforma.urlServidor() + ruta;
 }
 
+export function urlConToken(ruta: string): string {
+  const base = url(ruta);
+  const tok = plataforma.tokenPm();
+  if (!tok) return base;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}token_pm=${encodeURIComponent(tok)}`;
+}
+
 async function leer<T>(r: Response): Promise<T> {
   const cuerpo = await r.json().catch(() => null);
   if (!r.ok) {
@@ -32,14 +40,19 @@ async function leer<T>(r: Response): Promise<T> {
   return cuerpo as T;
 }
 
+function cabecerasToken(): Record<string, string> {
+  const tok = plataforma.tokenPm();
+  return tok ? { 'X-Token-PM': tok } : {};
+}
+
 export async function obtener<T>(ruta: string): Promise<T> {
-  return leer<T>(await fetch(url(ruta), { cache: 'no-store' }));
+  return leer<T>(await fetch(url(ruta), { cache: 'no-store', headers: cabecerasToken() }));
 }
 
 export async function accion<T>(perfil: Perfil, metodo: 'POST' | 'PATCH' | 'PUT', ruta: string, cuerpo?: unknown): Promise<T> {
   const r = await fetch(url(ruta), {
     method: metodo,
-    headers: { 'Content-Type': 'application/json', 'X-Perfil': perfil },
+    headers: { 'Content-Type': 'application/json', 'X-Perfil': perfil, ...cabecerasToken() },
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
   return leer<T>(r);

@@ -18,10 +18,13 @@ def test_tabla_4_1_valores_iniciales():
     assert (e.u_term_c, e.b_baja_pct) == (60, 20)
     r = p.radio
     assert (r.u_canal_pct, r.eirp_max_dbm, r.m_desv_db, r.m_obst_db) == (25, 27, 5, [10, 15])
+    assert r.rssi_alerta_dbm == -115
+    assert r.modo_normativo_eirp is False
     assert p.incidente.n_bomberos == 20
     assert p.incidente.t_rastro_defecto == "30m"
     assert p.incidente.t_rastro_opciones == ["10m", "30m", "1h"]
     assert p.incidente.t_zona_opciones_min == [120, 180, 240]  # opciones de la maqueta (PV con el GTO)
+    assert p.incidente.modo_sombra_defecto is True
     assert p.v3.r_uwb_m == 15
 
 
@@ -78,6 +81,9 @@ def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
         (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = [120, 120]"), "t_zona_opciones_min"),
         (("t_zona_opciones_min = [120, 180, 240]", 't_zona_opciones_min = ["2h"]'), "t_zona_opciones_min"),
         (("t_zona_opciones_min = [120, 180, 240]", "t_zona_opciones_min = [1.5]"), "t_zona_opciones_min"),
+        (("rssi_alerta_dbm = -115", "rssi_alerta_dbm = -10"), "rssi_alerta_dbm"),
+        (("rssi_alerta_dbm = -115", "rssi_alerta_dbm = true"), "debe ser"),
+        (("modo_sombra_defecto = true", 'modo_sombra_defecto = "si"'), "debe ser"),
     ],
 )
 def test_carga_estricta(tmp_path, reemplazo, mensaje):

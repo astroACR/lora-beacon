@@ -187,7 +187,7 @@ test('test_a27_d49_d59_a13_a21_cierre_exportaciones_csv_y_reproduccion', async (
     ['export-sci211', ['PROVISORIO', 'CONAFOR', '19H', 'Sepúlveda']],
     ['export-sci204', ['PROVISORIO', 'CONAFOR', 'Línea de contención norte']],
     ['export-registro', ['19H', 'Sepúlveda']],
-    ['export-despliegues', ['C1', 'Línea de contención norte']],
+    ['export-despliegues', ['C2', 'Liquidación quebrada este']],
   ] as const) {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId(id).click()]);
     const buf = await leerDescarga(dl);

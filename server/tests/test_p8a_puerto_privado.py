@@ -68,14 +68,18 @@ def test_decodificar_vectores_validos_a_evento_radio(vector: dict, caplog: pytes
         assert ev.tiene_clave_gw == esp["tiene_clave_gw"]
         assert ev.mayday_id == esp["mayday_id"]
         assert ev.temp_c == esp["temp_c"]
+        assert ev.numero_servicio == esp.get("numero_servicio")
+        assert ev.bat_pct == esp.get("bat_pct")
     elif ev.tipo is TipoEvento.INMOVIL:
         assert ev.seg_quieto == esp["seg_quieto"]
         assert _iso_utc(ev.ts_ultimo_movimiento) == esp["ts_ultimo_movimiento"]
     elif ev.tipo is TipoEvento.TERMICA:
         assert ev.temp_c == esp["temp_c"]
+    elif ev.tipo is TipoEvento.CONFIRMACION:
+        assert ev.mayday_id == esp["mayday_id"]
 
     if vector["nombre"] == "formato_futuro":
-        assert "formato 2 mayor" in caplog.text
+        assert "formato 3 mayor" in caplog.text
 
 
 def test_robustez_truncado_y_vacio() -> None:
@@ -143,7 +147,7 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
     ev_ln = pp.decodificar(crudo_ln, node_id=NODE_ID, ts_rx=TS_RX)
     assert ev_ln.temp_c is None and ev_ln.modo is Modo.REPETIDOR and ev_ln.numero_servicio is None
 
-    # Latido con numero_servicio (campo 7, rediseño CBP)
+    # Latido con numero_servicio y bat_pct (campos 7 y 8, Formato 2 D91/D99)
     crudo_ls = pp.codificar_latido(
         ts_tx=t_tx,
         modo=Modo.WEARABLE,
@@ -152,10 +156,19 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
         clave_gateway=True,
         temp_c=31.5,
         numero_servicio=623,
+        bat_pct=77,
     )
     ev_ls = pp.decodificar(crudo_ls, node_id=NODE_ID, ts_rx=TS_RX)
     assert ev_ls.numero_servicio == 623
+    assert ev_ls.bat_pct == 77
     assert pp.interpretar_crudo(crudo_ls)["numero_servicio"] == 623
+    assert pp.interpretar_crudo(crudo_ls)["bat_pct"] == 77
+
+    # Confirmacion de Mayday (Formato 2, D99)
+    crudo_conf = pp.codificar_confirmacion(ts_tx=t_tx, mayday_id=0xA1B2C3D4)
+    ev_conf = pp.decodificar(crudo_conf, node_id=NODE_ID, ts_rx=TS_RX)
+    assert ev_conf.tipo is TipoEvento.CONFIRMACION and ev_conf.mayday_id == 0xA1B2C3D4
+    assert pp.interpretar_crudo(crudo_conf)["mayday_id"] == 0xA1B2C3D4
 
     # Inmovilidad y térmica
     crudo_inm = pp.codificar_inmovilidad(ts_tx=t_tx, seg_quieto=165, ts_inicio=t_fix)
@@ -165,3 +178,12 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
     crudo_ter = pp.codificar_termica(ts_tx=t_tx, temp_c=62.3)
     ev_ter = pp.decodificar(crudo_ter, node_id=NODE_ID, ts_rx=TS_RX)
     assert (ev_ter.tipo, ev_ter.temp_c) == (TipoEvento.TERMICA, 62.3)
+
+
+def test_copia_proto_y_vectores_en_firmware_coinciden() -> None:
+    lb_dir = RAIZ / "firmware" / "src" / "modules" / "lorabeacon"
+    if not lb_dir.exists():
+        pytest.skip("Submódulo firmware/ no inicializado")
+    fw_proto_dir = lb_dir / "proto"
+    assert (fw_proto_dir / "lorabeacon.proto").read_bytes() == (RAIZ / "proto" / "lorabeacon.proto").read_bytes()
+    assert (fw_proto_dir / "formato1.json").read_bytes() == VECTORES_PATH.read_bytes()

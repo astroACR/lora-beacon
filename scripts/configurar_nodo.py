@@ -36,6 +36,7 @@ CLAVE_LOCAL_DEFECTO = RAIZ_REPO / "config" / "canal.local.toml"
 INVENTARIO_DEFECTO = DIR_NODOS_DEFECTO / "inventario.csv"
 
 MODOS_VALIDOS = ("wearable", "repetidor", "gateway")
+PRESETS_VALIDOS = ("SHORT_SLOW", "SHORT_FAST", "MEDIUM_FAST")
 TIPOS_INVENTARIO_VALIDOS = ("wearable", "rit", "repetidor", "gateway")
 ENCABEZADO_INVENTARIO = ("etiqueta", "tipo", "node_id", "hw_version")
 PSK_DEFECTO = b"\x01"  # AQ== prohibida (SOP §3 / FMEA-03)
@@ -65,6 +66,7 @@ class PerfilNodo:
     perdida_cable_db: float
     eirp_max_dbm: float
     hw_max_tx_power_dbm: int
+    modo_normativo_eirp: bool
     role: str
     rebroadcast_mode: str
     button_gpio: int | None
@@ -132,8 +134,9 @@ def cargar_perfil(
     ganancia_dbi: float | None = None,
     perdida_db: float | None = None,
     hw_version: str | None = None,
+    modo_normativo_eirp: bool | None = None,
 ) -> PerfilNodo:
-    """Carga y valida `config/nodos/<modo>.toml`, aplicando límites regulatorios SUBTEL."""
+    """Carga y valida `config/nodos/<modo>.toml` (D98: permisivo por defecto en prototipo, o normativo SUBTEL)."""
     if modo not in MODOS_VALIDOS:
         raise ErrorConfiguracion(f"modo desconocido {modo!r}; válidos: {', '.join(MODOS_VALIDOS)}")
     ruta = Path(dir_nodos) / f"{modo}.toml"
@@ -159,8 +162,8 @@ def cargar_perfil(
     preset = str(r.get("modem_preset", "")).strip()
     if region != "ANZ":
         raise ErrorConfiguracion(f"{ruta}: región inválida {region!r}; debe ser 'ANZ' (SUBTEL 915-928 MHz)")
-    if preset != "MEDIUM_FAST":
-        raise ErrorConfiguracion(f"{ruta}: preset inválido {preset!r}; debe ser 'MEDIUM_FAST' (D19)")
+    if preset not in PRESETS_VALIDOS:
+        raise ErrorConfiguracion(f"{ruta}: preset inválido {preset!r}; válidos: {', '.join(PRESETS_VALIDOS)} (D98)")
 
     canal_nombre = str(r.get("canal_nombre", "")).strip()
     if not canal_nombre or canal_nombre.lower() in {"default", "longfast"}:
@@ -171,6 +174,7 @@ def cargar_perfil(
     perdida_val = float(r["perdida_cable_db"] if perdida_db is None else perdida_db)
     eirp_max = float(r.get("eirp_max_dbm", 27.0))
     hw_max = int(r.get("hw_max_tx_power_dbm", 22))
+    normativo_val = bool(r.get("modo_normativo_eirp", False) if modo_normativo_eirp is None else modo_normativo_eirp)
 
     if tx_power_val <= 0:
         raise ErrorConfiguracion(
@@ -183,7 +187,7 @@ def cargar_perfil(
         raise ErrorConfiguracion(f"perdida_cable_db={perdida_val} no puede ser negativa")
 
     eirp = round(tx_power_val + ganancia_val - perdida_val, 2)
-    if eirp > eirp_max:
+    if normativo_val and eirp > eirp_max:
         raise ErrorConfiguracion(
             f"EIRP={eirp:.2f} dBm ({tx_power_val} + {ganancia_val} - {perdida_val}) supera el límite "
             f"SUBTEL de {eirp_max:.2f} dBm (FMEA-03). Baja tx_power_dbm."
@@ -220,6 +224,7 @@ def cargar_perfil(
         perdida_cable_db=perdida_val,
         eirp_max_dbm=eirp_max,
         hw_max_tx_power_dbm=hw_max,
+        modo_normativo_eirp=normativo_val,
         role=role,
         rebroadcast_mode=rebroadcast,
         button_gpio=int(d["button_gpio"]) if "button_gpio" in d and d["button_gpio"] is not None else None,
@@ -439,7 +444,11 @@ def verificar_configuracion(
     else:
         eirp_leido = round(tx_leido + perfil.antena_ganancia_dbi - perfil.perdida_cable_db, 2)
         if eirp_leido > perfil.eirp_max_dbm:
-            errores.append(f"EIRP leído excede SUBTEL: {eirp_leido:.2f} dBm > {perfil.eirp_max_dbm:.2f} dBm")
+            msg_eirp = f"EIRP leído excede SUBTEL: {eirp_leido:.2f} dBm > {perfil.eirp_max_dbm:.2f} dBm"
+            if perfil.modo_normativo_eirp:
+                errores.append(msg_eirp)
+            else:
+                advertencias.append(f"{msg_eirp} (permitido en modo prototipo permisivo D98)")
 
     if lc.device.role != esp_role:
         errores.append(f"rol incorrecto ({lc.device.role} != {perfil.role})")
@@ -610,6 +619,9 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tx-power", type=int, default=None, help="Potencia conducida en dBm (1..22).")
     parser.add_argument("--ganancia-dbi", type=float, default=None, help="Ganancia de antena en dBi.")
     parser.add_argument("--perdida-db", type=float, default=None, help="Pérdida de pigtail/cable en dB.")
+    parser.add_argument("--modo-normativo-eirp", action="store_true", default=None, help="Exige EIRP <= 27 dBm (SUBTEL).")
+    parser.add_argument("--permisivo-eirp", action="store_true", help="Permite hasta hw_max_tx_power_dbm (prototipo D98).")
+    parser.add_argument("--gateway-node-id", default=None, help="Node ID preferido del gateway (!xxxxxxxx, D100).")
     parser.add_argument("--espera-paso2", type=float, default=3.0, help="Espera entre paso 1 y paso 2 (s).")
     parser.add_argument("--dry-run", action="store_true", help="Valida perfil, EIRP y PSK sin conectar al nodo.")
     parser.add_argument("--solo-verificar", action="store_true", help="Solo lee y verifica el nodo sin escribir.")
@@ -629,7 +641,15 @@ def main(
         print("ERROR: indica --puerto o --tcp, no ambos.", file=sys.stderr)
         return 2
 
+    normativo_override: bool | None = None
+    if args.modo_normativo_eirp:
+        normativo_override = True
+    elif args.permisivo_eirp:
+        normativo_override = False
+
     try:
+        if args.gateway_node_id is not None:
+            parsear_node_id(args.gateway_node_id)
         perfil = cargar_perfil(
             args.modo,
             dir_nodos=args.dir_nodos,
@@ -637,17 +657,20 @@ def main(
             ganancia_dbi=args.ganancia_dbi,
             perdida_db=args.perdida_db,
             hw_version=args.hw_version,
+            modo_normativo_eirp=normativo_override,
         )
         psk = cargar_psk(ruta_clave=args.clave_archivo)
     except ErrorConfiguracion as exc:
         print(f"ERROR de configuración: {exc}", file=sys.stderr)
         return 1
 
+    modo_eirp_txt = "normativo SUBTEL" if perfil.modo_normativo_eirp else "permisivo prototipo (D98)"
+    gw_txt = f" | gw_preferido={args.gateway_node_id}" if args.gateway_node_id else ""
     print(
-        f"Perfil={perfil.modo} | rol={perfil.role} | region={perfil.region} | preset={perfil.modem_preset} | "
-        f"canal={perfil.canal_nombre!r} | psk_sha256={huella_psk(psk)} | "
+        f"Perfil={perfil.modo} | rol={perfil.role} | rebroadcast={perfil.rebroadcast_mode} | region={perfil.region} | "
+        f"preset={perfil.modem_preset} | canal={perfil.canal_nombre!r} | psk_sha256={huella_psk(psk)} | "
         f"tx={perfil.tx_power_dbm} dBm + ant={perfil.antena_ganancia_dbi} dBi - cable={perfil.perdida_cable_db} dB "
-        f"=> EIRP={perfil.eirp_dbm:.2f} dBm (max {perfil.eirp_max_dbm:.2f} dBm)"
+        f"=> EIRP={perfil.eirp_dbm:.2f} dBm (max {perfil.eirp_max_dbm:.2f} dBm, {modo_eirp_txt}){gw_txt}"
     )
 
     if args.dry_run:

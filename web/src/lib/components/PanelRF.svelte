@@ -4,9 +4,11 @@
   // montarse tanto en screens/RF.svelte como en paneles multipantalla.
   import { onMount } from 'svelte';
   import { encode as codificarQr } from 'uqr';
+  import { operar, textoError } from '../acciones';
   import { obtener } from '../api/cliente';
   import type { Nodo, RespuestaVersion } from '../api/tipos';
   import { edad, etiquetaPerfil, horaServidor, horaServidorSeg, textoUtm } from '../formato';
+  import { plataforma } from '../plataforma';
   import { abrirModal } from '../stores/modal.svelte';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
@@ -30,6 +32,7 @@
   const uCanal = $derived(servidor.parametros?.u_canal_pct ?? 25);
   const bBaja = $derived(servidor.parametros?.b_baja_pct ?? 20);
   const uTerm = $derived(servidor.parametros?.u_term_c ?? 60);
+  const rssiAlerta = $derived(servidor.parametros?.rssi_alerta_dbm ?? -115);
 
   interface FilaTelemetria {
     clave: string;
@@ -151,7 +154,7 @@
   });
 
   function esAlertaRf(f: FilaTelemetria): boolean {
-    const rssiBajo = f.rssi !== null && f.rssi < -100;
+    const rssiBajo = f.rssi !== null && f.rssi < rssiAlerta;
     const batBaja = !f.ext && f.batPct !== null && f.batPct < bBaja;
     const tempAlta = f.tempC !== null && f.tempC > uTerm;
     return rssiBajo || batBaja || tempAlta;
@@ -224,14 +227,20 @@
   // D40: Conexión de tablet por WiFi local (QR offline en SVG + selección de IP LAN).
   let urlsLan = $state<string[]>([...servidor.urlsLan]);
   let urlSeleccionada = $state(servidor.urlsLan[0] ?? '');
+  let requiereTokenPm = $state(servidor.requiereTokenPm);
+  let rotandoToken = $state(false);
   let versionCargada = $state(servidor.urlsLan.length > 0);
   let errorVersion = $state(false);
   let copiado = $state(false);
 
-  onMount(async () => {
+  async function cargarVersionLan(): Promise<void> {
     try {
       const v = await obtener<RespuestaVersion>('/api/version');
       urlsLan = Array.isArray(v.urls_lan) ? v.urls_lan : [];
+      requiereTokenPm = Boolean(v.requiere_token_pm);
+      if (typeof v.token_pm === 'string' && v.token_pm) {
+        plataforma.fijarTokenPm(v.token_pm);
+      }
       if (!urlsLan.includes(urlSeleccionada)) {
         urlSeleccionada = urlsLan[0] ?? '';
       }
@@ -241,7 +250,33 @@
     } finally {
       versionCargada = true;
     }
+  }
+
+  onMount(() => {
+    void cargarVersionLan();
   });
+
+  async function rotarAccesoLan(): Promise<void> {
+    if (rotandoToken) return;
+    rotandoToken = true;
+    try {
+      const r = await operar<{ token_pm: string; urls_lan?: string[] }>('POST', '/api/token-pm/rotar');
+      if (r.token_pm) {
+        plataforma.fijarTokenPm(r.token_pm);
+      }
+      if (Array.isArray(r.urls_lan)) {
+        urlsLan = r.urls_lan;
+        urlSeleccionada = urlsLan[0] ?? '';
+      } else {
+        await cargarVersionLan();
+      }
+      avisar('Token de acceso LAN rotado. Escanea el nuevo QR en la tablet.', 'ok');
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      rotandoToken = false;
+    }
+  }
 
   const qrSvg = $derived.by(() => {
     if (!urlSeleccionada) return null;
@@ -273,7 +308,7 @@
   {#if !compacto}
     <div>
       <h1 class="text-xl font-bold text-primario">Vista Técnica de Radiofrecuencia (LoRa 915–928 MHz)</h1>
-      <p class="text-xs text-secundario">Región ANZ · Canal privado cifrado · Preset MediumFast (SF9 / 250 kHz) · EIRP ≤ 27 dBm</p>
+      <p class="text-xs text-secundario">Región ANZ · Canal privado cifrado · Preset ShortSlow (SF8 / 250 kHz) · CLIENT_MUTE / ROUTER</p>
     </div>
   {/if}
 
@@ -503,7 +538,7 @@
               <td class="py-2 px-3 text-secundario tabular-nums">
                 {f.ultimoContacto ? `hace ${edad(segundosDesde(f.ultimoContacto))}` : 'nunca'}
               </td>
-              <td class="py-2 px-3 font-mono {f.rssi !== null && f.rssi < -100 ? 'font-bold text-alerta-texto' : 'text-primario'}">
+              <td class="py-2 px-3 font-mono {f.rssi !== null && f.rssi < rssiAlerta ? 'font-bold text-alerta-texto' : 'text-primario'}">
                 {f.rssi === null ? '—' : `${f.rssi} dBm`}
               </td>
               <td class="py-2 px-3 font-mono text-primario">{f.snr === null ? '—' : `${f.snr} dB`}</td>
@@ -579,6 +614,17 @@
           >
             {copiado ? 'Copiada' : 'Copiar dirección'}
           </button>
+          {#if requiereTokenPm}
+            <button
+              type="button"
+              class="btn-base btn-secundario text-xs"
+              disabled={rotandoToken}
+              onclick={rotarAccesoLan}
+              data-testid="rf-rotar-token"
+            >
+              {rotandoToken ? 'Rotando…' : 'Rotar acceso'}
+            </button>
+          {/if}
         </div>
         <p class="text-[11px] text-secundario">
           Recuerda iniciar el servidor con <code class="font-mono text-primario">--lan</code> para aceptar conexiones desde la tablet.

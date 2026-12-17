@@ -36,6 +36,7 @@ _EXTRA = (
     "seg_quieto",
     "ts_ultimo_movimiento",
     "numero_servicio",
+    "temp_ambiente_c",
 )
 # Campos de `extra` que son horas: se guardan como texto ISO (db/tiempo.py).
 _EXTRA_HORAS = ("ts_fix", "ts_ultimo_movimiento")
@@ -58,6 +59,7 @@ class EventoRadio:
     ts_fix: datetime | None = None  # hora del fix de esa posición, reloj del nodo; None = sin hora (D62)
     # Telemetría y sensores
     temp_c: float | None = None
+    temp_ambiente_c: float | None = None
     bat_pct: int | None = None  # 101 = alimentación externa en Meshtastic (PV)
     voltage: float | None = None
     presion_hpa: float | None = None
@@ -103,7 +105,7 @@ class EventoRadio:
                 raise ErrorEvento(f"{nombre} negativo: {v}")
         if self.mayday_id is not None and not 0 <= self.mayday_id <= UINT32_MAX:
             raise ErrorEvento(f"mayday_id fuera de rango: {self.mayday_id}")
-        if self.tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION) and self.mayday_id is None:
+        if self.tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION, TipoEvento.CONFIRMACION) and self.mayday_id is None:
             raise ErrorEvento(f"un evento '{self.tipo}' exige mayday_id (D50)")
         if self.tipo is TipoEvento.TERMICA and self.temp_c is None:
             raise ErrorEvento("la alerta térmica trae la temperatura (B2)")

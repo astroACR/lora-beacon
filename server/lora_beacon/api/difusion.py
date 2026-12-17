@@ -44,6 +44,8 @@ HISTORIAL_MENSAJES = 2000
 # Mensajes en espera por cliente. Un cliente que no los lee a tiempo se desconecta y, al volver,
 # recibe lo pendiente o la foto (nunca se pierden cambios en silencio).
 COLA_POR_CLIENTE = 500
+# Máximo de suscripciones SSE simultáneas en servidor local (evita agotamiento de cola/FDs).
+MAX_SUSCRIPCIONES = 32
 # Cada cuánto reintenta el navegador al perder el SSE (campo retry). Corto, para traer las
 # actualizaciones apenas vuelva el servidor (SIS-INT-04).
 REINTENTO_MS = 1000
@@ -137,6 +139,10 @@ class Difusor:
 
     def suscribir(self, pantalla: str | None = "principal") -> Suscripcion:
         antes = self.pantallas_secundarias
+        if len(self._suscripciones) >= MAX_SUSCRIPCIONES:
+            mas_vieja = next(iter(self._suscripciones))
+            mas_vieja.desbordada = True
+            self._suscripciones.discard(mas_vieja)
         s = Suscripcion(pantalla=normalizar_pantalla(pantalla))
         self._suscripciones.add(s)
         if self.pantallas_secundarias != antes:

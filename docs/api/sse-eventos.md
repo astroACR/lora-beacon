@@ -4,13 +4,14 @@ Este documento especifica el canal Server-Sent Events (`GET /api/eventos`) entre
 
 ---
 
-## 1. Conexión y negociación de versión
+## 1. Conexión, autenticación LAN (`D101`) y negociación de versión
 
 1. Antes de operar, la app de la tablet consulta `GET /api/version` y compara `contrato_b4` contra la versión soportada por el cliente (`D40`). Si difieren, bloquea la operación con `"Actualiza la app de la tablet"`.
-2. El cliente abre `EventSource` contra:
-   - `GET /api/eventos?pantalla=principal` (CI / Ayudante / Operador RF)
+2. Desde la laptop del PM (`localhost` / `127.0.0.1`), todas las rutas funcionan sin token (`D14`); cuando el servidor corre con `--lan`, las peticiones remotas a `/api/*` (salvo `GET /api/version`) requieren el token persistente `data/token_pm.local` en la cabecera `X-Token-PM` o query `?token_pm=` escaneado desde el QR de `PanelRF` (y rotable vía `POST /api/token-pm/rotar`).
+3. El cliente abre `EventSource` contra:
+   - `GET /api/eventos?pantalla=principal` (CI / Ayudante / Operador RF; con `&token_pm=...` en clientes LAN)
    - `GET /api/eventos?pantalla=secundaria` (Paneles 2 o 3 en modo multipantalla, `D89`)
-3. En reconexiones automáticas, `EventSource` envía la cabecera `Last-Event-ID: <instancia>:<seq>` (también se admite `?desde=<instancia>:<seq>`).
+4. En reconexiones automáticas, `EventSource` envía la cabecera `Last-Event-ID: <instancia>:<seq>` (también se admite `?desde=<instancia>:<seq>`).
 
 ---
 
@@ -37,7 +38,7 @@ Las entidades llevan marcas de tiempo ISO-8601 UTC (`ts_*`), nunca edades precal
 | `salud` | Estado del enlace gateway–servidor (`conectado`, `ultimo_paquete_en`, `segundos_sin_paquete`, `modo_demo`) |
 | `bombero:<id>` | Voluntario/nodo desplegado o en PM: `estado` (prioridad `D43` o `sin_equipo` si `dispositivo_id` es `null` por `D93`), `insignias`, `caracterizado`, `numero_servicio`, `compania_id`, `rango`, `codigo_oficial`, `orden_mando`, `ambito_mando`, `especialidades`, `posicion` (lat/lon/UTM), `ultimo_contacto`, `desplegado_desde`, `avisos_enlace` |
 | `cuadrilla:<id>` | Cuadrilla operativa: `nombre`, `tarea`, `lider_bombero_id`, `orden`, `desplegada_desde`, `miembros`, `sin_nominar`, `con_wearable`, `sin_wearable`, `dotacion_total`, `sin_tracking_rf` (`D93`) |
-| `alarma:<id>` | Alarma Mayday: `estado` (`activa`, `reconocida`, `cancelada`), `mayday_id`, `node_id`, `bombero_id`, `posicion`, `ts_inicio`, `cuadrilla_dotacion`, `cuadrilla_sin_wearable` (`D93`) |
+| `alarma:<id>` | Alarma Mayday: `estado` (`activa`, `reconocida`, `cancelada`), `mayday_id`, `node_id`, `bombero_id`, `posicion`, `ts_inicio`, `posible_reinicio_nodo` (`D100`), `cuadrilla_dotacion`, `cuadrilla_sin_wearable` (`D93`) |
 | `sin_enlazar:<node_id>` | Equipo registrado que transmite sin asignación |
 | `no_identificado:<node_id>` | Nodo no registrado en `dispositivo` (`D47`/`D77`), con pista automática y marca `ajeno` |
 | `infra:<id>` | Gateway o repetidor: `modo`, `bateria`, `alimentacion_externa`, `channel_utilization`, `air_util_tx`, `pos` |

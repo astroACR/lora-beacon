@@ -131,7 +131,10 @@ def normalizar_paquete(paquete: Mapping[str, Any], *, ts_rx: datetime) -> Evento
 
     if _es_puerto_privado(portnum):
         payload = _extraer_payload(decoded, raw)
-        return puerto_privado.decodificar(payload, node_id=node_id, ts_rx=ts_rx, rssi=rssi, snr=snr, hops=hops)
+        ev = puerto_privado.decodificar(payload, node_id=node_id, ts_rx=ts_rx, rssi=rssi, snr=snr, hops=hops)
+        if ev.tipo is TipoEvento.CONFIRMACION:
+            return None  # D99: ignorar ecos RF de confirmaciones de bajada en servidor
+        return ev
 
     if _es_posicion(portnum):
         pos = decoded.get("position")
@@ -187,7 +190,8 @@ def normalizar_paquete(paquete: Mapping[str, Any], *, ts_rx: datetime) -> Evento
             voltage=_numero_flotante(dev_m.get("voltage")),
             channel_utilization=_numero_flotante(dev_m.get("channelUtilization")),
             air_util_tx=_numero_flotante(dev_m.get("airUtilTx")),
-            temp_c=_numero_flotante(env_m.get("temperature")),
+            temp_c=None,
+            temp_ambiente_c=_numero_flotante(env_m.get("temperature")),  # A2-04: no colisiona con D61
             presion_hpa=_numero_flotante(env_m.get("barometricPressure")),
             rssi=rssi,
             snr=snr,
@@ -266,6 +270,8 @@ class AdaptadorMeshtastic:
 
         self._interfaz: Any = None
         self._conectada = False
+        self._ultimo_pos_local_key: tuple[Any, ...] | None = None
+        self._ultimo_tel_local_ts: float = 0.0
         self.paquetes_recibidos = 0
         self.paquetes_descartados = 0
 
@@ -291,6 +297,113 @@ class AdaptadorMeshtastic:
         if evento is not None:
             self.paquetes_recibidos += 1
             cola.put_nowait(evento)
+
+    def _leer_telemetria_local_gw(self, interfaz: Any, cola: asyncio.Queue[EventoRadio]) -> None:
+        """Lee posición GNSS y métricas locales del Gateway directo desde USB sin TX LoRa (D76, D99)."""
+        my_info = getattr(interfaz, "myInfo", None)
+        node_num = getattr(my_info, "my_node_num", None) if my_info is not None else None
+        if not isinstance(node_num, int) or node_num <= 0:
+            return
+        nodos_map = getattr(interfaz, "nodesByNum", None)
+        if not isinstance(nodos_map, Mapping):
+            return
+        gw_info = nodos_map.get(node_num)
+        if not isinstance(gw_info, Mapping):
+            return
+        ts_rx = self._reloj()
+
+        pos = gw_info.get("position")
+        if isinstance(pos, Mapping):
+            lat_i = _numero_entero(pos.get("latitudeI"))
+            lon_i = _numero_entero(pos.get("longitudeI"))
+            lat = round(lat_i / 1e7, 7) if lat_i is not None else _numero_flotante(pos.get("latitude"))
+            lon = round(lon_i / 1e7, 7) if lon_i is not None else _numero_flotante(pos.get("longitude"))
+            if lat is not None and lon is not None and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
+                alt_m = _numero_flotante(pos.get("altitude"))
+                t_fix = _numero_entero(pos.get("time"))
+                clave = (lat, lon, alt_m, t_fix)
+                if clave != self._ultimo_pos_local_key:
+                    self._ultimo_pos_local_key = clave
+                    ts_fix = datetime.fromtimestamp(t_fix, UTC) if t_fix is not None and t_fix > 0 else None
+                    cola.put_nowait(
+                        EventoRadio(
+                            node_id=node_num,
+                            tipo=TipoEvento.POS,
+                            ts_rx=ts_rx,
+                            lat=lat,
+                            lon=lon,
+                            alt_m=alt_m,
+                            ts_fix=ts_fix,
+                        )
+                    )
+
+        import time as _time
+
+        ahora_mono = _time.monotonic()
+        dev = gw_info.get("deviceMetrics")
+        if isinstance(dev, Mapping) and (ahora_mono - self._ultimo_tel_local_ts >= 15.0):
+            bat = _numero_entero(dev.get("batteryLevel"))
+            ch = _numero_flotante(dev.get("channelUtilization"))
+            air = _numero_flotante(dev.get("airUtilTx"))
+            if any(x is not None for x in (bat, ch, air)):
+                self._ultimo_tel_local_ts = ahora_mono
+                cola.put_nowait(
+                    EventoRadio(
+                        node_id=node_num,
+                        tipo=TipoEvento.TELEMETRIA,
+                        ts_rx=ts_rx,
+                        bat_pct=bat,
+                        channel_utilization=ch,
+                        air_util_tx=air,
+                    )
+                )
+
+    def _enviar_puerto_privado(self, payload: bytes, *, log_label: str) -> None:
+        interfaz = self._interfaz
+        if not self.conectada or interfaz is None:
+            return
+        send_data = getattr(interfaz, "sendData", None)
+        if not callable(send_data):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        def _tx() -> None:
+            try:
+                send_data(payload, portNum=puerto_privado.PUERTO, wantAck=False)
+            except Exception as ex:
+                log.warning("no se pudo enviar %s por gateway USB: %s", log_label, ex)
+
+        loop.create_task(asyncio.to_thread(_tx))
+
+    def enviar_confirmacion_mayday(self, mayday_id: int) -> None:
+        """Envía Confirmacion(mayday_id) al canal privado vía gateway USB (D99)."""
+        payload = puerto_privado.codificar_confirmacion(ts_tx=self._reloj(), mayday_id=mayday_id)
+        self._enviar_puerto_privado(payload, log_label=f"Confirmacion mayday={mayday_id:#010x}")
+
+    def anunciar_gateway(self) -> None:
+        """Anuncia presencia del gateway (NodeInfo + Latido modo=GATEWAY) al abrir incidente (SW-INT-04, D99)."""
+        interfaz = self._interfaz
+        if not self.conectada or interfaz is None:
+            return
+        payload = puerto_privado.codificar_latido(
+            ts_tx=self._reloj(),
+            modo=puerto_privado.Modo.GATEWAY,
+            estado=puerto_privado.EstadoLocal.SIN_DATO,
+            contador=0,
+            clave_gateway=True,
+        )
+        self._enviar_puerto_privado(payload, log_label="anuncio Gateway")
+        local_node = getattr(interfaz, "localNode", None)
+        send_ni = getattr(local_node, "sendNodeInfo", None) if local_node is not None else None
+        if callable(send_ni):
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(asyncio.to_thread(send_ni))
+            except Exception:
+                pass
 
     async def ejecutar(self, cola: asyncio.Queue[EventoRadio]) -> None:
         """Mantiene la conexión con el gateway (con reconexión automática) hasta que cancelen la tarea."""
@@ -338,11 +451,15 @@ class AdaptadorMeshtastic:
                     self._conectada = True
 
                 log.info("gateway Meshtastic conectado (%s)", self.destino)
+                self._ultimo_pos_local_key = None
+                self._ultimo_tel_local_ts = 0.0
+                self._leer_telemetria_local_gw(interfaz_actual, cola)
 
                 while not perdida.is_set() and _interfaz_viva(interfaz_actual):
                     try:
                         await asyncio.wait_for(perdida.wait(), timeout=self._sondeo_enlace_s)
                     except TimeoutError:
+                        self._leer_telemetria_local_gw(interfaz_actual, cola)
                         continue
 
                 self._conectada = False
@@ -365,7 +482,7 @@ class AdaptadorMeshtastic:
                         pub.unsubscribe(fn, tema)
                 if interfaz_actual is not None:
                     self._interfaz = None
-                    with contextlib.suppress(Exception):
-                        await asyncio.shield(asyncio.to_thread(interfaz_actual.close))
+                    with contextlib.suppress(Exception, TimeoutError):
+                        await asyncio.wait_for(asyncio.shield(asyncio.to_thread(interfaz_actual.close)), timeout=3.0)
 
             await asyncio.sleep(self._reconexion_s)

@@ -4,7 +4,7 @@
   // 2. Respaldo por código QR offline (getUserMedia + jsqr).
   // 3. Último recurso: dirección manual http://192.168.x.x:8000 (recordada en localStorage).
   import { onMount } from 'svelte';
-  import { consultarVersionServidor, normalizarUrlServidor, plataforma } from '../plataforma';
+  import { consultarVersionServidor, extraerUrlYToken, normalizarUrlServidor, plataforma } from '../plataforma';
   import ModalEscanerQR from './ModalEscanerQR.svelte';
 
   interface Props {
@@ -48,7 +48,7 @@
 
   async function conectarConUrl(cruda: string): Promise<void> {
     errorManual = '';
-    const normalizada = normalizarUrlServidor(cruda);
+    const { origin: normalizada, token } = extraerUrlYToken(cruda);
     if (!normalizada) {
       errorManual = 'Ingresa una dirección válida, por ejemplo http://192.168.1.10:8000.';
       return;
@@ -56,6 +56,7 @@
     probandoManual = true;
     try {
       await consultarVersionServidor(normalizada, 4500);
+      if (token) plataforma.fijarTokenPm(token);
       plataforma.fijarUrlServidor(normalizada);
       onconectado(normalizada);
     } catch {
@@ -72,7 +73,7 @@
 
   function alDetectarQr(urlDetectada: string): void {
     mostrarEscaner = false;
-    entradaManual = urlDetectada;
+    entradaManual = normalizarUrlServidor(urlDetectada) ?? urlDetectada;
     void conectarConUrl(urlDetectada);
   }
 

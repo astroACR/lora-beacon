@@ -27,14 +27,15 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db
+from . import config, db, privacidad
 from .api import demo as api_demo
 from .api import mapas, rutas
 from .api.difusion import Difusor, MonitorEnlace
 from .api.entidades import Serializador
+from .auth_lan import GestorTokenPM, es_cliente_local, token_desde_request
 from .engine.foto import Foto, Transicion, transiciones
 from .engine.motor import ParamsMotor
 from .ingest import escenario_maqueta as esc
@@ -60,8 +61,9 @@ VARIABLE_INVENTARIO = "LORA_BEACON_INVENTARIO"
 VARIABLE_DATOS_SIMULADOS = "LORA_BEACON_DATOS_SIMULADOS"
 
 REGEX_ORIGEN_LAN = (
-    r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
-    r"172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+    r"^(https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
+    r"172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|[a-zA-Z0-9._-]+\.local)(:\d+)?|"
+    r"capacitor://localhost)$"
 )
 
 MENSAJE_SIN_COMPILAR = (
@@ -246,6 +248,7 @@ def crear_app(
                             reconexion_s=reconexion_s,
                         )
                         app.state.fuente = adaptador
+                        procesador.al_nuevo_mayday = adaptador.enviar_confirmacion_mayday
                         tarea_fuente = asyncio.create_task(adaptador.ejecutar(cola), name="meshtastic")
                         tareas.append(tarea_fuente)
                         nombre_fuente = "serie" if serie is not None else "tcp"
@@ -301,7 +304,33 @@ def crear_app(
     app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
     app.state.ruta_mapas = ruta_mapas
+    app.state.token_pm = None
     if lan:
+        ruta_token = None if (demo or ruta_bd is None) else (Path(ruta_bd).parent / "token_pm.local")
+        app.state.token_pm = GestorTokenPM(ruta_token)
+
+        @app.middleware("http")
+        async def _guard_token_lan(request, call_next):  # type: ignore[no-untyped-def]
+            gestor: GestorTokenPM | None = getattr(app.state, "token_pm", None)
+            path = request.url.path
+            if gestor is not None and path.startswith("/api/") and request.method != "OPTIONS":
+                host_cli = request.client.host if request.client is not None else None
+                if not es_cliente_local(host_cli) and not (path == "/api/version" and request.method == "GET"):
+                    if not gestor.validar(token_desde_request(request)):
+                        return JSONResponse(
+                            status_code=401,
+                            content={
+                                "detail": {
+                                    "codigo": "token_pm_requerido",
+                                    "mensaje": (
+                                        "Empareja este dispositivo escaneando el código QR en la Vista Técnica RF "
+                                        "de la laptop del Puesto de Mando."
+                                    ),
+                                }
+                            },
+                        )
+            return await call_next(request)
+
         app.add_middleware(
             CORSMiddleware,
             allow_origin_regex=REGEX_ORIGEN_LAN,
@@ -417,7 +446,66 @@ def cli() -> None:
         action="store_true",
         help="desarrollo: reinicia al cambiar el código (usa la config y web/dist por defecto)",
     )
+    parser.add_argument(
+        "--exportar-anonimo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="exporta CSVs anonimizados (VOL-001..N) y llave_pareo.local.json (Ley 21.719, D101)",
+    )
+    parser.add_argument(
+        "--parear-anonimo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="parea un paquete anonimizado con --padron XLSX generando reporte nominal institucional (D101)",
+    )
+    parser.add_argument(
+        "--padron",
+        type=Path,
+        default=None,
+        metavar="XLSX",
+        help="ruta al padrón institucional .xlsx para --parear-anonimo",
+    )
+    parser.add_argument(
+        "--purgar-dias",
+        type=int,
+        default=None,
+        metavar="DIAS",
+        help="elimina incidentes cerrados anteriores a N días y compacta SQLite (SIS-DAT-01, D101)",
+    )
     args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+
+    if args.exportar_anonimo is not None or args.parear_anonimo is not None or args.purgar_dias is not None:
+        ruta_bd_cli = args.bd or config.RUTA_BD
+        if args.exportar_anonimo is not None:
+            res_exp = privacidad.exportar_anonimo(ruta_bd_cli, args.exportar_anonimo)
+            log.info(
+                "Exportación anónima lista en %s (%d voluntarios, %d eventos)",
+                args.exportar_anonimo,
+                res_exp["voluntarios"],
+                res_exp["eventos"],
+            )
+        if args.parear_anonimo is not None:
+            if args.padron is None:
+                parser.error("--parear-anonimo requiere --padron XLSX")
+            res_par = privacidad.parear_con_padron(args.parear_anonimo, args.padron)
+            log.info(
+                "Pareo nominal generado en %s (%d pareados, %d sin padrón)",
+                res_par["salida"],
+                res_par["pareados"],
+                res_par["sin_padron"],
+            )
+        if args.purgar_dias is not None:
+            res_pur = privacidad.purgar_antiguos(ruta_bd_cli, args.purgar_dias)
+            log.info(
+                "Purga completada: %d incidentes y %d eventos eliminados",
+                res_pur["incidentes_purgados"],
+                res_pur["eventos_purgados"],
+            )
+        return
 
     tcp_arg = args.tcp or args.tcp_simulado
     datos_simulados = bool(args.datos_simulados or args.tcp_simulado is not None)
@@ -441,8 +529,6 @@ def cli() -> None:
             ruta_inventario = args.inventario
         elif RUTA_INVENTARIO.is_file():
             ruta_inventario = RUTA_INVENTARIO
-
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
     parametros = config.cargar(args.config)
     host = "0.0.0.0" if args.lan else parametros.servidor.host

@@ -102,6 +102,7 @@ class Serializador:
             "inmovil_desde": None if n is None else hora(n.inmovil_desde),
             "bat_pct": None if n is None else n.bat_pct,
             "temp_c": None if n is None else n.temp_c,
+            "temp_ambiente_c": None if n is None else n.temp_ambiente_c,
             "modo": None if n is None or n.modo is None else n.modo.value,  # SIS-CON-08
             "estado_local": None if n is None or n.estado_local is None else n.estado_local.value,
             "tiene_clave_gw": None if n is None else n.tiene_clave_gw,  # SW-INT-03 (A22, PV)
@@ -199,6 +200,7 @@ class Serializador:
             "cancelado_por": None if a.cancelado_por is None else etiqueta_node_id(a.cancelado_por),
             "cuadrilla_dotacion": v.cuadrilla_dotacion,
             "cuadrilla_sin_wearable": v.cuadrilla_sin_wearable,
+            "posible_reinicio_nodo": v.posible_reinicio_nodo,
         }
 
     def nodo(self, tipo: str, n: FilaNodo) -> Entidad:
@@ -335,6 +337,8 @@ def parametros_interfaz(p: Parametros) -> Entidad:
         "b_baja_pct": e.b_baja_pct,
         "u_term_c": e.u_term_c,
         "u_canal_pct": p.radio.u_canal_pct,
+        "rssi_alerta_dbm": p.radio.rssi_alerta_dbm,
+        "modo_sombra_defecto": p.incidente.modo_sombra_defecto,
         "n_bomberos": p.incidente.n_bomberos,
         "t_rastro_defecto": p.incidente.t_rastro_defecto,
         "t_rastro_opciones": list(p.incidente.t_rastro_opciones),

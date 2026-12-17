@@ -29,20 +29,11 @@
     sincronizarRolSSE,
   } from './lib/stores/servidor.svelte';
   import { limpiarCerrado, sesion } from './lib/stores/sesion.svelte';
-  import { abrirModal, modal } from './lib/stores/modal.svelte';
   import { avisar } from './lib/stores/toasts.svelte';
   import { alarmasOrdenadas, incidente, salud } from './lib/vista';
 
   let mostrarConexionTablet = $state(plataforma.nombre === 'app' && !plataforma.urlGuardada());
   let mensajeConexionTablet = $state('');
-  let onboardingMostrado = $state(false);
-
-  $effect(() => {
-    if (servidor.cargado && !servidor.demo && servidor.cuerpo === null && sesion.perfil && !onboardingMostrado && !modal.actual) {
-      onboardingMostrado = true;
-      abrirModal({ tipo: 'configurar_cuerpo' });
-    }
-  });
 
   $effect(() => {
     document.documentElement.dataset.theme = sesion.tema;
@@ -132,19 +123,16 @@
     }
   });
 
-  // --- Sonido del mayday (SW-UI-09, D45, D89) ----------------------------------------------
-  // Beep inmediato con cada mayday nuevo y cada INTERVALO mientras haya alguno activo sin reconocer;
-  // un patrón distinto cuando el bombero cancela. En modo 2 pantallas, el sonido corre solo en
-  // Pantalla 1 para evitar doble beep o eco entre equipos (D89).
+  // --- Sonido del mayday (SW-UI-09, D45, D89, D100) -----------------------------------------
+  // Redundancia sonora total (D100): tanto Pantalla 1 como Pantalla 2 reproducen la alarma ante
+  // todo mayday activo hasta que un operador pulse "Reconocer".
   let previos = new Map<number, EstadoAlarma>();
   const alarmas = $derived(alarmasOrdenadas(servidor.entidades));
   $effect(() => {
     const activas = alarmas.filter((a) => a.estado === 'activa');
     const nueva = activas.some((a) => previos.get(a.id) !== 'activa');
     const cancelada = alarmas.some((a) => a.estado === 'cancelada' && previos.has(a.id) && previos.get(a.id) !== 'cancelada');
-    if (sesion.rolPantalla === 'secundaria') {
-      detenerBucle();
-    } else if (sonido.desbloqueado) {
+    if (sonido.desbloqueado) {
       if (cancelada) beepCancelacion();
       if (activas.length === 0) detenerBucle();
       else if (nueva || !enBucle()) iniciarBucle();

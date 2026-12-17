@@ -303,6 +303,14 @@
         >
           {e.caracterizado ? 'Editar Nº servicio / Voluntario' : 'Caracterizar Nº servicio'}
         </button>
+        <button
+          type="button"
+          class="btn-base btn-secundario col-span-2 text-xs"
+          onclick={() => abrirModal({ tipo: 'cuadrilla', destino: e.cuadrilla_id ?? 'nueva', preseleccion: [e.bombero_id] })}
+          data-testid="asignar-cuadrilla"
+        >
+          Asignar / Cambiar cuadrilla
+        </button>
         <button type="button" class="btn-base btn-secundario text-xs" onclick={() => abrirModal({ tipo: 'cambiar_equipo', dispositivo_id: dispId })} data-testid="cambiar-equipo">
           Cambiar equipo
         </button>

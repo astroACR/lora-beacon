@@ -20,7 +20,7 @@ from lora_beacon.ingest.simulador import Simulador
 
 
 def test_d60_d62_puerto_y_formato():
-    assert (PUERTO, FORMATO) == (300, 1)
+    assert (PUERTO, FORMATO) == (300, 2)
     assert {m.value for m in Modo} == {"desconocido", "wearable", "repetidor", "gateway"}
     assert {e.value for e in EstadoLocal} == {"sin_dato", "movimiento", "quieto", "inmovil"}
 

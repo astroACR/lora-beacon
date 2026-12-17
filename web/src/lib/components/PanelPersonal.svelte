@@ -732,6 +732,15 @@
                   </div>
 
                   <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      class="h-9 px-2 rounded-md text-[11px] font-bold border border-suave bg-superficie-alt hover:border-accion text-primario cursor-pointer"
+                      onclick={() => abrirModal({ tipo: 'mover_bombero', bombero_id: b.bombero_id })}
+                      data-testid="btn-asignar-bombero"
+                      data-bombero={b.bombero_id}
+                    >
+                      {b.cuadrilla_id !== null ? 'Mover' : 'Asignar'}
+                    </button>
                     {#if b.dispositivo_id}
                       <button
                         type="button"
@@ -981,14 +990,26 @@
                       {m.caracterizado ? m.nombre : 'Sin caracterizar'}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    class="w-8 h-8 rounded text-secundario hover:text-primario font-bold cursor-pointer flex items-center justify-center"
-                    title="Quitar de la cuadrilla"
-                    onclick={() => retirarDeCuadrilla(c.id, m.bombero_id)}
-                  >
-                    ×
-                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      class="h-8 px-2 rounded text-[11px] font-semibold border border-suave bg-superficie hover:border-accion text-primario cursor-pointer"
+                      title="Mover a otra cuadrilla o al PM"
+                      onclick={() => abrirModal({ tipo: 'mover_bombero', bombero_id: m.bombero_id })}
+                      data-testid="btn-mover-bombero"
+                      data-bombero={m.bombero_id}
+                    >
+                      Mover
+                    </button>
+                    <button
+                      type="button"
+                      class="w-8 h-8 rounded text-secundario hover:text-primario font-bold cursor-pointer flex items-center justify-center"
+                      title="Quitar de la cuadrilla"
+                      onclick={() => retirarDeCuadrilla(c.id, m.bombero_id)}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
               {:else}
                 {#if sinNominar === 0}

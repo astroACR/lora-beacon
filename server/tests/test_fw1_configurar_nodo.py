@@ -85,20 +85,21 @@ class _FakeInterfaz:
 
 
 @pytest.mark.parametrize(
-    ("modo", "rol", "tx", "eirp"),
+    ("modo", "rol", "rebroadcast", "tx", "eirp"),
     [
-        ("wearable", "TRACKER", 22, 24.0),
-        ("repetidor", "ROUTER", 21, 26.3),
-        ("gateway", "CLIENT", 21, 26.3),
+        ("wearable", "CLIENT_MUTE", "NONE", 22, 24.0),
+        ("repetidor", "ROUTER", "ALL", 21, 26.3),
+        ("gateway", "CLIENT", "ALL", 21, 26.3),
     ],
 )
-def test_perfiles_versionados_validos(modo: str, rol: str, tx: int, eirp: float) -> None:
+def test_perfiles_versionados_validos(modo: str, rol: str, rebroadcast: str, tx: int, eirp: float) -> None:
     perfil = cn.cargar_perfil(modo, dir_nodos=DIR_NODOS)
     assert perfil.region == "ANZ"
-    assert perfil.modem_preset == "MEDIUM_FAST"
+    assert perfil.modem_preset == "SHORT_SLOW"
     assert perfil.canal_nombre == "cbpmesh"
     assert perfil.role == rol
-    assert perfil.rebroadcast_mode == "ALL"
+    assert perfil.rebroadcast_mode == rebroadcast
+    assert perfil.device_telemetry_enabled is False
     assert perfil.button_gpio == 31
     assert perfil.tx_power_dbm == tx
     assert perfil.eirp_dbm == pytest.approx(eirp)
@@ -110,9 +111,16 @@ def test_reglas_regulatorias_fmea_03() -> None:
         cn.cargar_perfil("wearable", dir_nodos=DIR_NODOS, tx_power=0)
     with pytest.raises(cn.ErrorConfiguracion, match="tope de hardware"):
         cn.cargar_perfil("wearable", dir_nodos=DIR_NODOS, tx_power=23)
+    # Modo permisivo prototipo (D98) admite 22 dBm + 5,8 dBi; modo normativo rechaza > 27 dBm SUBTEL
+    permisivo = cn.cargar_perfil("repetidor", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5)
+    assert permisivo.eirp_dbm == pytest.approx(27.3)
     with pytest.raises(cn.ErrorConfiguracion, match="SUBTEL"):
-        cn.cargar_perfil("repetidor", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5)
-    ok = cn.cargar_perfil("repetidor", dir_nodos=DIR_NODOS, tx_power=21, ganancia_dbi=5.8, perdida_db=0.5)
+        cn.cargar_perfil(
+            "repetidor", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5, modo_normativo_eirp=True
+        )
+    ok = cn.cargar_perfil(
+        "repetidor", dir_nodos=DIR_NODOS, tx_power=21, ganancia_dbi=5.8, perdida_db=0.5, modo_normativo_eirp=True
+    )
     assert ok.eirp_dbm == pytest.approx(26.3)
 
 

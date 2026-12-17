@@ -12,9 +12,9 @@ flowchart LR
     CI["Comandante del Incidente / Ayudante\n(Tablet Android / Laptop)"]
     RF["Operador de RF\n(Laptop / Vista RF)"]
 
-    subgraph Campo["Red LoRa 915–928 MHz (ANZ, MediumFast, PSK privado)"]
-        W["Nodos Wearables\n(RAK4631 + GNSS + LIS3DH)"]
-        R["Repetidores de campo\n(Modo Infraestructura, sin USB datos)"]
+    subgraph Campo["Red LoRa 915–928 MHz (ANZ, ShortSlow SF8/BW250, PSK privado)"]
+        W["Nodos Wearables\n(RAK4631 + GNSS + LIS3DH · CLIENT_MUTE)"]
+        R["Repetidores de campo\n(Modo Infraestructura · ROUTER ALL)"]
         G["Nodo Gateway\n(Modo Infraestructura, USB datos)"]
     end
 
@@ -48,7 +48,7 @@ flowchart TD
         F3["gateway_virtual.py\n(Pruebas P8a sin hardware)"]
     end
 
-    PP["puerto_privado.py\n(Decodificador Protobuf puerto 300, Formato 1)"]
+    PP["puerto_privado.py\n(Decodificador Protobuf puerto 300, Formato 2 + compat F1)"]
     Q["asyncio.Queue\n(EventoRadio normalizado)"]
     PROC["procesador.py\n(Persistencia + Reglas D50/D51 + Tick 1 s)"]
     DB[("SQLite WAL\ndata/lora_beacon.db\n(21 tablas, PRAGMA user_version=5)")]

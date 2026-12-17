@@ -50,6 +50,7 @@ def test_get_api_version_devuelve_contrato_y_urls_lan(tmp_path: Path, monkeypatc
         "servicio": "lora-beacon",
         "servidor": "0.0.1",
         "contrato_b4": CONTRATO_B4,
+        "requiere_token_pm": False,
         "urls_lan": ["http://192.168.43.10:8000", "http://10.0.0.5:8000"],
     }
     assert CONTRATO_B4 == 1

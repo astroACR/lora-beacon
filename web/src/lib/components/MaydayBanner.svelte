@@ -88,7 +88,15 @@
     {/if}
 
     <div class="min-w-0 text-mayday-texto">
-      <div class="{compacto ? 'text-[18px] lg:text-[20px] leading-6' : 'text-[20px] lg:text-[22px] leading-7'} font-bold truncate" data-testid="banner-titulo">{titulo}</div>
+      <div class="{compacto ? 'text-[18px] lg:text-[20px] leading-6' : 'text-[20px] lg:text-[22px] leading-7'} font-bold line-clamp-2 break-words" data-testid="banner-titulo">{titulo}</div>
+      {#if a.posible_reinicio_nodo}
+        <div
+          class="text-xs font-bold mt-0.5 px-2 py-0.5 rounded inline-block bg-alerta text-sobre-alerta"
+          data-testid="banner-posible-reinicio"
+        >
+          Posible reinicio del wearable (latido sin mayday recibido) — confirmar por voz o visual antes de cerrar
+        </div>
+      {/if}
       {#if (a.cuadrilla_sin_wearable ?? 0) > 0 && a.cuadrilla_dotacion}
         <div class="text-xs font-bold mt-0.5 px-2 py-0.5 rounded inline-block bg-mayday text-sobre-mayday" data-testid="banner-impacto-dotacion">
           {a.cuadrilla ?? 'Cuadrilla'} · {a.cuadrilla_dotacion} integrantes — {a.cuadrilla_sin_wearable} sin wearable

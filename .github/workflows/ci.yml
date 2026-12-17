@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Instalar uv
         uses: astral-sh/setup-uv@v4
@@ -28,16 +30,27 @@ jobs:
         run: uv run pytest
 
   web-check:
-    name: Interfaz Web (svelte-check + build)
+    name: Interfaz Web + Presentación + E2E Playwright
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Instalar dependencias del servidor (E2E)
+        working-directory: server
+        run: uv sync --frozen
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            presentacion/package-lock.json
 
       - name: Instalar dependencias web
         working-directory: web
@@ -51,11 +64,28 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Instalar Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Ejecutar pruebas E2E Playwright
+        working-directory: web
+        run: npx playwright test
+
+      - name: Validar y compilar presentación
+        working-directory: presentacion
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
   doc-hygiene:
     name: Higiene documental y secretos
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Verificar ausencia de enlaces a documentos migrados
         run: |

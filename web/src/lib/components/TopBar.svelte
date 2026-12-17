@@ -26,7 +26,7 @@
   const pendientesNoId = $derived(nodos(servidor.entidades, 'no_identificado').filter((n) => !n.ajeno).length);
   const sinServidor = $derived(servidor.conexion === 'sin_conexion');
   const haceServidor = $derived(Math.max(0, Math.floor((reloj.ahora - servidor.ultimoMensaje) / 1000)));
-  const pedirSonido = $derived(!sonido.desbloqueado && !plataforma.audioSinGesto && sesion.rolPantalla === 'principal');
+  const pedirSonido = $derived(!sonido.desbloqueado && !plataforma.audioSinGesto);
   const cierreBloqueado = $derived(cuenta.mayday > 0);
   const p2Activa = $derived(servidor.pantallasSecundarias > 0);
   const relojActual = $derived(fechaHoraLocal(reloj.ahora));
@@ -38,8 +38,8 @@
   }
 </script>
 
-<header class="h-[56px] w-full bg-superficie border-b border-suave flex items-center justify-between gap-2 pr-2.5 shrink-0 select-none z-20" data-testid="barra-superior">
-  <div class="flex items-center h-full gap-2 min-w-0 flex-1">
+<header class="h-[56px] w-full bg-superficie border-b border-suave flex items-center justify-between gap-2 pr-2 shrink-0 select-none z-20 overflow-hidden" data-testid="barra-superior">
+  <div class="flex items-center h-full gap-1.5 min-w-0 flex-1 overflow-hidden">
     <div
       class="w-2 h-full shrink-0 bg-institucional"
       style={servidor.cuerpo?.color_institucional ? `background-color: ${servidor.cuerpo.color_institucional}` : ''}
@@ -48,19 +48,19 @@
     ></div>
     <button
       type="button"
-      class="h-7 px-2 rounded-md text-xs font-bold border border-suave bg-superficie-alt text-primario hover:border-accion cursor-pointer whitespace-nowrap shrink-0"
+      class="hidden md:inline-flex items-center h-7 px-2 rounded-md text-xs font-bold border border-suave bg-superficie-alt text-primario hover:border-accion cursor-pointer whitespace-nowrap shrink-0"
       title={servidor.cuerpo ? `${servidor.cuerpo.nombre} — Configurar Cuerpo / Importar Excel` : 'Configurar Cuerpo de Bomberos (.xlsx)'}
       onclick={() => abrirModal({ tipo: 'configurar_cuerpo' })}
       data-testid="boton-cuerpo"
     >
       {servidor.cuerpo ? servidor.cuerpo.sigla : 'Configurar Cuerpo'}
     </button>
-    <div class="flex items-center gap-1.5 min-w-0">
-      <span class="font-bold text-[15px] lg:text-[16px] tracking-tight truncate text-primario min-w-0" data-testid="nombre-incidente">{inc?.nombre ?? 'Sin incidente abierto'}</span>
+    <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+      <span class="font-bold text-[14px] lg:text-[15px] tracking-tight truncate text-primario min-w-0 flex-1" data-testid="nombre-incidente">{inc?.nombre ?? 'Sin incidente abierto'}</span>
       {#if inc?.modo_sombra}<AvisoModoSombra />{/if}
       {#if servidor.datosSimulados && !servidor.demo}
         <span
-          class="chip-barra font-bold tracking-wide bg-alerta-fondo border-alerta text-alerta-texto"
+          class="chip-barra shrink-0 font-bold tracking-wide bg-alerta-fondo border-alerta text-alerta-texto"
           data-testid="datos-simulados-barra"
         >
           DATOS SIMULADOS
@@ -69,29 +69,29 @@
     </div>
   </div>
 
-  <!-- Centro: Fecha/hora actual unificada con duración del incidente -->
-  <div class="hidden sm:flex items-center justify-center shrink-0">
+  <!-- Centro: Fecha/hora actual unificada con duración del incidente (visible desde 1280 px sin colisionar) -->
+  <div class="hidden xl:flex items-center justify-center shrink-0">
     <div
       class="chip-barra bg-superficie-alt border-suave text-secundario"
       title="Fecha y hora actual · Tiempo transcurrido del incidente"
       data-testid="reloj-incidente"
     >
       <span class="inline-flex items-center gap-1" data-testid="reloj-actual">
-        <span class="hidden lg:inline">{relojActual.fecha}</span>
+        <span class="hidden 2xl:inline">{relojActual.fecha}</span>
         <strong class="text-primario font-bold">{relojActual.hora}</strong>
       </span>
       {#if inc}
         <span class="text-suave" aria-hidden="true">|</span>
         <span class="inline-flex items-center gap-1 text-primario font-bold" data-testid="duracion-incidente" title="Duración del incidente">
-          <span class="text-secundario font-semibold hidden md:inline">Inc.</span>
+          <span class="text-secundario font-semibold hidden 2xl:inline">Inc.</span>
           {duracion(segundosDesde(inc.inicio))}
         </span>
       {/if}
     </div>
   </div>
 
-  <div class="flex items-center justify-end gap-1.5 shrink-0 flex-1 min-w-0">
-    <div class="hidden md:flex items-center gap-1" data-testid="contadores">
+  <div class="flex items-center justify-end gap-1 shrink-0">
+    <div class="hidden xl:flex items-center gap-1 shrink-0" data-testid="contadores">
       <span class="chip-barra bg-ok-fondo text-ok-texto border-ok/35" data-testid="contador-ok" title="Beacons RF en estado OK">{cuenta.ok} OK</span>
       <span class="chip-barra bg-superficie-alt text-primario border-suave" data-testid="contador-alerta" title="Beacons RF en alerta">
         {cuenta.alerta} en alerta
@@ -120,14 +120,14 @@
         Sin conexión con el servidor · hace {haceServidor} s
       </div>
     {:else if enlace?.conectado}
-      <div class="chip-barra bg-ok-fondo text-ok-texto border-ok/35" data-testid="enlace-gateway" title="Gateway conectado por USB">
+      <div class="hidden sm:inline-flex chip-barra bg-ok-fondo text-ok-texto border-ok/35" data-testid="enlace-gateway" title="Gateway conectado por USB">
         <span class="w-2 h-2 rounded-full bg-ok"></span>
         <span class="hidden 2xl:inline">Gateway conectado</span>
         <span class="2xl:hidden">GW OK</span>
       </div>
     {:else if enlace}
       <div
-        class="chip-barra font-bold bg-alerta text-sobre-alerta border-alerta-texto"
+        class="hidden sm:inline-flex chip-barra font-bold bg-alerta text-sobre-alerta border-alerta-texto"
         role="alert"
         data-testid="enlace-gateway"
       >
@@ -139,11 +139,11 @@
     {#if pedirSonido}
       <button
         type="button"
-        class="h-8 px-2.5 rounded-lg text-xs font-bold border border-alerta bg-alerta-fondo text-alerta-texto cursor-pointer whitespace-nowrap"
+        class="h-8 px-2 md:px-2.5 rounded-lg text-xs font-bold border border-alerta bg-alerta-fondo text-alerta-texto cursor-pointer whitespace-nowrap shrink-0"
         onclick={desbloquear}
         data-testid="activar-sonido"
       >
-        🔇 Activar sonido
+        🔇<span class="hidden md:inline"> Activar sonido</span>
       </button>
     {/if}
 
@@ -176,7 +176,7 @@
         <div class="flex items-center gap-0.5 p-0.5 rounded-lg border border-suave bg-superficie-alt" role="navigation" aria-label="Paneles principales" data-testid="selector-paneles">
           <button
             type="button"
-            class="h-7 px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap {vista === 'operativa'
+            class="h-7 px-1.5 sm:px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap {vista === 'operativa'
               ? 'bg-accion text-sobre-accion'
               : 'text-primario hover:bg-superficie'}"
             onclick={() => (sesion.pantalla = 'operativa')}
@@ -186,7 +186,7 @@
           </button>
           <button
             type="button"
-            class="h-7 px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1 {vista === 'cuadrillas'
+            class="h-7 px-1.5 sm:px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1 {vista === 'cuadrillas'
               ? 'bg-accion text-sobre-accion'
               : 'text-primario hover:bg-superficie'}"
             onclick={() => (sesion.pantalla = 'cuadrillas')}
@@ -205,7 +205,7 @@
           </button>
           <button
             type="button"
-            class="h-7 px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap {vista === 'rf'
+            class="h-7 px-1.5 sm:px-2 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap {vista === 'rf'
               ? 'bg-accion text-sobre-accion'
               : 'text-primario hover:bg-superficie'}"
             onclick={() => (sesion.pantalla = 'rf')}
@@ -216,7 +216,7 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-1">
+        <div class="hidden md:flex items-center gap-1">
           <button
             type="button"
             class="h-8 px-2 rounded-lg text-xs font-semibold border border-suave bg-superficie-alt text-primario hover:border-fuerte cursor-pointer whitespace-nowrap"
@@ -243,7 +243,7 @@
 
       <button
         type="button"
-        class="h-8 px-2 rounded-lg text-xs font-semibold border border-suave bg-superficie text-primario hover:bg-superficie-alt cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
+        class="hidden sm:inline-flex items-center justify-center h-8 px-2 rounded-lg text-xs font-semibold border border-suave bg-superficie text-primario hover:bg-superficie-alt cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
         disabled={cierreBloqueado}
         title={cierreBloqueado ? 'No se puede cerrar con maydays sin cerrar' : 'Cerrar incidente y exportar SCI 211 / 204'}
         aria-label="Cerrar incidente"
@@ -257,7 +257,7 @@
     <button
       type="button"
       title="Alternar modo claro/oscuro de alto contraste"
-      class="h-8 w-8 rounded-lg border border-suave bg-superficie-alt text-primario flex items-center justify-center cursor-pointer shrink-0"
+      class="hidden sm:flex h-8 w-8 rounded-lg border border-suave bg-superficie-alt text-primario items-center justify-center cursor-pointer shrink-0"
       onclick={cambiarTema}
       data-testid="cambiar-tema"
     >
@@ -267,10 +267,11 @@
     <button
       type="button"
       title="Cambiar perfil operativo"
-      class="h-8 px-1.5 rounded-lg text-xs font-semibold text-secundario hover:text-primario cursor-pointer whitespace-nowrap"
+      aria-label="Perfil: {etiquetaPerfil(sesion.perfil)}"
+      class="hidden sm:inline-flex items-center gap-1 h-8 px-1.5 rounded-lg text-xs font-semibold text-secundario hover:text-primario cursor-pointer whitespace-nowrap shrink-0"
       onclick={oncambiarperfil}
     >
-      <span class="hidden lg:inline">Perfil:</span> <strong class="text-primario">{etiquetaPerfil(sesion.perfil)}</strong>
+      <span class="hidden 2xl:inline">Perfil:</span> <strong class="text-primario">{etiquetaPerfil(sesion.perfil)}</strong>
     </button>
   </div>
 </header>

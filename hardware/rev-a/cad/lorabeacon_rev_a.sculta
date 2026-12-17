@@ -36,16 +36,17 @@ CX = 28.17
 CY = 44.17
 EAR_X = 27.46
 
-# Tapa frontal libre para futuro display + light-pipe cuadrado 3.2x3.2 mm
-LP_X = -8.50
+# Tapa frontal libre para futuro display + doble light-pipe redondo coaxial con LED1/LED2 (D102)
+LP1_X = -10.34
+LP2_X = -6.66
 LP_Y = -40.40
-LP_SQ = 3.2
+LP_R = 1.15
 
-# Boton Mayday Ø16 mm en flanco izquierdo (-X) + guarda forestal (FMEA-04)
+# Boton Mayday Ø16 mm en flanco izquierdo (-X) + guarda forestal (FMEA-04, D102 pared O-ring >= 2.5 mm)
 BTN_Y = 26.5
-BTN_Z = 15.5
+BTN_Z = 14.4
 BTN_HOLE_R = 8.1
-BTN_NUT_R = 11.0
+BTN_NUT_R = 10.2
 GUARD_ID_R = 10.8
 GUARD_OD_R = 12.6
 GUARD_H = 6.0
@@ -58,20 +59,21 @@ SMA_FLAT = 5.9
 PG7_X = 13.0
 PG7_R = 6.25
 
-# Bahia de servicio inferior embutida al ras (-Y): USB-C + RESET + SPDT D37 (NODO | INFRA)
+# Bahia de servicio inferior embutida al ras (-Y): USB-C + RESET + SPDT D37 (NODO | INFRA, D102)
 SVC_Z = 19.1
-SVC_REC_HW = 24.0
-SVC_REC_HH = 8.4
+SVC_REC_HW = 24.8
+SVC_REC_HH = 8.8
 SVC_REC_D = 3.8
-SVC_OR_IN_HW = 15.2
-SVC_OR_IN_HH = 5.5
-SVC_OR_OUT_HW = 17.6
-SVC_OR_OUT_HH = 7.7
-SVC_M3_X = 21.1
+SVC_OR_IN_HW = 14.6
+SVC_OR_IN_HH = 5.4
+SVC_OR_OUT_HW = 17.0
+SVC_OR_OUT_HH = 7.8
+OR_SVC_DEPTH = 1.55
+SVC_M3_X = 20.4
 
-# Disposicion 2 pisos: bahia LiPo abierta atras (Z=2.8..13.8) + bandeja/RAK19007/DRV2605L adelante
-TRAY_Z0 = 13.80
-TRAY_T = 1.80
+# Disposicion 2 pisos: bahia LiPo abierta atras (Z=2.8..13.4) + bandeja 2.2 mm/RAK19007/DRV2605L (D102)
+TRAY_Z0 = 13.40
+TRAY_T = 2.20
 PCB_Z0 = 18.50
 ERM_X = 9.0
 ERM_Y = 38.0
@@ -79,8 +81,8 @@ ERM_IN_R = 5.2
 ERM_OUT_R = 7.0
 ERM_H = 2.8
 
-# Clip trasero modular provisorio (2x M3 ciegos, NEC-08)
-CLIP_PAD_Z = 3.5
+# Clip trasero modular provisorio (2x M3x5/6 ciegos con pared 2.6 mm a LiPo + refuerzo raiz, D102)
+CLIP_PAD_Z = 4.2
 CLIP_M3_DY = 14.0
 CLIP_GAP = 4.8
 
@@ -135,9 +137,9 @@ _svc_recess = box(SVC_REC_HW * 2, SVC_REC_HH * 2, SVC_REC_D + 0.6, z0=0)
   | rot(-90, 0, 0)
   | move(0, -EXT_WAIST_Y - 0.3, SVC_Z)
 
-_svc_or_out = box(SVC_OR_OUT_HW * 2, SVC_OR_OUT_HH * 2, OR_DEPTH + 0.5, z0=-0.2)
+_svc_or_out = box(SVC_OR_OUT_HW * 2, SVC_OR_OUT_HH * 2, OR_SVC_DEPTH + 0.5, z0=-0.2)
   | bevel(vertical, 2.0, segs=4)
-_svc_or_in = box(SVC_OR_IN_HW * 2, SVC_OR_IN_HH * 2, OR_DEPTH + 2.0, z0=-0.6)
+_svc_or_in = box(SVC_OR_IN_HW * 2, SVC_OR_IN_HH * 2, OR_SVC_DEPTH + 2.0, z0=-0.6)
   | bevel(vertical, 1.4, segs=4)
 _svc_oring = (_svc_or_out | cut(_svc_or_in))
   | rot(-90, 0, 0)
@@ -165,8 +167,8 @@ _m3_front_pts = [
 ]
 _m3_svc_v = cyl(M3_INS_R, 6.2, segs=36, axis=y)
 _m3_svc_pts = [(-SVC_M3_X, -EXT_WAIST_Y + SVC_REC_D + 2.9, SVC_Z), (SVC_M3_X, -EXT_WAIST_Y + SVC_REC_D + 2.9, SVC_Z)]
-_m3_clip_v = cyl(M3_INS_R, 5.0, segs=36)
-_m3_clip_pts = [(0, -CLIP_M3_DY, -CLIP_PAD_Z + 2.3), (0, CLIP_M3_DY, -CLIP_PAD_Z + 2.3)]
+_m3_clip_v = cyl(M3_INS_R, 4.6, segs=36)
+_m3_clip_pts = [(0, -CLIP_M3_DY, -CLIP_PAD_Z + 2.1), (0, CLIP_M3_DY, -CLIP_PAD_Z + 2.1)]
 
 cuerpo = _body_shell
   | add(_guard_ring)
@@ -197,12 +199,12 @@ cuerpo = _body_shell
   | cut(_m3_clip_v, at=_m3_clip_pts)
   | mat("charcoal_body", color=(0.22, 0.24, 0.26), metallic=0.0, roughness=0.62)
 
-# === 3. TAPA FRONTAL (EXTERIOR BLENDER + LIGHT-PIPE CUADRADO) ===
+# === 3. TAPA FRONTAL (EXTERIOR BLENDER + DOBLE LIGHT-PIPE REDONDO LED1/LED2) ===
 _lid_recess = box(42.0, 68.0, 1.0, at=(0, 2.0, Z_LID_TOP - 0.1))
   | bevel(vertical, 4.5, segs=4)
 
-_lp_boss = box(5.0, 5.0, 7.2, at=(LP_X, LP_Y, 26.5)) | bevel(vertical, 0.8, segs=2)
-_lp_bore = box(LP_SQ, LP_SQ, 16.0, at=(LP_X, LP_Y, 28.0))
+_lp_boss = box(9.6, 5.4, 7.2, at=((LP1_X + LP2_X) / 2, LP_Y, 26.5)) | bevel(vertical, 1.2, segs=2)
+_lp_bore = cyl(LP_R, 16.0, segs=24)
 
 _lid_clr_v = cyl(M3_CLR_R, LID_T + 2.0, segs=36)
 _lid_cb_v = cyl(M3_CB_R, M3_CB_D + 0.5, segs=36)
@@ -220,13 +222,13 @@ _lid_cb_pts = [
 tapa_frontal = _lid_shell
   | cut(_lid_recess)
   | add(_lp_boss)
-  | cut(_lp_bore)
+  | cut(_lp_bore, at=[(LP1_X, LP_Y, 28.0), (LP2_X, LP_Y, 28.0)])
   | cut(_lid_clr_v, at=_lid_clr_pts)
   | cut(_lid_cb_v, at=_lid_cb_pts)
   | mat("charcoal_lid", color=(0.28, 0.30, 0.33), metallic=0.0, roughness=0.58)
 
 # === 4. TAPA DE SERVICIO EMBUTIDA AL RAS ===
-_svc_lid_base = box(47.2, 16.2, 3.6, z0=0.0)
+_svc_lid_base = box(48.8, 17.0, 3.6, z0=0.0)
   | bevel(vertical, 2.4, segs=4)
   | bevel(top_rim, 0.5, segs=2)
   | rot(-90, 0, 0)
@@ -239,12 +241,14 @@ tapa_servicio = _svc_lid_base
   | cut(_svc_cb_v, at=[(-SVC_M3_X, -EXT_WAIST_Y + 0.9, SVC_Z), (SVC_M3_X, -EXT_WAIST_Y + 0.9, SVC_Z)])
   | mat("gunmetal_svc", color=(0.35, 0.38, 0.42), metallic=0.05, roughness=0.52)
 
-# === 5. BANDEJA PCB INTERNA ===
+# === 5. BANDEJA PCB INTERNA (VENTANA IPEX >= 5 mm + PISO >= 1.7 mm) ===
 _tray_main = box(39.8, 82.0, TRAY_T, z0=TRAY_Z0)
   | bevel(vertical, 4.5, segs=6)
   | move(0, -1.0, 0)
 _tray_wire_notch = box(4.5, 10.0, TRAY_T + 2.0, at=(19.2, -32.0, TRAY_Z0 + TRAY_T / 2))
-_tray_sensor_recess = box(29.0, 29.0, 1.1, at=(1.5, -9.5, TRAY_Z0 + TRAY_T - 0.35))
+_tray_ipex_window = box(26.0, 14.0, TRAY_T + 2.0, at=(3.5, -16.9, TRAY_Z0 + TRAY_T / 2))
+  | bevel(vertical, 2.5, segs=4)
+_tray_sensor_recess = box(14.0, 14.0, 0.50, at=(-7.0, -1.2, TRAY_Z0 + TRAY_T - 0.15))
 
 _standoff = cyl(3.0, PCB_Z0 - (TRAY_Z0 + TRAY_T) + 0.4, segs=32, z0=TRAY_Z0 + TRAY_T - 0.4)
 _m25_bore = cyl(1.6, 5.0, segs=32, z0=PCB_Z0 - 4.6)
@@ -254,6 +258,7 @@ _drv_walls = box(21.0, 21.0, 3.2, at=(7.5, 30.0, TRAY_Z0 + TRAY_T + 1.4))
 
 bandeja_pcb = _tray_main
   | cut(_tray_wire_notch)
+  | cut(_tray_ipex_window)
   | cut(_tray_sensor_recess)
   | add(_standoff, at=_pcb_pts)
   | add(_drv_walls)
@@ -264,6 +269,7 @@ bandeja_pcb = _tray_main
 _clip_plate = box(26.0, 40.0, 4.0, at=(0, 0, -CLIP_PAD_Z - 2.0)) | bevel(vertical, 3.0, segs=4)
 _clip_key_cut = box(14.5, 8.5, 2.5, at=(0, 0, -CLIP_PAD_Z - 0.8))
 _clip_bridge = box(26.0, 10.0, CLIP_GAP + 4.2, at=(0, 15.0, -CLIP_PAD_Z - 4.0 - (CLIP_GAP + 4.2) / 2 + 0.4))
+_clip_root_rib = box(26.0, 4.0, CLIP_GAP + 1.6, at=(0, 9.5, -CLIP_PAD_Z - 4.0 - (CLIP_GAP + 1.6) / 2 + 0.4)) | bevel(all, 1.0)
 _clip_arm = box(26.0, 44.0, 4.2, at=(0, -2.0, -CLIP_PAD_Z - 4.0 - CLIP_GAP - 2.1)) | bevel(vertical, 3.0, segs=4)
 _clip_barb = box(26.0, 5.0, 2.8, at=(0, -20.0, -CLIP_PAD_Z - 4.0 - CLIP_GAP + 1.0)) | bevel(all, 0.8)
 _clip_lip = box(26.0, 6.5, 4.0) | bevel(vertical, 2.0, segs=2) | rot(26, 0, 0) | move(0, -24.2, -CLIP_PAD_Z - 4.0 - CLIP_GAP - 3.1)
@@ -272,6 +278,7 @@ _clip_cb_v = cyl(M3_CB_R, 3.0, segs=36)
 
 clip_trasero = _clip_plate
   | add(_clip_bridge)
+  | add(_clip_root_rib)
   | add(_clip_arm)
   | add(_clip_barb)
   | add(_clip_lip)

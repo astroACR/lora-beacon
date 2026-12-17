@@ -52,8 +52,17 @@ for (const [ancho, alto] of [
 test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page, demo }) => {
   await entrar(page, demo.url);
   await expect(page.getByTestId('pantalla-operativa')).toBeVisible();
-  for (const ancho of [360, 640, 768, 1024, 1180, 1280, 1920]) {
-    await page.setViewportSize({ width: ancho, height: 800 });
+  for (const [ancho, alto] of [
+    [360, 800],
+    [640, 800],
+    [768, 800],
+    [800, 1280],
+    [1024, 768],
+    [1180, 800],
+    [1280, 800],
+    [1920, 800],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
     const aviso = page.getByTestId('modo-sombra');
     await expect(aviso, `ancho ${ancho}`).toBeVisible();
     await expect(aviso).toHaveText('MODO SOMBRA');
@@ -61,6 +70,20 @@ test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page,
     expect(c.x, `ancho ${ancho}`).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width, `ancho ${ancho}`).toBeLessThanOrEqual(ancho);
     expect(c.y + c.height).toBeLessThanOrEqual(56);
+
+    // A5-01: verificar cero oclusión sobre MODO SOMBRA y cero desborde horizontal en la barra.
+    const barra = await page.getByTestId('barra-superior').evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(barra.scrollWidth, `overflow barra ancho ${ancho}`).toBeLessThanOrEqual(barra.clientWidth);
+
+    const golpeado = await aviso.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return topEl === el || (topEl !== null && el.contains(topEl));
+    });
+    expect(golpeado, `modo-sombra ocluido en ${ancho}x${alto}`).toBe(true);
   }
 });
 
@@ -86,11 +109,11 @@ test('test_sw_ui_09_parpadeo_maximo_3_destellos_por_segundo', async ({ page, dem
 test('test_d66_d75_a29_contadores_de_la_barra', async ({ page, demo }) => {
   await entrar(page, demo.url);
   // Escenario de la maqueta: J. Soto en mayday (suma a "en alerta", D75); V. Morales inmóvil,
-  // N. Silva sin reporte y C. Vera con batería baja; C3 pasó T_zona, que no cuenta como "en alerta".
+  // N. Silva sin reporte y C. Vera con batería baja; C3 (4 integrantes) pasó T_zona, que no cuenta como "en alerta".
   await expect(page.getByTestId('contador-ok')).toHaveText('16 OK');
   await expect(page.getByTestId('contador-alerta')).toHaveText('4 en alerta');
   await expect(page.getByTestId('contador-mayday')).toHaveText('1 mayday');
-  await expect(page.locator('[data-alerta-t-zona="true"]')).toHaveCount(5);
+  await expect(page.locator('[data-alerta-t-zona="true"]')).toHaveCount(4);
 
   // El mayday de un nodo no identificado no tiene bombero, pero cuenta como alarma sin cerrar.
   await demo.demo('no-identificado/mayday');
@@ -191,7 +214,8 @@ test('test_a25_d78_no_identificado_en_la_columna_del_mapa_el_marcador_y_el_banne
 
 test('test_a8_a9_tarjeta_con_contacto_y_posicion_separados_y_t_zona', async ({ page, demo }) => {
   await entrar(page, demo.url);
-  // A9: solo C3 pasó T_zona ("Rotar" en el encabezado y el reloj ámbar en sus 5 filas).
+  await page.getByTestId('tab-por-cuadrilla').click();
+  // A9: solo C3 pasó T_zona ("Rotar" en el encabezado y el reloj ámbar en sus 4 filas).
   await expect(page.locator('[data-testid="encabezado-cuadrilla"][data-rotar="true"]')).toHaveCount(1);
   await expect(page.locator('[data-testid="encabezado-cuadrilla"][data-rotar="true"]')).toContainText('Rotar');
 

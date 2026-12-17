@@ -45,6 +45,7 @@
   import { Map as MapaLibre, type ErrorEvent as ErrorMapa } from 'maplibre-gl';
   import { untrack, type Snippet } from 'svelte';
   import { url } from '../api/cliente';
+  import { plataforma } from '../plataforma';
   import { cambiarVista, elegirZona, limitesZona, mapas, type VistaMapa, type ZonaMapa } from '../stores/mapas.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { armarEstilo, leerColores, type FuentesEstilo } from './estilo';
@@ -199,6 +200,13 @@
         renderWorldCopies: false,
         maxZoom: ZOOM_MAXIMO,
         bounds: limitesZona(z),
+        transformRequest: (reqUrl) => {
+          const tok = plataforma.tokenPm();
+          if (tok && reqUrl.includes('/api/')) {
+            return { url: reqUrl, headers: { 'X-Token-PM': tok } };
+          }
+          return { url: reqUrl };
+        },
       });
       m.touchZoomRotate.disableRotation();
     } catch (e) {
@@ -378,6 +386,46 @@
   const prioridadDibujo = (m: Marcador) =>
     m.clase === 'gateway' ? 2 : m.clase === 'repetidor' ? 0 : PESO[m.estado] + (esOficial(m) ? 0.5 : 0);
   const ordenados = $derived([...marcadores].sort((a, b) => prioridadDibujo(a) - prioridadDibujo(b)));
+
+  // Desapilado radial determinista cuando dos o más marcadores coinciden en el mismo punto (ej. PM + cuadrilla en espera).
+  const offsetsPx = $derived.by(() => {
+    const res = new Map<string, [number, number]>();
+    if (!proyeccion) return res;
+    const grupos = new Map<string, Marcador[]>();
+    for (const m of ordenados) {
+      const [x, y] = proyeccion.marcador(m);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const key = `${Math.round(x / 8)}:${Math.round(y / 8)}`;
+      const lista = grupos.get(key) ?? [];
+      lista.push(m);
+      grupos.set(key, lista);
+    }
+    for (const lista of grupos.values()) {
+      if (lista.length <= 1) {
+        if (lista.length === 1) res.set(lista[0].clave, [0, 0]);
+        continue;
+      }
+      const infras = lista.filter((m) => esInfra(m));
+      const noInfra = lista.filter((m) => !esInfra(m));
+      infras.forEach((m, i) => {
+        res.set(m.clave, infras.length === 1 ? [0, 0] : [i * 18 - (infras.length - 1) * 9, 0]);
+      });
+      const radio = noInfra.length <= 2 ? 16 : 22;
+      noInfra.forEach((m, i) => {
+        const ang = (2 * Math.PI * i) / noInfra.length - Math.PI / 2;
+        res.set(m.clave, [Math.round(Math.cos(ang) * radio), Math.round(Math.sin(ang) * radio)]);
+      });
+    }
+    return res;
+  });
+
+  function posMarcador(m: Marcador): Px {
+    if (!proyeccion) return [0, 0];
+    const [x, y] = proyeccion.marcador(m);
+    const [dx, dy] = offsetsPx.get(m.clave) ?? [0, 0];
+    return [x + dx, y + dy];
+  }
+
   const marcadorHover = $derived(
     hoverClave ? ordenados.find((m) => m.clave === hoverClave && !esOficial(m) && !esInfra(m)) ?? null : null,
   );
@@ -486,7 +534,7 @@
         {/each}
 
         {#each ordenados as m (m.clave)}
-          {@const [x, y] = proyeccion.marcador(m)}
+          {@const [x, y] = posMarcador(m)}
           {@const oficial = esOficial(m)}
           <g
             transform="translate({x}, {y})"
@@ -568,7 +616,7 @@
         <g pointer-events="none">
           {#each ordenados as m (`rotulo:${m.clave}`)}
             {#if !esOficial(m) && (mostrarEtiquetas || esInfra(m) || m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.clase === 'no_identificado')}
-              {@const [x, y] = proyeccion.marcador(m)}
+              {@const [x, y] = posMarcador(m)}
               <text
                 x={x}
                 y={y + (esInfra(m) ? 24 : -12)}
@@ -597,7 +645,7 @@
         {@render superpuesto?.()}
         <button
           type="button"
-          class="h-9 px-3 text-xs cursor-pointer {mostrarEtiquetas ? 'rounded-lg font-semibold border border-accion bg-accion text-sobre-accion shadow-sm' : 'ctrl-mapa'}"
+          class="h-11 px-3 text-xs cursor-pointer {mostrarEtiquetas ? 'rounded-lg font-semibold border border-accion bg-accion text-sobre-accion shadow-sm' : 'ctrl-mapa'}"
           aria-pressed={mostrarEtiquetas}
           onclick={() => (mostrarEtiquetas = !mostrarEtiquetas)}
           data-testid="toggle-etiquetas-mapa"
@@ -616,7 +664,7 @@
             {#each [['mapa', 'Mapa'], ['satelite', 'Satélite']] as [v, texto] (v)}
               <button
                 type="button"
-                class="h-9 px-3 rounded-md font-semibold cursor-pointer {vista === v ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
+                class="h-11 px-3 rounded-md font-semibold cursor-pointer {vista === v ? 'bg-accion text-sobre-accion' : 'text-secundario hover:text-primario'}"
                 aria-pressed={vista === v}
                 onclick={() => vista !== v && cambiarVista()}
                 data-testid="vista-{v}"
@@ -669,7 +717,7 @@
     {/if}
 
     {#if proyeccion && marcadorHover}
-      {@const [hx, hy] = proyeccion.marcador(marcadorHover)}
+      {@const [hx, hy] = posMarcador(marcadorHover)}
       <div
         class="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg bg-superficie border border-fuerte shadow-md text-[11px] leading-tight whitespace-nowrap"
         style="left: {hx}px; top: {Math.max(36, hy - 14)}px"

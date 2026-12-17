@@ -12,7 +12,7 @@ Actualizado: 04-12-2026. Ante cualquier diferencia manda la ERS Viva en Notion (
 - Medidor: **MAX17260SETD+T** (TDFN-14 de 3 × 3 mm, soldable con aire caliente). Reemplaza al MAX17260BEWL+T (WLP de 1,5 mm, solo reflujo). Las variantes B y S solo difieren en la dirección I²C: la S usa 0x6C (hoja de datos de ADI). Soporta LiFePO4.
 - Antena LoRa: conector MHF4 (CONMHF4-SMD-G-T), para poder medir y ajustar con VNA.
 - Antena BLE: chip Johanson 2450AT18B0100001E (número vigente del ex 2450AT18B100E).
-- Batería: **JST PH de 2 pines (decisión del autor)**. Ver los riesgos más abajo.
+- Batería: **JST PH de 2 pines (`D102`: decisión del autor, mantenido con protocolo de etiquetado obligatorio)**. En la placa base Rev B (`v2.0` comercial/título) se integran **`DRV2605L` (háptico) y sensor térmico SMD**, liberando los 3 slots WisBlock de sensores para GNSS, `LIS3DH` y barómetro. Ver los riesgos más abajo.
 - USB: Molex 2130830005 (USB-C 2.0, IPX8, SMD en ángulo recto).
 - Botón de mayday: pulsador genérico momentáneo (se descartó el slide lock).
 - Selector de modo (**D37**, ya registrada en la ERS): switch genérico de 2 posiciones, **nodo** (wearable) e **infraestructura**. En infraestructura el equipo actúa como gateway mientras tenga conexión USB de datos con el servidor local, y como repetidor si no la tiene; la sola alimentación por USB no lo hace gateway (HW-INT-01, SW-INT-01, CAP-MODO).

@@ -62,6 +62,7 @@ export const servidor = $state({
   versionEsperada: CONTRATO_B4_ESPERADO,
   versionServidor: null as string | null,
   urlsLan: [] as string[],
+  requiereTokenPm: false,
 });
 
 // Hora del servidor estimada, en ms, redondeada al segundo: lo que se muestra cambia una vez por segundo.
@@ -128,6 +129,10 @@ async function verificarCompatibilidad(): Promise<'compatible' | 'incompatible' 
     servidor.versionServidor = typeof v.servidor === 'string' ? v.servidor : null;
     servidor.versionRecibida = typeof v.contrato_b4 === 'number' ? v.contrato_b4 : null;
     servidor.urlsLan = Array.isArray(v.urls_lan) ? v.urls_lan : [];
+    servidor.requiereTokenPm = Boolean(v.requiere_token_pm);
+    if (typeof v.token_pm === 'string' && v.token_pm) {
+      plataforma.fijarTokenPm(v.token_pm);
+    }
     if (v.contrato_b4 !== CONTRATO_B4_ESPERADO) {
       servidor.versionIncompatible = true;
       desconectar();
@@ -179,7 +184,9 @@ function abrirFlujo(): void {
   fuente?.close();
   // Un EventSource nuevo no manda Last-Event-ID: el último id va en ?desde=. Los reintentos
   // automáticos del navegador sí lo mandan, y el servidor lo prefiere.
-  const es = new EventSource(url(`/api/eventos?desde=${encodeURIComponent(ultimoId())}&pantalla=${rolFlujo}`));
+  const tok = plataforma.tokenPm();
+  const qTok = tok ? `&token_pm=${encodeURIComponent(tok)}` : '';
+  const es = new EventSource(url(`/api/eventos?desde=${encodeURIComponent(ultimoId())}&pantalla=${rolFlujo}${qTok}`));
   fuente = es;
   es.addEventListener('foto', (m) => {
     const f = JSON.parse((m as MessageEvent).data) as Foto;

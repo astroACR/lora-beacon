@@ -1,8 +1,8 @@
 {
-  "formato": 1,
+  "formato": 2,
   "puerto": 300,
   "proto": "proto/lorabeacon.proto",
-  "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67 y D91 de la ERS",
+  "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67, D91 y D99 de la ERS",
   "generado_con": {
     "script": "proto/vectores/generar.py",
     "protobuf": "7.36.2",
@@ -431,8 +431,75 @@
       "servidor": "SIS-CON-06 y D53: alerta térmica mientras la última lectura supere U_term."
     },
     {
+      "nombre": "latido_con_bateria",
+      "descripcion": "Latido Formato 2 con batería en mallas sin TELEMETRY_APP RF (D99).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0802159880216b2a1008011001182d200130e40538bf024054",
+      "bytes": 25,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 2,
+        "ts_tx": "2026-12-15T18:02:00Z",
+        "modo": "wearable",
+        "estado_local": "movimiento",
+        "contador": 45,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "temp_c": 37.0,
+        "numero_servicio": 319,
+        "bat_pct": 84
+      },
+      "servidor": "D99: bat_pct viaja en Latido cada 60 s y alimenta Estado.BATERIA_BAJA sin saturar canal."
+    },
+    {
+      "nombre": "latido_alimentacion_externa",
+      "descripcion": "Latido Formato 2 de repetidor conectado a alimentación externa (bat_pct = 101).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0802159880216b2a07080218ad024065",
+      "bytes": 16,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 2,
+        "ts_tx": "2026-12-15T18:02:00Z",
+        "modo": "repetidor",
+        "estado_local": "sin_dato",
+        "contador": 301,
+        "tiene_clave_gw": false,
+        "mayday_id": null,
+        "temp_c": null,
+        "bat_pct": 101
+      },
+      "servidor": "D99 / SIS-CON-08: bat_pct = 101 indica alimentación externa sin TELEMETRY_APP."
+    },
+    {
+      "nombre": "confirmacion_mayday",
+      "descripcion": "Confirmación Formato 2 enviada por servidor/gateway tras guardar un Mayday (D99).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0802152580216b42050dd4c3b2a1",
+      "bytes": 14,
+      "esperado": {
+        "tipo": "confirmacion",
+        "formato": 2,
+        "ts_tx": "2026-12-15T18:00:05Z",
+        "mayday_id": 2712847316
+      },
+      "servidor": "D99: wearable recibe confirmacion(mayday_id) para ACK vibratorio < 3 s incluso sin PKC."
+    },
+    {
       "nombre": "formato_futuro",
-      "descripcion": "Mayday con formato 2 y un campo que el formato 1 no conoce (campo 20 del sobre).",
+      "descripcion": "Mayday con formato 3 y un campo que el formato 2 no conoce (campo 20 del sobre).",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "gateway",
@@ -440,11 +507,11 @@
         "want_response": false,
         "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
       },
-      "hex": "0802152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216ba0012a",
+      "hex": "0803152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216ba0012a",
       "bytes": 37,
       "esperado": {
         "tipo": "mayday",
-        "formato": 2,
+        "formato": 3,
         "ts_tx": "2026-12-15T18:00:00Z",
         "mayday_id": 2712847316,
         "n_envio": 0,

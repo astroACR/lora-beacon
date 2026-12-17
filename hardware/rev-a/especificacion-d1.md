@@ -8,7 +8,8 @@
 ## 1. Alcance y nota de gobernanza (Notion)
 
 - **Escenario de esta primera instancia (`Rev A`, Ficha A.1):** **solo entrenamientos V1 Forestal sin fuego real**, operando en carcasa 3D *watertight* diseñada e impresa a medida con `sculta`. **Ver.**
-- **Frontera con `D24` / `D25` (Anexo F):** el uso de carcasa 3D propia aplica únicamente a entrenamientos sin fuego real. Para **modo sombra en incidentes reales (`T6.1`, `D24`)** o **fuego real/estructural**, sigue vigente `D25` (caja comercial IP67 de policarbonato/nylon en forestal y ULTEM 9085 en estructural; prohibido PETG/ASA fuera de banco/entrenamiento sin fuego). **Pendiente de registro como fila nueva en `Decisiones (Anexo F)` en Notion.**
+- **Frontera con `D24` / `D25` (`D102`, ya registrada en Notion):** el uso de carcasa 3D propia en **ASA** aplica únicamente a banco y entrenamientos sin fuego real. Para **modo sombra en incidentes reales (`T6.1`, `D24`)** o **fuego real/estructural**, sigue vigente `D25` (caja comercial IP67 de policarbonato/nylon en forestal y ULTEM 9085 en estructural; prohibido PETG/ASA fuera de banco/entrenamiento sin fuego).
+- **Botón y señalización (`D102`):** el anillo LED del botón IP67 Ø16 mm queda desconectado en Rev A (`RAK19007` no tiene GPIO adicional libre y ahorra 5–15 mA); se usa doble *light-pipe* para `LED1`/`LED2` + motor háptico `DRV2605L`.
 
 ---
 

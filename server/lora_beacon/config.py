@@ -75,6 +75,8 @@ class Radio:
     eirp_max_dbm: int
     m_desv_db: int
     m_obst_db: list[int]
+    rssi_alerta_dbm: int
+    modo_normativo_eirp: bool
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,7 @@ class Incidente:
     t_zona_opciones_min: list[int]
     n_min_cuadrilla: int  # D74; bajo el mínimo, aviso sin bloqueo (D80)
     ventana_pista_s: int  # pista automática de un nodo no identificado (D77); fuera de la tabla 4.1
+    modo_sombra_defecto: bool
 
 
 @dataclass(frozen=True)
@@ -131,7 +134,7 @@ def _seccion[T](cls: type[T], nombre: str, datos: dict[str, Any]) -> T:
         tipo = tipos[clave]
         base = getattr(tipo, "__origin__", tipo)
         # bool es subclase de int en Python: no se acepta true/false donde va un número.
-        if isinstance(valor, bool) or not isinstance(valor, base):
+        if (isinstance(valor, bool) and base is not bool) or not isinstance(valor, base):
             raise ErrorConfig(f"[{nombre}] {clave} debe ser {tipo}, no {type(valor).__name__}")
     return cls(**datos)
 
@@ -175,6 +178,8 @@ def cargar(ruta: Path = RUTA_PARAMETROS) -> Parametros:
         raise ErrorConfig("k_latido debe ser al menos 1 (D42)")
     if p.estados.t_gracia_s < 0:
         raise ErrorConfig("t_gracia_s no puede ser negativo (D42)")
+    if not -140 <= p.radio.rssi_alerta_dbm <= -30:
+        raise ErrorConfig("rssi_alerta_dbm debe estar entre -140 y -30 dBm (D100)")
     if not 1 <= p.servidor.periodo_evaluacion_s <= PLAZO_SIS_CON_01_S:
         raise ErrorConfig(f"periodo_evaluacion_s debe estar entre 1 y {PLAZO_SIS_CON_01_S} s (SIS-CON-01)")
     if not 1 <= p.servidor.pulso_sse_s <= PULSO_SSE_MAXIMO_S:
