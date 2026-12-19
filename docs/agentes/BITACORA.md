@@ -46,3 +46,16 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Pendiente / siguiente paso:** Diego revisa, hace commit (sugerido: `docs(agentes): método de trabajo compartido` con `D105, D110 · B-0001`) y push.
 **Preguntas para Diego:** ninguna.
 **Turno:** cerrado por Diego al aprobar esta entrega
+
+## B-0002 · 2026-12-19 · claude-code (Opus 5.5)
+**Tarea:** fase P9 "Conciliación" en el plan del prototipo · **D##:** D111–D124 (D120 abre P9) · **Commits:** ninguno (Diego hace commit)
+**Objetivo:** dejar en `docs/plan-prototipo-ci.md` las correcciones del informe del 17-12 y de D103–D124, ordenadas en subfases con criterio de aceptación.
+**Hecho:**
+- Sección 8: línea [x] para D90–D102 (implementadas sin fase) y subfases P9a (confiabilidad del procesador, prioridad 0), P9b (datos personales y acceso LAN), P9c (interfaz y APK) y P9d (configuración, simulador y documentos).
+- Sección 10: subsección "P9. Conciliación" con la desviación de orden y la lista de tareas de firmware y hardware que no van en P9 (van a `plan-firmware.md` y a la ficha Rev A).
+- Cambio manual registrado: Diego borró `data/observaciones-fabian.md` (archivo basura, confirmado por Diego el 19-12). La revisión de otros archivos basura del repo queda para una fase futura de la conciliación.
+**Verificación:** `git diff --ignore-cr-at-eol --stat`: el plan solo suma líneas (69), sin borrar nada; CRLF conservado. Sin código tocado.
+**Desviaciones:** ninguna.
+**Pendiente / siguiente paso:** Diego hace commit (sugerido: `docs(plan): fase P9 conciliación` con `D120 · P9 · B-0002`) y push; luego P9a.
+**Preguntas para Diego:** revisión manual de las 15 decisiones de mayday (D109), fuera del repo.
+**Turno:** abierto, espera cierre de Diego

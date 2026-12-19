@@ -190,6 +190,53 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 - [ ] **P8b. Ingesta real (T1.2).** El mismo adaptador con el gateway USB y nodos reales. **Requiere T1.1 terminada.**
   *Acepta:* 100 paquetes reales con RSSI y SNR en `evento` (criterio de T1.2); desconectar y reconectar el USB no pierde eventos ya almacenados.
 
+- [x] **D90–D102 (sin fase hasta el 18-12-2026).** Multipantalla, pivote nacional (`.xlsx`), coexistencia de wearables, paleta, cola de maydays, interfaz dinámica, Formato 2, auth LAN y exportación anónima ya están en el código (`f8d7de6`). Se registran aquí como desviación de orden (sección 10, P9) y sus huecos se corrigen en P9a–P9d.
+
+- [ ] **P9a. Confiabilidad del procesador (D100, D104, D111, D112).** Prioridad 0: va antes que cualquier funcionalidad nueva.
+  - C-001: el procesador captura errores por lote (registra, reintenta o reencola y sigue); la tarea queda supervisada y se reinicia sola. `/api/salud` y el SSE informan el estado del procesador, no solo el de la fuente.
+  - D104: si el procesador está detenido, banner fijo "contabilidad detenida" en las pantallas, sin sonido.
+  - C-007: la foto se lee dentro de una transacción de lectura; `componer()` tolera un bombero faltante.
+  - C-005 / D111: `Confirmacion` ante cada copia de un mayday abierto; en cola si el gateway está caído.
+  - C-006 / D112: un mayday dañado o sin id genera una notificación en la barra con el bombero de origen, sin alerta de mayday; el contador de descartes sale en `/api/salud`.
+  - C-056: documentar o corregir el reordenamiento del lote (mayday primero) sin alterar el orden de inserción.
+  *Acepta:* una prueba inyecta `OperationalError` y otra fuerza el intercalado de C-007: el procesador sigue, no se pierde ningún mayday y la salud muestra el evento; con el procesador detenido aparece el banner en ≤ 5 s; tres copias de un mayday abierto generan tres confirmaciones y una con el gateway caído queda en cola; un mayday con `mayday_id = 0` genera la notificación con el nombre del bombero.
+
+- [ ] **P9b. Datos personales y acceso LAN (D101, D106, D113, D115, D116, D117).**
+  - C-004 / D106: la exportación anónima no lleva texto libre, seudonimiza ids anidados y escribe la llave fuera de la carpeta del paquete.
+  - C-014 / D116: `purgar` borra también eventos y alarmas con `incidente_id` nulo anteriores al corte; se niega a correr con el servidor encendido.
+  - C-019 / D117: el `.xlsx` real se carga desde `data/`; `config/` solo ejemplos.
+  - D115: padrón de ejemplo con nombres ficticios en CSV, `.xlsx`, `cuerpo_xlsx.py` y pruebas. La reescritura del historial la hace Diego aparte, con respaldo previo.
+  - C-016 / D113: con `--lan` el laptop también usa el token (cargado solo por la interfaz local); CORS limitado a localhost, `capacitor://localhost` y el `.local` propio.
+  - C-015: el token no queda en el log de acceso.
+  - C-017: `token_pm.local` siempre en `data/` (o ignorado donde esté), permisos `0600`.
+  - C-021: importar el padrón queda en la bitácora con perfil y conteo.
+  - C-022: los logs usan `bombero:<id>`, no nombres.
+  - C-051: rotar el token va a la bitácora y cierra los SSE abiertos; `/mapas/` dentro de la guardia.
+  *Acepta:* prueba con un nombre en un desenlace: no aparece en el paquete anónimo y la llave está en otra ruta; desde `127.0.0.1` con `--lan` y sin token, `POST /api/token-pm/rotar` responde 401; el log de acceso no contiene el token; `git grep` no encuentra apellidos del padrón de ejemplo en el árbol actual; `purgar` elimina un evento sin incidente anterior al corte.
+
+- [ ] **P9c. Interfaz y APK (D107, D119).**
+  - C-012 / D107: marca de modo sombra en SCI 204, registro CSV y despliegues CSV (hoy solo SCI 211).
+  - C-043 / D119: contadores siempre visibles; versión compacta bajo 1280 px.
+  - C-040: importar y descargar el `.xlsx` pasan por `cliente.ts` y `urlConToken`; se revisa `r.ok`.
+  - C-023: el tope de conexiones SSE desaloja la más antigua y nunca la Pantalla 1.
+  - C-041: `@capacitor/cli` a 9.x; `npx cap sync android` sin errores. (Compilar la APK sigue siendo P5b.)
+  - C-042: pruebas Playwright con `--lan` y cliente no local, audio en dos ventanas e incidente con modo sombra apagado.
+  - C-058: la reproducción muestra "sin dato" en vez de OK para un bombero sin estado.
+  - C-059: Playwright escribe en un directorio temporal, no en `data/`.
+  *Acepta:* Playwright a 800×1280 muestra los cuatro contadores; las cuatro exportaciones llevan la marca cuando el incidente se abrió en modo sombra; la importación del `.xlsx` desde un cliente no local con token funciona y sin token da un error claro; la suite no deja carpetas `mapas-pw-*` en `data/`.
+
+- [ ] **P9d. Configuración, simulador y documentos (D98, D99, D114, D122, D123).**
+  - C-027 / D123: simulador y gateway virtual en Formato 2 (batería en el Latido, bajada de `Confirmacion`); se retiran `t_tel_*` de `parametros.toml`.
+  - C-028 / D114: `configurar_nodo.py` fuerza el modo normativo en repetidor y gateway y avisa en modo permisivo si EIRP > 27 dBm; un solo valor del límite.
+  - C-026 / D122: recalcular `T_mín`, uso de canal y margen para ShortSlow (Anexo C); mismo valor, marcado provisorio, en `wearable.toml`, `parametros.toml` y la ERS Viva.
+  - C-011: SOP de flasheo, `handoff-firmware.md`, `firmware-confiabilidad.md`, `prompt-firmware.md`, `plan-firmware.md`, `config/README.md` y `proto/README.md` según D98–D100 (ShortSlow, `CLIENT_MUTE`, Formato 2, `Confirmacion`).
+  - C-020: `SECURITY.md`, documentación de privacidad y ayuda de la CLI según D101 y D106.
+  - C-024: `docs/api/sse-eventos.md` regenerado desde el código (o con prueba de contrato).
+  - C-025: pruebas independientes de la zona horaria y de estar en un repo git.
+  - C-052, C-067: conteos (pruebas, rutas, vectores) y `CHANGELOG`/`README` con D94 en adelante.
+  - C-045: limpiar en este plan las referencias a la ERS borrada del repo y a revisiones de la ERS de Claude.
+  *Acepta:* `pytest` pasa con `TZ=UTC` fuera de un repo git; `--demo` muestra batería desde el Latido y el gateway virtual recibe la confirmación; el checklist del SOP aprueba un nodo configurado con el perfil versionado; `configurar_nodo.py --tx-power 22` en el repetidor se rechaza en modo normativo.
+
 ## 9. Decisiones y preguntas para el autor
 
 1. ~~Aprobar el stack de la sección 2~~: aprobado el 30-11 como D39 y registrado en la ERS viva (revisión 217).
@@ -802,3 +849,25 @@ Ver.
 - **CLI e indicador `"DATOS SIMULADOS"` (`D79`, `SIS-SEG-01`):** `server/lora_beacon/main.py` (`--serie`, `--tcp`, `--tcp-simulado`, `--inventario`, `--datos-simulados`) y `server/lora_beacon/api/rutas.py` (`datos_simulados` en `Contexto` y `GET /api/estado`). En la interfaz web (`web/src/lib/api/tipos.ts`, `servidor.svelte.ts`, `Operational.svelte`, `TopBar.svelte`, `Prelink.svelte`), cuando `datos_simulados` es verdadero sin `--demo` (`--tcp-simulado`), se muestra el chip `"DATOS SIMULADOS"` en el mapa, en `TopBar` y en Enlace Previo, manteniendo `<BarraSimulador>` y `/api/demo/*` exclusivos de `--demo` (`A18`). Ver.
 - **Pruebas reales corridas tras integrar:** `uv run --no-sync --project server pytest -q` (**368 passed in 67.93s**) y `npm --prefix web run test:e2e` (**44 passed**, incluye `test_p8a_datos_simulados_sin_demo_muestra_chip_sin_barra_simulador`). Ver.
 - **Dependencias nuevas:** ninguna en Python ni en npm (`google.protobuf` ya venía con `meshtastic` 2.7.11). Ver.
+
+### P9. Conciliación (abierta el 18-12-2026, D120)
+
+- **Desviación de orden:** entre el 03-12 y el 16-12 se implementaron D90–D102 sin fase en este plan (commits `ac3ab61` a `f8d7de6`), contra la regla "una fase por sesión". Se registran en P9 por D120.
+- **Origen de las tareas:** informe de reconciliación del 17-12-2026 (75 hallazgos `C-###`, guardado fuera del repo) y decisiones D103–D124.
+- **Fuera de P9:** lo de firmware y hardware (lista abajo) va a `docs/plan-firmware.md` y a la ficha Rev A.
+- **Lista para firmware y hardware (no va en P9):**
+
+| Tema | Decisión | Dónde |
+|---|---|---|
+| Mayday fuera del botón de Meshtastic; prueba "sostener 10 s no apaga" | D103 | FW3 |
+| Aviso "apagado térmico" antes del corte del fusible | D118 | FW3 o FW5 (por decidir al redactar FW) |
+| Latido marcado como infraestructura en el repetidor; gateway sin Latido por radio | D123 | FW5 |
+| Clave por defecto y rol CLIENT al flashear (C-030) | D1, D19, D98 | FW1 |
+| Gateway aprendido sin clave pública (C-031) | D100 | FW3 |
+| Flash < 75 % sin verificación en CI (C-032) | D100 | FW2 |
+| `position_broadcast_secs = 0` no apaga POSITION_APP (C-033) | D99 | FW1 |
+| ROUTER con ALL solo garantizado por el script (C-034) | D98 | FW5 |
+| Interruptor IP67 en la batería; batería cilíndrica con fusible; cuna nueva | D103, D118 | Ficha Rev A, BOM, CAD |
+| Carcasa propia: IP67, golpes, calor < 10 s, probada antes de uso real | D108 | T5.2 y su protocolo de ensayo |
+| 8 nodos Rev A; recalcular presupuesto Etapa 1 | D121 | Presupuesto y BOM |
+| README del CAD y BOM con la carcasa post-DFM, sin PETG (C-038) | D102 | `hardware/rev-a/` |
