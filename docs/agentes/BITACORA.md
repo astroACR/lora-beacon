@@ -58,4 +58,21 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** ninguna.
 **Pendiente / siguiente paso:** Diego hace commit (sugerido: `docs(plan): fase P9 conciliación` con `D120 · P9 · B-0002`) y push; luego P9a.
 **Preguntas para Diego:** revisión manual de las 15 decisiones de mayday (D109), fuera del repo.
+**Turno:** Cerrado por Diego.
+
+## B-0003 · 2026-12-20 · claude-code (Opus 5.5)
+**Tarea:** cierre de la revisión de mayday, pruebas de base antes de P9a y reorden de Hitos · **D##:** D109, D126, D97, D120 · **Commits:** el de esta entrada
+**Objetivo:** dejar todo listo para empezar P9a (confiabilidad del procesador) con una línea base medida.
+**Hecho:**
+- Revisión de las 15 decisiones de mayday (D109): 13 siguen vigentes; D43 (prioridad de estados) y D66 (contador "en alerta") se enmiendan con D126: "apagado térmico" ocupa el lugar de "térmica" (D118, D125). Registrada en Notion.
+- Notion, Hitos y Tareas: etapas reordenadas según D97 (Producto Primero): 1. Producto V1 (33 filas, incluye P0–P9 y FW0–FW7), 2. Implementación con Comandancia (T2.2, T6.1), 3. Proyecto de título en paralelo (T0.1–T0.3, T0.6, T6.2, T7.1), 4. Roadmap v2.0 (T3.x, T4.x, T5.1, T5.3, T5.3b).
+- Pruebas de base sobre `987a7f6` (copia en Linux, Python 3.12, Node 22; no en Windows):
+  - Servidor con `TZ=America/Santiago`: 405 passed, 1 skipped (submódulo `firmware/` no incluido en la copia).
+  - Servidor con `TZ=UTC`: 4 fallan por la zona horaria (C-025, ya en P9d).
+  - Proto: `generar.py --verificar` OK, 24 vectores (el archivo se llama `formato1.json` pero declara formato 2).
+  - Web: `check` 0 errores y 0 avisos; `build` OK; Playwright 51/51.
+**Verificación:** salidas de las corridas de arriba. Sin código tocado.
+**Desviaciones:** las pruebas no se corrieron en el Windows de Diego (la VM no tiene red para instalar dependencias).
+**Pendiente / siguiente paso:** P9a. La reescritura del historial (D115) va después de P9b.
+**Preguntas para Diego:** ninguna.
 **Turno:** abierto, espera cierre de Diego
