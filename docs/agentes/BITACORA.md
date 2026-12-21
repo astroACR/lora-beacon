@@ -75,4 +75,21 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** las pruebas no se corrieron en el Windows de Diego (la VM no tiene red para instalar dependencias).
 **Pendiente / siguiente paso:** P9a. La reescritura del historial (D115) va después de P9b.
 **Preguntas para Diego:** ninguna.
+**Turno:** Cerrado por Diego
+
+## B-0004 · 2026-12-21 · claude-code (Opus 5.5)
+**Tarea:** P9a, confiabilidad del procesador · **D##:** D100, D104, D111, D112, D120 · **Commits:** los tres de esta entrada (server, web, docs)
+**Objetivo:** que ningún error de base de datos ni paquete dañado detenga la contabilidad sin que el PM lo vea.
+**Hecho:**
+- C-001 y D104: el procesador captura errores por lote, reintenta evento por evento (hasta 30 veces; datos inválidos se descartan de inmediato) y sigue con los demás. Un supervisor reinicia el bucle si cae. `/api/salud` y el pulso SSE traen `procesador` (activo, pendientes, errores, reinicios, descartados) y `paquetes_descartados`.
+- D104 en la web: banner fijo "CONTABILIDAD DETENIDA" sin sonido cuando el procesador no avanza; línea de salud del servidor en el panel RF.
+- C-007: la foto se lee en una sola transacción de lectura (`BaseDatos.leer()`); `componer()` tolera asignaciones de un bombero que ya no está.
+- C-005 y D111: `Confirmacion` ante cada copia de un mayday abierto (no ante latidos ni alarmas cerradas); si el gateway no está, queda en cola y sale al reconectar.
+- C-006 y D112: un mayday dañado o con id 0 llega como aviso en la barra ("Mayday dañado de <bombero>") sin alarma; el operador lo descarta y queda en la bitácora. Ruta nueva `POST /api/maydays-danados/{node_id}/descartar`.
+- C-056: el lote ya no se reordena; se respeta el orden de llegada.
+- `docs/api/openapi.json` regenerado y `docs/api/sse-eventos.md` actualizado.
+**Verificación:** copia Linux del working tree, `TZ=America/Santiago`: servidor 417 passed, 1 skipped (12 pruebas nuevas en `test_p9a_confiabilidad.py`); web `check` sin errores, `build` OK, Playwright 52/52 (nueva `p9a.spec.ts`: bloquea la base 8 s y ve aparecer y desaparecer el banner). Prueba manual contra la demo con la base bloqueada: sin eventos perdidos.
+**Desviaciones:** D126 (apagado térmico en la prioridad de estados) no entra en P9a: necesita el paquete nuevo del protocolo (D125); queda para P9d o FW. Los maydays dañados viven solo en memoria (se pierden al reiniciar el servidor). Pruebas no corridas en el Windows de Diego.
+**Pendiente / siguiente paso:** P9b. Reescritura del historial (D115) después de P9b.
+**Preguntas para Diego:** ninguna.
 **Turno:** abierto, espera cierre de Diego

@@ -192,7 +192,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 - [x] **D90–D102 (sin fase hasta el 18-12-2026).** Multipantalla, pivote nacional (`.xlsx`), coexistencia de wearables, paleta, cola de maydays, interfaz dinámica, Formato 2, auth LAN y exportación anónima ya están en el código (`f8d7de6`). Se registran aquí como desviación de orden (sección 10, P9) y sus huecos se corrigen en P9a–P9d.
 
-- [ ] **P9a. Confiabilidad del procesador (D100, D104, D111, D112).** Prioridad 0: va antes que cualquier funcionalidad nueva.
+- [x] **P9a. Confiabilidad del procesador (D100, D104, D111, D112).** Prioridad 0: va antes que cualquier funcionalidad nueva.
   - C-001: el procesador captura errores por lote (registra, reintenta o reencola y sigue); la tarea queda supervisada y se reinicia sola. `/api/salud` y el SSE informan el estado del procesador, no solo el de la fuente.
   - D104: si el procesador está detenido, banner fijo "contabilidad detenida" en las pantallas, sin sonido.
   - C-007: la foto se lee dentro de una transacción de lectura; `componer()` tolera un bombero faltante.
@@ -871,3 +871,10 @@ Ver.
 | Carcasa propia: IP67, golpes, calor < 10 s, probada antes de uso real | D108 | T5.2 y su protocolo de ensayo |
 | 8 nodos Rev A; recalcular presupuesto Etapa 1 | D121 | Presupuesto y BOM |
 | README del CAD y BOM con la carcasa post-DFM, sin PETG (C-038) | D102 | `hardware/rev-a/` |
+
+- **P9a (21-12-2026, B-0004):**
+  - Los maydays dañados (D112) se guardan solo en memoria del procesador, no en la tabla `evento`: se pierden si el servidor se reinicia. El operador los descarta desde la barra de avisos (queda en la bitácora).
+  - El banner "contabilidad detenida" (D104) aparece unos 3 s después de que el procesador deja de avanzar, más lo que tarde el siguiente pulso SSE (2 s).
+  - Una copia de mayday que llega después de "Emergencia superada" no se reconfirma (D111 pide confirmar copias de alarmas abiertas).
+  - D126 (apagado térmico en la prioridad de estados) queda fuera de P9a: necesita el paquete nuevo del protocolo (D125). Pasa a P9d o a FW.
+  - Un evento que falla 30 veces seguidas se descarta para no bloquear la cola (contador en `/api/salud`); los datos inválidos se descartan al primer intento.
