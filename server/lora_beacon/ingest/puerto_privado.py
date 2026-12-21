@@ -108,14 +108,83 @@ def _clase_error_formato() -> type[Exception]:
     return clase
 
 
+def _clase_mayday_danado() -> type[Exception]:
+    clase = globals().get("ErrorMaydayDanado")
+    if clase is None:
+
+        class ErrorMaydayDanado(_clase_error_formato()):  # type: ignore[misc]
+            """Un mayday que no se puede usar: truncado o con mayday_id = 0 (D112). No crea una alarma
+            de mayday (sin id no se aplican las reglas de D50), pero la fuente avisa con el node_id
+            de la cabecera de Meshtastic para que el CI vea de qué bombero vino."""
+
+            def __init__(self, mensaje: str, node_id: int) -> None:
+                super().__init__(mensaje)
+                self.node_id = node_id
+
+        ErrorMaydayDanado.__module__ = __name__
+        ErrorMaydayDanado.__qualname__ = "ErrorMaydayDanado"
+        globals()["ErrorMaydayDanado"] = clase = ErrorMaydayDanado
+    return clase
+
+
 def __getattr__(nombre: str) -> Any:
     if nombre == "ErrorFormato":
         return _clase_error_formato()
+    if nombre == "ErrorMaydayDanado":
+        return _clase_mayday_danado()
     raise AttributeError(f"el módulo {__name__!r} no tiene el atributo {nombre!r}")
 
 
 def _error(mensaje: str) -> Exception:
     return _clase_error_formato()(mensaje)
+
+
+_CAMPO_MAYDAY = 3  # Paquete.cuerpo.mayday en proto/lorabeacon.proto
+
+
+def _trae_cuerpo_mayday(crudo: bytes) -> bool:
+    """¿El sobre trae el campo `mayday`, aunque el paquete esté truncado? Recorre los campos de primer
+    nivel del protobuf hasta donde se pueda leer (D112: un mayday dañado no se descarta en silencio)."""
+    i, n = 0, len(crudo)
+
+    def varint() -> int | None:
+        nonlocal i
+        v = desplazamiento = 0
+        while i < n:
+            b = crudo[i]
+            i += 1
+            v |= (b & 0x7F) << desplazamiento
+            if not b & 0x80:
+                return v
+            desplazamiento += 7
+        return None
+
+    while i < n:
+        clave = varint()
+        if clave is None:
+            return False
+        campo, tipo = clave >> 3, clave & 7
+        if campo == _CAMPO_MAYDAY:
+            return True
+        if tipo == 0:
+            if varint() is None:
+                return False
+        elif tipo == 1:
+            i += 8
+        elif tipo == 2:
+            largo = varint()
+            if largo is None:
+                return False
+            i += largo
+        elif tipo == 5:
+            i += 4
+        else:
+            return False
+    return False
+
+
+def _mayday_danado(mensaje: str, node_id: int) -> Exception:
+    return _clase_mayday_danado()(mensaje, node_id)
 
 
 # --- Utilidades de tiempo -----------------------------------------------------------------------
@@ -239,7 +308,8 @@ def decodificar(
 ) -> EventoRadio:
     """Decodifica el payload de un paquete del puerto 300 y lo normaliza a `EventoRadio` (D62).
 
-    Lanza ErrorFormato (un ErrorEvento) si el payload no se puede usar."""
+    Lanza ErrorFormato (un ErrorEvento) si el payload no se puede usar, y su subclase
+    ErrorMaydayDanado si lo que no se puede usar es un mayday (truncado o sin id; D112)."""
     from .modelo import EventoRadio
 
     if not crudo:
@@ -247,6 +317,10 @@ def decodificar(
     try:
         p = _parsear(crudo)
     except DecodeError as ex:
+        if _trae_cuerpo_mayday(crudo):
+            raise _mayday_danado(
+                f"nodo {node_id:#010x}: mayday dañado en el puerto {PUERTO} ({len(crudo)} bytes): {ex}", node_id
+            ) from None
         raise _error(f"nodo {node_id:#010x}: payload del puerto {PUERTO} no decodificable ({len(crudo)} bytes): {ex}") from None
     c = p.WhichOneof("cuerpo")
     if c is None:
@@ -272,7 +346,8 @@ def decodificar(
     if c in ("mayday", "cancelacion"):
         m = getattr(p, c)
         if m.mayday_id == 0:
-            raise _error(f"nodo {node_id:#010x}: {c} sin mayday_id (D50 exige un id distinto de 0)")
+            texto = f"nodo {node_id:#010x}: {c} sin mayday_id (D50 exige un id distinto de 0)"
+            raise _mayday_danado(texto, node_id) if c == "mayday" else _error(texto)
         campos |= {"mayday_id": m.mayday_id, "n_envio": m.n_envio}
         if m.HasField("ultima_pos"):
             q = m.ultima_pos

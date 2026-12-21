@@ -139,6 +139,17 @@ class VistaAlarma:
 
 
 @dataclass(frozen=True)
+class VistaMaydayDanado:
+    """Un mayday que llegó dañado (truncado o sin id, D112): no es una alarma, es una notificación
+    con el equipo y el bombero de origen, según el node_id de la cabecera de Meshtastic."""
+
+    node_id: int
+    ts: datetime  # hora de recepción del último paquete dañado de ese nodo
+    dispositivo_id: str | None
+    nombre: str | None  # None: el nodo no está registrado o no tiene a nadie enlazado
+
+
+@dataclass(frozen=True)
 class Foto:
     ahora: datetime
     incidente: Incidente | None
@@ -155,6 +166,7 @@ class Foto:
     cuerpo: Cuerpo | None = None
     oficialidad: tuple[Oficialidad, ...] = ()
     especialidades: tuple[Especialidad, ...] = ()
+    maydays_danados: tuple[VistaMaydayDanado, ...] = ()  # D112; los agrega el procesador
 
 
 def componer(
@@ -193,7 +205,9 @@ def componer(
         # SIS-CON-05: "CUANDO supere T_zona".
         return desde is not None and t_zona_s is not None and (ahora - desde).total_seconds() > t_zona_s
     equipos = {d.id: d for d in dispositivos}
-    asign = list(asignaciones)
+    # C-007: una asignación sin su bombero (lectura a medias de una acción concurrente) no puede
+    # tumbar la foto; se omite y sale en la próxima evaluación.
+    asign = [a for a in asignaciones if a.bombero_id in bomberos]
 
     def estado_equipo(d: Dispositivo) -> tuple[EstadoNodo | None, EstadoCalculado]:
         nodo = None if d.node_id is None else nodos.get(d.node_id)

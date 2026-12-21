@@ -29,7 +29,7 @@
     "/api/salud": {
       "get": {
         "summary": "Salud",
-        "description": "Enlace gateway–servidor (SIS-INT-03): conectado y segundos desde el último paquete.",
+        "description": "Enlace gateway–servidor (SIS-INT-03), estado del procesador (D104) y paquetes descartados (D112).",
         "operationId": "salud_api_salud_get",
         "responses": {
           "200": {
@@ -2046,6 +2046,64 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Retirar Personal Incidente Api Personal  Bombero Id  Retirar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maydays-danados/{node_id}/descartar": {
+      "post": {
+        "summary": "Descartar Mayday Danado",
+        "description": "Quita la notificación de un mayday dañado (D112) y lo deja en la bitácora con el perfil.",
+        "operationId": "descartar_mayday_danado_api_maydays_danados__node_id__descartar_post",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "X-Perfil",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Perfil"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Descartar Mayday Danado Api Maydays Danados  Node Id  Descartar Post"
                 }
               }
             }

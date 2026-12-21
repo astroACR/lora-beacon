@@ -248,7 +248,8 @@ def crear_app(
                             reconexion_s=reconexion_s,
                         )
                         app.state.fuente = adaptador
-                        procesador.al_nuevo_mayday = adaptador.enviar_confirmacion_mayday
+                        procesador.al_confirmar_mayday = adaptador.enviar_confirmacion_mayday  # D111
+                        adaptador.al_mayday_danado = procesador.registrar_mayday_danado  # D112
                         tarea_fuente = asyncio.create_task(adaptador.ejecutar(cola), name="meshtastic")
                         tareas.append(tarea_fuente)
                         nombre_fuente = "serie" if serie is not None else "tcp"
@@ -279,8 +280,10 @@ def crear_app(
                     reloj=reloj,
                     demo=demo,
                     datos_simulados=demo or datos_simulados,
+                    fuente=app.state.fuente,
                 )
-                tareas.append(asyncio.create_task(procesador.ejecutar(cola), name="procesador"))
+                # C-001, D104: el procesador se reinicia solo si su bucle termina con un error.
+                tareas.append(asyncio.create_task(procesador.ejecutar_supervisado(cola), name="procesador"))
             if lan:
                 puerto_lan = puerto_aviso or parametros.servidor.puerto
                 anunciador = AnunciadorMDNS(puerto_lan)

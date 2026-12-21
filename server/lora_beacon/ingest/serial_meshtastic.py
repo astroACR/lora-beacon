@@ -274,6 +274,11 @@ class AdaptadorMeshtastic:
         self._ultimo_tel_local_ts: float = 0.0
         self.paquetes_recibidos = 0
         self.paquetes_descartados = 0
+        # D112: un mayday dañado avisa con el node_id de origen (lo conecta main.py al procesador).
+        self.al_mayday_danado: Callable[[int, datetime], None] | None = None
+        # D111: confirmaciones que no salieron porque el gateway estaba caído; se envían al reconectar.
+        self._confirmaciones_pendientes: dict[int, None] = {}
+        self._envios: set[asyncio.Task[None]] = set()
 
     @property
     def conectada(self) -> bool:
@@ -293,6 +298,8 @@ class AdaptadorMeshtastic:
         except ErrorEvento as ex:
             self.paquetes_descartados += 1
             log.warning("paquete descartado del puerto %d: %s", puerto_privado.PUERTO, ex)
+            if isinstance(ex, puerto_privado.ErrorMaydayDanado) and self.al_mayday_danado is not None:
+                self.al_mayday_danado(ex.node_id, self._reloj())
             return
         if evento is not None:
             self.paquetes_recibidos += 1
@@ -358,30 +365,60 @@ class AdaptadorMeshtastic:
                     )
                 )
 
-    def _enviar_puerto_privado(self, payload: bytes, *, log_label: str) -> None:
+    def _enviar_puerto_privado(
+        self, payload: bytes, *, log_label: str, al_fallar: Callable[[], None] | None = None
+    ) -> bool:
+        """Entrega el payload al gateway en un hilo. False si no hay enlace para intentarlo; si el envío
+        falla después, llama a `al_fallar` en el bucle de asyncio."""
         interfaz = self._interfaz
         if not self.conectada or interfaz is None:
-            return
+            return False
         send_data = getattr(interfaz, "sendData", None)
         if not callable(send_data):
-            return
+            return False
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
-            return
+            return False
 
         def _tx() -> None:
             try:
                 send_data(payload, portNum=puerto_privado.PUERTO, wantAck=False)
             except Exception as ex:
                 log.warning("no se pudo enviar %s por gateway USB: %s", log_label, ex)
+                if al_fallar is not None:
+                    loop.call_soon_threadsafe(al_fallar)
 
-        loop.create_task(asyncio.to_thread(_tx))
+        tarea = loop.create_task(asyncio.to_thread(_tx))
+        self._envios.add(tarea)  # referencia fuerte: asyncio no la recolecta a medio camino
+        tarea.add_done_callback(self._envios.discard)
+        return True
 
     def enviar_confirmacion_mayday(self, mayday_id: int) -> None:
-        """Envía Confirmacion(mayday_id) al canal privado vía gateway USB (D99)."""
+        """Envía Confirmacion(mayday_id) al canal privado vía gateway USB (D99). Si el gateway está
+        caído, la deja en cola y sale al reconectar (D111)."""
         payload = puerto_privado.codificar_confirmacion(ts_tx=self._reloj(), mayday_id=mayday_id)
-        self._enviar_puerto_privado(payload, log_label=f"Confirmacion mayday={mayday_id:#010x}")
+        enviada = self._enviar_puerto_privado(
+            payload,
+            log_label=f"Confirmacion mayday={mayday_id:#010x}",
+            al_fallar=lambda: self._encolar_confirmacion(mayday_id),
+        )
+        if not enviada:
+            self._encolar_confirmacion(mayday_id)
+
+    def _encolar_confirmacion(self, mayday_id: int) -> None:
+        if mayday_id not in self._confirmaciones_pendientes:
+            log.info("gateway no disponible: Confirmacion mayday=%#010x queda en cola (D111)", mayday_id)
+        self._confirmaciones_pendientes[mayday_id] = None
+
+    @property
+    def confirmaciones_pendientes(self) -> tuple[int, ...]:
+        return tuple(self._confirmaciones_pendientes)
+
+    def _enviar_confirmaciones_pendientes(self) -> None:
+        pendientes, self._confirmaciones_pendientes = self._confirmaciones_pendientes, {}
+        for mayday_id in pendientes:
+            self.enviar_confirmacion_mayday(mayday_id)
 
     def anunciar_gateway(self) -> None:
         """Anuncia presencia del gateway (NodeInfo + Latido modo=GATEWAY) al abrir incidente (SW-INT-04, D99)."""
@@ -454,12 +491,16 @@ class AdaptadorMeshtastic:
                 self._ultimo_pos_local_key = None
                 self._ultimo_tel_local_ts = 0.0
                 self._leer_telemetria_local_gw(interfaz_actual, cola)
+                if self.conectada:
+                    self._enviar_confirmaciones_pendientes()
 
                 while not perdida.is_set() and _interfaz_viva(interfaz_actual):
                     try:
                         await asyncio.wait_for(perdida.wait(), timeout=self._sondeo_enlace_s)
                     except TimeoutError:
                         self._leer_telemetria_local_gw(interfaz_actual, cola)
+                        if self._confirmaciones_pendientes and self.conectada:
+                            self._enviar_confirmaciones_pendientes()
                         continue
 
                 self._conectada = False

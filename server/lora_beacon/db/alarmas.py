@@ -39,6 +39,7 @@ from .personal import equipo_de
 class ResultadoMayday:
     alarma_id: int
     nueva: bool  # False: era una copia de un mayday ya registrado (regla 2)
+    abierta: bool = True  # False: copia de un mayday ya cerrado con "Emergencia superada" (D31)
 
 
 class ResultadoCancelacion(StrEnum):
@@ -89,7 +90,7 @@ async def registrar_mayday(
     exigir_tx(tx)
     existente = await _por_clave(tx, node_id, mayday_id)
     if existente is not None:
-        return ResultadoMayday(existente.id, nueva=False)
+        return ResultadoMayday(existente.id, nueva=False, abierta=existente.ts_cierre is None)
     alarma_id = await _insertar(tx, node_id=node_id, mayday_id=mayday_id, ts=ts, incidente_id=incidente_id, cancelada=False)
     return ResultadoMayday(alarma_id, nueva=True)
 

@@ -4,7 +4,8 @@
   toma un candado de asyncio y abre BEGIN IMMEDIATE. Así dos corrutinas nunca mezclan sus
   sentencias en la misma transacción, y la ingesta, el motor y la API escriben en orden.
 * Lector: otra conexión, de solo lectura (`bd.lector`). Con WAL ve solo lo ya confirmado y no
-  bloquea al escritor ni queda bloqueada por él.
+  bloquea al escritor ni queda bloqueada por él. `async with bd.leer() as c:` agrupa varias
+  lecturas en una sola instantánea (la foto del procesador, C-007).
 
 Los repositorios reciben la conexión como argumento: las funciones que escriben exigen una
 transacción abierta (la de `escribir()`), las que leen aceptan cualquiera de las dos.
@@ -44,6 +45,7 @@ class BaseDatos:
         self._escritor = escritor
         self.lector = lector
         self._candado = asyncio.Lock()
+        self._candado_lectura = asyncio.Lock()
 
     @asynccontextmanager
     async def escribir(self) -> AsyncIterator[aiosqlite.Connection]:
@@ -61,6 +63,18 @@ class BaseDatos:
                 raise
             else:
                 await self._escritor.execute("COMMIT")
+
+    @asynccontextmanager
+    async def leer(self) -> AsyncIterator[aiosqlite.Connection]:
+        """Transacción de lectura sobre `lector`: todas las consultas de adentro ven la misma
+        instantánea de WAL, aunque el escritor confirme algo entremedio (C-007). Las lecturas sueltas
+        de otras corrutinas en `lector` siguen funcionando; solo ven esa misma instantánea mientras dura."""
+        async with self._candado_lectura:
+            await self.lector.execute("BEGIN")
+            try:
+                yield self.lector
+            finally:
+                await self.lector.execute("COMMIT")
 
     async def cerrar(self) -> None:
         await self.lector.close()

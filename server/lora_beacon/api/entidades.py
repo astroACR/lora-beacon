@@ -8,6 +8,7 @@ Lo que la interfaz recibe es un mapa `clave → entidad`:
                                   la clave no cambia al cambiar de equipo)
     cuadrilla:<id>                cuadrillas vigentes, con su orden (D57) y despliegue (D56)
     alarma:<id>                   maydays sin cerrar (SIS-CON-02, D31)
+    mayday_danado:<node_id>       maydays que llegaron dañados: notificación, no alarma (D112)
     sin_enlazar:<equipo>          wearables registrados sin asignación que reportan (SW-ASG-05)
     no_identificado:<node_id>     node_id que no son de ningún equipo registrado (D47)
     infra:<equipo>                repetidores y gateway (SIS-CON-08)
@@ -320,6 +321,17 @@ class Serializador:
             r[f"sin_enlazar:{n.dispositivo_id}"] = self.nodo("sin_enlazar", n)
         for n in foto.no_identificados:
             r[f"no_identificado:{n.node_id}"] = self.nodo("no_identificado", n)
+        for m in foto.maydays_danados:
+            # D112: notificación, no alarma. La clave es por nodo: un segundo paquete dañado del mismo
+            # nodo actualiza la hora.
+            r[f"mayday_danado:{m.node_id}"] = {
+                "tipo": "mayday_danado",
+                "node_id": m.node_id,
+                "node_id_texto": etiqueta_node_id(m.node_id),
+                "dispositivo_id": m.dispositivo_id,
+                "nombre": m.nombre,
+                "ts": hora(m.ts),
+            }
         for n in foto.infraestructura:
             assert n.dispositivo_id is not None
             r[f"infra:{n.dispositivo_id}"] = self.infra(

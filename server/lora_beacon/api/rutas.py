@@ -60,6 +60,8 @@ class Contexto:
     reloj: Callable[[], datetime]
     demo: bool
     datos_simulados: bool = False
+    # La fuente de eventos (simulador o adaptador Meshtastic), para los paquetes descartados (D112).
+    fuente: Any = None
 
 
 def error(status: int, codigo: str, mensaje: str, **extra: Any) -> HTTPException:
@@ -214,12 +216,16 @@ def _salud(ctx: Contexto) -> dict[str, Any]:
         "segundos_sin_enlace": None if m.conectado else edad(m.desde),
         "ultimo_paquete": hora(ultimo),
         "segundos_desde_ultimo_paquete": edad(ultimo),
+        # D104: si el procesador no da vueltas limpias, la interfaz muestra "contabilidad detenida".
+        "procesador": ctx.procesador.estado_salud(),
+        # D112: paquetes del puerto 300 que no se pudieron decodificar (incluye maydays dañados).
+        "paquetes_descartados": getattr(ctx.fuente, "paquetes_descartados", 0),
     }
 
 
 @router.get("/salud")
 def salud(request: Request) -> dict[str, Any]:
-    """Enlace gateway–servidor (SIS-INT-03): conectado y segundos desde el último paquete."""
+    """Enlace gateway–servidor (SIS-INT-03), estado del procesador (D104) y paquetes descartados (D112)."""
     ctx = contexto(request)
     return {
         **_salud(ctx),
@@ -1411,6 +1417,28 @@ async def retirar_personal_incidente(
         ),
     )
     return {"bombero_id": bombero_id, "cuadrilla_id": cuadrilla_id, "seq": ctx.difusor.seq}
+
+
+@router.post("/maydays-danados/{node_id}/descartar")
+async def descartar_mayday_danado(request: Request, node_id: int, x_perfil: XPerfil = None) -> dict[str, Any]:
+    """Quita la notificación de un mayday dañado (D112) y lo deja en la bitácora con el perfil."""
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
+    if not ctx.procesador.descartar_mayday_danado(node_id):
+        raise error(404, "sin_mayday_danado", "no hay una notificación de mayday dañado de ese nodo")
+    inc = await incidentes.abierto(ctx.bd.lector)
+
+    async def registrar(tx: aiosqlite.Connection, ts: datetime) -> None:
+        await bitacora.registrar(
+            tx,
+            incidente_id=None if inc is None else inc.id,
+            ts=ts,
+            perfil=perfil,
+            tipo="mayday_danado_descartado",
+            detalle={"node_id": node_id},
+        )
+
+    await accion(ctx, registrar)
+    return {"seq": ctx.difusor.seq}
 
 
 @router.post("/nodos/{dispositivo_id}/resolver-reinicio")
