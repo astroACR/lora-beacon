@@ -402,6 +402,12 @@
         </div>
         <div class="text-base font-bold text-primario">{gw?.dispositivo_id ?? 'GW'} · Puesto de Mando</div>
         <div class="text-xs text-secundario mt-1.5 space-y-1">
+          <!-- D104 y D112: salud del servidor -->
+          <div data-testid="rf-salud-servidor">
+            Procesador: <strong class={servidor.saludServidor?.procesador?.activo === false ? 'text-alerta-texto' : 'text-primario'}
+              >{servidor.saludServidor?.procesador?.activo === false ? 'DETENIDO' : 'activo'}</strong>
+            · Paquetes descartados: <strong class="text-primario">{servidor.saludServidor?.paquetes_descartados ?? 0}</strong>
+          </div>
           <div>
             Modo reportado (latido): <strong class="text-primario">{etiquetaModo(gw?.modo ?? null)}</strong>
           </div>

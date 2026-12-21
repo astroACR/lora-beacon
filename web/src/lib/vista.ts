@@ -1,7 +1,20 @@
 // Selecciones de las entidades para cada pantalla. Solo ordenan, agrupan y cuentan lo que calculó
 // el servidor; ningún estado se deriva aquí (SW-CON-03).
 
-import type { Alarma, Bombero, Clima, Cuadrilla, Entidad, EstadoAlarma, EstadoBombero, Incidente, Nodo, Pm, Salud } from './api/tipos';
+import type {
+  Alarma,
+  Bombero,
+  Clima,
+  Cuadrilla,
+  Entidad,
+  EstadoAlarma,
+  EstadoBombero,
+  Incidente,
+  MaydayDanado,
+  Nodo,
+  Pm,
+  Salud,
+} from './api/tipos';
 import { horaServidor } from './formato';
 
 type Entidades = Record<string, Entidad>;
@@ -32,6 +45,10 @@ export function bomberos(e: Entidades): Bombero[] {
 
 export function cuadrillas(e: Entidades): Cuadrilla[] {
   return deTipo<Cuadrilla>(e, 'cuadrilla').sort((a, b) => a.orden - b.orden);
+}
+
+export function maydaysDanados(e: Entidades): MaydayDanado[] {
+  return deTipo<MaydayDanado>(e, 'mayday_danado').sort((a, b) => a.ts.localeCompare(b.ts));
 }
 
 export function nodos(e: Entidades, tipo: Nodo['tipo']): Nodo[] {

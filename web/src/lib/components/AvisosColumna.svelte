@@ -3,12 +3,12 @@
   // inferior izquierda del mapa (nodos sin caracterizar, reinicios, conflictos y aviso de nodos no
   // identificados con acceso directo a su resolución en Panel Personal).
   import { operar, textoError } from '../acciones';
-  import type { Bombero } from '../api/tipos';
+  import type { Bombero, MaydayDanado } from '../api/tipos';
   import { edad, horaServidor } from '../formato';
   import { segundosDesde, servidor } from '../stores/servidor.svelte';
   import { sesion } from '../stores/sesion.svelte';
   import { avisar } from '../stores/toasts.svelte';
-  import { bomberos, nodos, salud } from '../vista';
+  import { bomberos, maydaysDanados, nodos, salud } from '../vista';
   import StatusIcon from './StatusIcon.svelte';
 
   interface Props {
@@ -24,6 +24,7 @@
   const conConflicto = $derived(activos.filter((b) => b.conflicto_servicio !== null));
 
   const desconocidos = $derived(nodos(servidor.entidades, 'no_identificado'));
+  const danados = $derived(maydaysDanados(servidor.entidades)); // D112
   const noIdentificados = $derived(desconocidos.filter((n) => !n.ajeno));
   let procesando = $state<string | null>(null);
 
@@ -38,6 +39,17 @@
       return;
     }
     sesion.pantalla = 'cuadrillas';
+  }
+
+  async function descartarDanado(m: MaydayDanado): Promise<void> {
+    procesando = `m:${m.node_id}`;
+    try {
+      await operar('POST', `/api/maydays-danados/${m.node_id}/descartar`);
+    } catch (e) {
+      avisar(textoError(e), 'danger');
+    } finally {
+      procesando = null;
+    }
   }
 
   async function resolverReinicio(b: Bombero, accion: 'restaurar' | 'ignorar'): Promise<void> {
@@ -86,6 +98,34 @@
 {/if}
 
 {#if parte === 'notificaciones' || parte === 'todo'}
+  <!-- D112: un mayday que llegó dañado no dispara la alerta de mayday; se avisa con su origen. -->
+  {#each danados as m (m.node_id)}
+    <div
+      class="pointer-events-auto w-full px-2.5 py-2 rounded-lg border-2 border-alerta-texto bg-alerta-fondo text-xs text-alerta-texto shadow-md flex items-center justify-between gap-2"
+      role="status"
+      data-testid="notif-mayday-danado"
+      data-node={m.node_id_texto}
+    >
+      <div class="min-w-0">
+        <div class="font-bold">
+          Mayday dañado de {m.nombre ?? (m.dispositivo_id ? `Nodo ${m.dispositivo_id}` : m.node_id_texto)}
+        </div>
+        <div class="text-[11px]">
+          {horaServidor(m.ts)} · llegó incompleto: verifica por radio con el bombero{m.dispositivo_id ? ` (equipo ${m.dispositivo_id})` : ''}.
+        </div>
+      </div>
+      <button
+        type="button"
+        class="px-2 py-1 rounded-md bg-superficie border border-suave text-primario font-bold text-[11px] whitespace-nowrap cursor-pointer shrink-0 disabled:opacity-50"
+        disabled={procesando === `m:${m.node_id}`}
+        onclick={() => descartarDanado(m)}
+        data-testid="btn-descartar-mayday-danado"
+      >
+        Descartar
+      </button>
+    </div>
+  {/each}
+
   {#if noIdentificados.length > 0}
     <div
       class="pointer-events-auto w-full px-2.5 py-2 rounded-lg border border-alerta bg-superficie/95 text-xs shadow-md flex items-center justify-between gap-2"

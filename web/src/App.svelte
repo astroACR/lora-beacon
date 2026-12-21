@@ -109,6 +109,13 @@
     return 'enlace';
   });
 
+  // D104: el pulso del servidor informa si el procesador de paquetes está activo.
+  const procesadorDetenido = $derived(
+    servidor.conexion === 'conectado' &&
+      servidor.saludServidor?.procesador?.activo === false &&
+      !['actualizar_app', 'conexion_tablet', 'perfil', 'cargando'].includes(pantalla),
+  );
+
   // Sin incidente abierto se queda en el enlace previo (salvo en pantalla de incidente cerrado).
   $effect(() => {
     if (pantalla === 'enlace' && (sesion.pantalla === 'operativa' || sesion.pantalla === 'cuadrillas' || sesion.pantalla === 'rf')) {
@@ -200,6 +207,20 @@
   <RF oncambiarperfil={cambiarPerfil} />
 {:else}
   <Operational oncambiarperfil={cambiarPerfil} />
+{/if}
+
+{#if procesadorDetenido}
+  <!-- D104: fijo, visible y sin sonido mientras el servidor no procese paquetes. No bloquea los toques. -->
+  <div class="fixed top-0 inset-x-0 z-[60] flex justify-center pointer-events-none px-2">
+    <div
+      class="mt-1 max-w-3xl px-4 py-2 rounded-lg border-2 border-alerta-texto bg-alerta-fondo text-alerta-texto text-sm shadow-lg"
+      role="alert"
+      data-testid="banner-contabilidad-detenida"
+    >
+      <strong class="tracking-wide">CONTABILIDAD DETENIDA</strong>
+      · el servidor no está procesando los paquetes de los nodos: los estados y los maydays en pantalla no se actualizan.
+    </div>
+  </div>
 {/if}
 
 <ModalActivo />

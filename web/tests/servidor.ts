@@ -62,6 +62,22 @@ export class ServidorDemo {
     await esperarListo(this.url);
   }
 
+  /** Toma la BD con BEGIN EXCLUSIVE durante `segundos` desde otro proceso: el servidor no puede
+   *  escribir (SQLite "database is locked"), como un disco o un bloqueo externo (P9a, C-001). */
+  bloquearEscritura(segundos: number): Promise<void> {
+    const codigo =
+      'import sqlite3, sys, time; c = sqlite3.connect(sys.argv[1], isolation_level=None); ' +
+      'c.execute("BEGIN EXCLUSIVE"); print("ok", flush=True); time.sleep(float(sys.argv[2])); c.execute("ROLLBACK")';
+    const p = spawn('uv', ['run', '--no-sync', '--offline', '--project', SERVER, 'python', '-c', codigo, this.bd, String(segundos)], {
+      cwd: WEB,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return new Promise((ok, mal) => {
+      p.stdout?.once('data', () => ok());
+      p.once('exit', (c) => (c === 0 ? ok() : mal(new Error(`no se pudo bloquear la BD (código ${c})`))));
+    });
+  }
+
   /** Mata el proceso de verdad (uv y su python hijo), como un corte del servidor. */
   async detener(): Promise<void> {
     const p = this.proc;

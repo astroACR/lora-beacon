@@ -26,6 +26,7 @@ import type {
   RespuestaEstado,
   RespuestaVersion,
   RolPantalla,
+  SaludServidor,
 } from '../api/tipos';
 import { CONTRATO_B4_ESPERADO, plataforma } from '../plataforma';
 
@@ -63,6 +64,8 @@ export const servidor = $state({
   versionServidor: null as string | null,
   urlsLan: [] as string[],
   requiereTokenPm: false,
+  // Salud del servidor que llega en cada pulso: procesador (D104) y paquetes descartados (D112).
+  saludServidor: null as SaludServidor | null,
 });
 
 // Hora del servidor estimada, en ms, redondeada al segundo: lo que se muestra cambia una vez por segundo.
@@ -223,6 +226,7 @@ function abrirFlujo(): void {
         if (p.instancia === servidor.instancia && p.seq > servidor.seq) void cargarEstado();
       }, REINTENTO_MS);
     }
+    servidor.saludServidor = p.salud ?? null;
     sincronizar(p.salud?.ahora);
   });
   es.onerror = () => {

@@ -282,7 +282,17 @@ export interface Salud {
   desde: string | null;
 }
 
-export type Entidad = Bombero | Cuadrilla | Alarma | Nodo | Incidente | Salud | Clima | Pm;
+// D112: un mayday que llegó dañado (truncado o sin id). Es una notificación, no una alarma.
+export interface MaydayDanado {
+  tipo: 'mayday_danado';
+  node_id: number;
+  node_id_texto: string;
+  dispositivo_id: string | null;
+  nombre: string | null;
+  ts: string;
+}
+
+export type Entidad = Bombero | Cuadrilla | Alarma | Nodo | Incidente | Salud | Clima | Pm | MaydayDanado;
 
 export interface HitoReproduccion {
   ts: string;
@@ -420,10 +430,26 @@ export interface Cambios {
   quitar: string[];
 }
 
+// D104: estado del procesador de paquetes del servidor (si no está activo: "contabilidad detenida").
+export interface SaludProcesador {
+  activo: boolean;
+  pendientes: number;
+  errores: number;
+  reinicios: number;
+  descartados_bd: number;
+  ultimo_error: string | null;
+}
+
+export interface SaludServidor {
+  ahora: string;
+  procesador?: SaludProcesador;
+  paquetes_descartados?: number; // D112: paquetes del puerto 300 que no se pudieron decodificar
+}
+
 export interface Pulso {
   seq: number;
   instancia: string;
-  salud: { ahora: string };
+  salud: SaludServidor;
   pantallas_secundarias?: number;
 }
 
