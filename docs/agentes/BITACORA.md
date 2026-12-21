@@ -92,4 +92,23 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** D126 (apagado térmico en la prioridad de estados) no entra en P9a: necesita el paquete nuevo del protocolo (D125); queda para P9d o FW. Los maydays dañados viven solo en memoria (se pierden al reiniciar el servidor). Pruebas no corridas en el Windows de Diego.
 **Pendiente / siguiente paso:** P9b. Reescritura del historial (D115) después de P9b.
 **Preguntas para Diego:** ninguna.
+**Turno:** Cerrado.
+
+## B-0005 · 2026-12-21 · claude-code (Opus 5.5)
+**Tarea:** P9b, datos personales y acceso LAN · **D##:** D101, D106, D113, D115, D116, D117, D120 · **Commits:** los cuatro de esta entrada (server, web, padrón de ejemplo, docs)
+**Objetivo:** que ningún dato personal salga del equipo del Cuerpo por el paquete anónimo, los logs o la red, y que el token del PM proteja también al laptop con `--lan`.
+**Hecho:**
+- C-004 y D106: el paquete anónimo no lleva texto libre; de la bitácora solo pasan ids (bombero como `VOL-xxx`) y códigos fijos. `--exportar-anonimo` y `--parear-anonimo` exigen `--llave` fuera del paquete; el reporte nominal queda junto a la llave.
+- C-014 y D116: `purgar` borra también eventos y alarmas cerradas sin incidente anteriores al corte. El servidor toma `<bd>.servidor.lock` mientras corre y `purgar` se niega si está tomado.
+- C-019 y D117: el `.xlsx` real del Cuerpo se sincroniza al arrancar desde `data/`, ya no desde `config/`.
+- C-016 y D113: con `--lan` toda `/api/*` (salvo `GET /api/version`) y `/mapas/*` piden el token, también desde el laptop. `/api/version` lo entrega solo a clientes locales con origen permitido. CORS: localhost, `capacitor://localhost` y el `.local` propio.
+- C-015: filtro que oculta `token_pm=` en el log de acceso de uvicorn (verificado con el servidor real).
+- C-017 y C-051: `token_pm.local` con permisos `0600`; `*.local` y `*.servidor.lock` en `.gitignore` y en el control de secretos del CI. Rotar el token queda en la bitácora y corta los SSE abiertos con el token anterior.
+- C-021: importar el padrón por la API queda en la bitácora con perfil y conteo. C-022: la consola registra `bombero:<id>`, no nombres.
+- Web: mapas, plantilla `.xlsx`, importación del Cuerpo y barra del simulador envían el token.
+- D115: padrón de ejemplo con "Voluntario 01…24" en `config/padron_cbp.csv`, `config/ejemplos/cbp_penaflor.xlsx`, `cuerpo_xlsx.py`, pruebas y un placeholder de la web.
+**Verificación:** copia Linux del working tree, `TZ=America/Santiago`: servidor 428 passed, 1 skipped (11 pruebas nuevas en `test_p9b_privacidad_lan.py`); web `check` sin errores, `build` OK, Playwright 52/52 más `lan.spec.ts` nueva (laptop con `--lan`). Servidor real con `--lan`: el log de acceso muestra `token_pm=***`.
+**Desviaciones:** los nombres del escenario de la maqueta (`escenario_maqueta.py` y sus pruebas: "P. Rojas", "J. Soto"…) no se cambiaron; algunos apellidos coinciden con los del padrón de ejemplo, así que un `git grep` por apellido todavía los encuentra. La reescritura del historial (D115) sigue pendiente y la hace Diego. Pruebas no corridas en el Windows de Diego.
+**Pendiente / siguiente paso:** reescritura del historial (D115, Diego, con respaldo previo); luego P9c.
+**Preguntas para Diego:** ¿cambiamos también los nombres de la maqueta a ficticios? Es opcional.
 **Turno:** abierto, espera cierre de Diego

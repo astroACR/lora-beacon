@@ -201,7 +201,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   - C-056: documentar o corregir el reordenamiento del lote (mayday primero) sin alterar el orden de inserción.
   *Acepta:* una prueba inyecta `OperationalError` y otra fuerza el intercalado de C-007: el procesador sigue, no se pierde ningún mayday y la salud muestra el evento; con el procesador detenido aparece el banner en ≤ 5 s; tres copias de un mayday abierto generan tres confirmaciones y una con el gateway caído queda en cola; un mayday con `mayday_id = 0` genera la notificación con el nombre del bombero.
 
-- [ ] **P9b. Datos personales y acceso LAN (D101, D106, D113, D115, D116, D117).**
+- [x] **P9b. Datos personales y acceso LAN (D101, D106, D113, D115, D116, D117).**
   - C-004 / D106: la exportación anónima no lleva texto libre, seudonimiza ids anidados y escribe la llave fuera de la carpeta del paquete.
   - C-014 / D116: `purgar` borra también eventos y alarmas con `incidente_id` nulo anteriores al corte; se niega a correr con el servidor encendido.
   - C-019 / D117: el `.xlsx` real se carga desde `data/`; `config/` solo ejemplos.
@@ -878,3 +878,10 @@ Ver.
   - Una copia de mayday que llega después de "Emergencia superada" no se reconfirma (D111 pide confirmar copias de alarmas abiertas).
   - D126 (apagado térmico en la prioridad de estados) queda fuera de P9a: necesita el paquete nuevo del protocolo (D125). Pasa a P9d o a FW.
   - Un evento que falla 30 veces seguidas se descarta para no bloquear la cola (contador en `/api/salud`); los datos inválidos se descartan al primer intento.
+
+- **P9b (21-12-2026, B-0005):**
+  - `--exportar-anonimo` y `--parear-anonimo` exigen `--llave RUTA` fuera de la carpeta del paquete; el reporte nominal pareado queda junto a la llave. De la bitácora solo pasan ids (los de bombero como `VOL-xxx`) y los códigos `motivo`, `tipo`, `estado`, `modo` y `confirmado_por`; todo lo demás se descarta (`D106`).
+  - `purgar` no borra alarmas sin incidente que sigan abiertas, ni las entradas de bitácora sin incidente (son acciones, no tráfico recibido). El servidor toma un candado de archivo `<bd>.servidor.lock` mientras corre; `purgar` se niega si lo encuentra tomado.
+  - Con `--lan`, CORS queda en localhost, `capacitor://localhost` y el `.local` propio. La tablet que abre la interfaz desde el navegador usa el mismo origen del servidor, así que no necesita CORS.
+  - `/api/version` entrega el token sin pedirlo solo a clientes locales sin `Origin` o con un origen permitido (`D113`).
+  - D115: los nombres del padrón de ejemplo pasan a "Voluntario 01…24" en el CSV, el `.xlsx`, `cuerpo_xlsx.py` y las pruebas. El escenario de la maqueta (`escenario_maqueta.py`, "P. Rojas", "J. Soto"…) no se tocó: sus nombres son de la maqueta, aunque algunos apellidos coinciden con los del padrón. La reescritura del historial sigue pendiente (la hace Diego).
