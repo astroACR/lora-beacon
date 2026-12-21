@@ -79,4 +79,4 @@ Agente: antigravity | claude-code
 
 ## Documentos técnicos según la tarea
 
-`docs/plan-prototipo-ci.md` (servidor e interfaz, fases P), `docs/plan-firmware.md` (fases FW, pruebas de banco), `docs/handoff-ui.md`, `docs/handoff-firmware.md`, `docs/handoff-pcb-revb.md`, `docs/protocolo-nodo-no-identificado.md`, `proto/lorabeacon.proto`. Procedimientos repetibles en `.agents/skills/` (`analisis-integral`, `sincronizar-notion`).
+`docs/plan-prototipo-ci.md` (servidor e interfaz, fases P), `docs/plan-firmware.md` (fases FW, pruebas de banco), `docs/bitacora-ui.md` (registro de cambios de la interfaz), `docs/handoff-firmware.md`, `docs/handoff-pcb-revb.md`, `docs/protocolo-nodo-no-identificado.md`, `proto/lorabeacon.proto`. Procedimientos repetibles en `.agents/skills/` (`analisis-integral`, `sincronizar-notion`).

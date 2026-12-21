@@ -61,7 +61,7 @@ La documentación de gestión, la **ERS Viva**, decisiones (`D1–D93+`), hitos,
 | `docs/arquitectura.md` | Diagramas C4, flujo de ingesta en tiempo real y modelo ER (21 tablas SQLite). |
 | `docs/api/` | Contrato HTTP REST (`openapi.json`) y especificación SSE (`sse-eventos.md`). |
 | `docs/operacion/` | Runbook de Puesto de Mando, guías rápidas (CI / Operador RF), privacidad (Ley 21.719), SOP de flasheo y checklist de cuartel. |
-| `docs/handoff-ui.md` | Diseño de la interfaz del CI y rediseño operativo CBP Peñaflor. |
+| `docs/bitacora-ui.md` | Bitácora de los cambios de la interfaz del CI, con los antecedentes de diseño. |
 | `docs/handoff-firmware.md` / `docs/firmware-confiabilidad.md` | Contrato del servidor hacia el firmware, máquinas de estado, watchdog/NVM y cumplimiento GPL-3.0. |
 | `docs/handoff-pcb-revb.md` / `docs/hardware-fmea.md` | Diseño de la placa propia (Rev B) y análisis de modos de fallo (FMEA). |
 | `hardware/` | Estructura versionada de KiCad, mBOM (`hardware/rev-b/bom.csv`) y CAD. |

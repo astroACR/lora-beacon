@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Fila compacta (handoff-ui.md): ícono por forma, código oficial o ★ líder, nombre (o Nodo sin
+  // Fila compacta (docs/bitacora-ui.md, antecedentes): ícono por forma, código oficial o ★ líder, nombre (o Nodo sin
   // caracterizar), primera especialidad, insignia de estado, último contacto y tiempo desplegado.
   import type { Bombero } from '../api/tipos';
   import { duracion, edad } from '../formato';

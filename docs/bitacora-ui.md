@@ -1,14 +1,56 @@
-# Handoff: desarrollo de la UI del CI (LoRa Beacon)
+# Bitácora de la interfaz del CI (LoRa Beacon)
 
-Documento de traspaso para trabajar la interfaz en un chat aparte. La especificación de requerimientos se trabaja en otro chat; este chat diseña la UI (bocetos, flujos, orden de pantalla) y devuelve a la especificación los requisitos que surjan.
+Registro de **todos los cambios de la interfaz** del sistema: `web/` (laptop y tablet), la app Android (`web/android/`) y lo que cambia en pantalla por una decisión del servidor. Reemplaza al traspaso de UI (`handoff-ui.md`) desde el 22-12-2026 (`D127`, limpieza de documentos obsoletos).
 
-Autor del proyecto: Diego Acuña (dueño del proyecto y de la cuenta de Figma).
+**Cómo se usa.**
+- Una entrada por cambio visible o por decisión que cambia la interfaz, al final del registro. No se editan entradas anteriores; una corrección es una entrada nueva.
+- Manda la ERS Viva en Notion (requisitos SW-UI, SIS-UI y decisiones `D##`). Si una entrada choca con Notion, manda Notion: anota la diferencia, no la corrijas en el código.
+- La referencia visual es el código: tokens en `web/src/lib/styles/tokens.css` y componentes en `web/src/lib/`.
 
-Fuente de verdad de los requisitos: la **ERS Viva** en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407; cambia seguido, leerla antes de cada sesión). Los IDs citados abajo (SW-UI, SW-ASG, SW-INT, SW-CON, SIS-CON, SIS-UI, SIS-UBI, SIS-DAT, SIS-INT) son de ese documento.
+**Plantilla de entrada.**
 
-Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
+```
+### AAAA-MM-DD · resumen corto
+- Qué cambió en pantalla:
+- Por qué: D## · requisito · hallazgo C-###
+- Archivos: web/src/...
+- Commit · entrada de bitácora técnica (B-####) · agente
+```
 
-## Decisiones (decidido)
+## Registro
+
+Las decisiones de interfaz del 27-11 al 09-12-2026 están en **Antecedentes**, más abajo, tal como quedaron en el traspaso.
+
+### 2026-12-17 · Modo sombra configurable, token LAN y audio en dos pantallas
+- Qué cambió en pantalla: el modo sombra se elige al abrir el incidente (`Prelink`); emparejamiento y rotación del token por QR en la vista RF y en la tablet; sonido del mayday también en la Pantalla 2; barra superior ajustada a 360 px; cierre del incidente con carga desacoplada.
+- Por qué: `D97`, `D100`, `D101`.
+- Archivos: `Prelink.svelte`, `PanelRF.svelte`, `TopBar.svelte`, `Closed.svelte`, `audio.svelte.ts`, `plataforma.ts` y otros.
+- Commit `f8d7de6` (Antigravity, antes del método de agentes).
+
+### 2026-12-21 · Banner "contabilidad detenida" y aviso de mayday dañado
+- Qué cambió en pantalla: banner fijo si el procesador del servidor se detiene; aviso en la columna de avisos cuando llega un mayday dañado; conteo de paquetes descartados en la vista RF.
+- Por qué: `D104`, `D112` (fase P9a).
+- Archivos: `App.svelte`, `AvisosColumna.svelte`, `PanelRF.svelte`, `vista.ts`, `servidor.svelte.ts`.
+- Commit `4fac985` · B-0004 · claude-code.
+
+### 2026-12-21 · Token del PM en mapas, plantilla y simulador
+- Qué cambió en pantalla: nada en el diseño. Con `--lan`, los mapas, la plantilla `.xlsx`, la importación del Cuerpo y la barra del simulador envían el token; el laptop lo carga solo. El texto de ejemplo del modal de nodo tardío usa un nombre ficticio.
+- Por qué: `D113`, `D115`, C-040, C-051 (fase P9b).
+- Archivos: `cliente.ts`, `Mapa.svelte`, `ModalCuerpo.svelte`, `BarraSimulador.svelte`, `ModalLateNode.svelte`.
+- Commits `c7c6df1` y `405a3f0` · B-0005 · claude-code.
+
+### 2026-12-22 · El traspaso de UI pasa a ser esta bitácora
+- Qué cambió: `docs/handoff-ui.md` se renombra a `docs/bitacora-ui.md`; su contenido anterior queda en Antecedentes. Se quita el prompt para retomar el chat de diseño, que ya no existe.
+- Por qué: `D127`.
+- Pendientes de interfaz ya decididos y aún no implementados (fase P9): apagado térmico en lugar de la alerta térmica (`D118`, `D125`, `D126`), contadores visibles en todos los anchos (`D119`), marca de modo sombra en todas las exportaciones (`D107`).
+
+## Antecedentes: traspaso de diseño (27-11 al 09-12-2026)
+
+Texto del traspaso original, sin cambios salvo el nivel de los títulos. Escrito para un chat de diseño aparte, con estado al 09-12-2026. Algunas cosas ya cambiaron: la alerta térmica (`D118`, `D125`, `D126`) y la maqueta `artifacts/`, que se borró el 02-12.
+
+Autor del proyecto: Diego Acuña (dueño del proyecto y de la cuenta de Figma). Confianza del texto original: "decidido" = lo dijo el usuario; "propuesta" = de Claude, pendiente de confirmar.
+
+### Decisiones (decidido)
 - El CI usa el mapa como contabilidad y trazabilidad del personal desplegado: quién está, tiempo de despliegue, estado, tarea asignada. Asignan el CI, el ayudante general y el operador de RF.
 - Cuadrillas: seleccionar nodos en el mapa o la lista, agrupar, elegir líder y escribir la tarea a mano (SW-ASG-01, SW-ASG-02).
 - 27-11: el sistema complementa el SCI y se enfoca solo en la contabilidad de personal. Al cerrar el incidente exporta SCI 211 y SCI 204 en el formato de Bomberos de Chile (SIS-DAT-02, SW-DAT-03).
@@ -38,7 +80,7 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - 09-12 (`D95`, enmienda `D44`, conserva `D65`, `D31`, `D48`, `SIS-UI-01`): con `≥ 2` maydays simultáneos sobre el mapa, patrón **Hero Prioritario + Cola Compacta Persistente (`1 + N-1 Rail`)** con techo combinado `≤ 270 px`, botón táctil `[Centrar]` en el mapa, promoción + centrado en 1 tap desde la cola y `Reconocer` 1-tap, evitando ocultar el mapa y el colapso vertical en `Personal`/`RF`/`Pantalla 2`.
 - 09-12 (`D96`, complementa `D34`, `D39`, `D89`, `D92`): interfaz adaptable en Svelte 5 nativo (Fases 1A–1B en V1; Fase 1C macros nombrados/reordenamiento libre en Post-V1): `Especialidades.abreviatura` y `# baliza` en `FirefighterRow`, reloj/fecha en `TopBar` respetando `SW-SEG-01`, `ResizeObserver` con rAF en `Mapa`, disposición vertical `h-screen` con tarjetas por compañía/cuadrilla en retrato y divisor táctil `PointerEvents` (`44 px`) con 3 presets (`Estándar`, `Mapa+`, `Lista+`) en `localStorage`.
 
-## Archivos de Figma vigentes (cuenta de estudiante, plan Education, desde el 30-11)
+### Archivos de Figma vigentes (cuenta de estudiante, plan Education, desde el 30-11)
 - Diseño: https://www.figma.com/design/e38bkKlFG118V1hscooSuY con páginas Tokens, Componentes, Pantallas, Prototipo y Archivo; colección Color con modos Claro y Oscuro.
   - Componentes (página Componentes): Fila de bombero (7 estados), Encabezado de cuadrilla (normal y pasó rotación), Botón (primario, secundario, alarma; 44 px), Alarma de mayday (activo, reconocido, cancelado por bombero) y Barra superior (gateway conectado o sin enlace; modo sombra como propiedad).
   - Pantallas: "Operación · forestal · claro" y "· oscuro" (1280 × 800) con 20 bomberos en 5 grupos; el mapa es un marcador pendiente de U3.
@@ -46,7 +88,7 @@ Estado al 01-12-2026. Confianza: "decidido" = lo dijo el usuario; "propuesta" = 
 - Límites verificados: 200 llamadas al día al conector según la documentación de Figma; 5 páginas y 2 modos funcionan.
 - Cuenta anterior (Starter, solo referencia, no usar): diseño https://www.figma.com/design/VEHYz8mfDtId81Nf3uzcdL y FigJam https://www.figma.com/board/qetWSGUaaZjEiGmowDaEF4.
 
-## Tokens (U2, actualizado 09-12 `D94` Carbón Neutro)
+### Tokens (U2, actualizado 09-12 `D94` Carbón Neutro)
 Primitivos (hex): gris/0 #FFFFFF, gris/50 #F4F5F7, gris/100 #E5E8EC, gris/300 #C2C2C2, gris/500 #737373, gris/700 #404040, gris/800 #202020, gris/900 #141414, gris/950 #0A0A0A; rojo-alarma/100 #FDE2E2, /300 #FF9A9A, /400 #F24A4A, /600 #D02626, /800 #701015, /900 #4A0B0E; rojo-institucional/600 #A3192E, /300 #E3586C; verde/100 #DDF3E3, /300 #6FD08B, /600 #1E7A34, /900 #0E3A1A; ambar/100 #FFF1CC, /300 #FFD166, /500 #F2A900, /800 #6E4700; azul/100 #DCE8FA, /300 #8AB4F8, /600 #1F5FBF, /800 #0B2A57.
 Mapa oscuro (D94): `--mapa-fondo: #121212`, `--mapa-curva: #292929`, `--mapa-grilla: rgba(194, 194, 194, 0.16)`, `--mapa-quebrada: #1E3A5F`.
 
@@ -78,14 +120,14 @@ Números: espacio xs 4, sm 8, md 12, lg 16, xl 24, 2xl 32; radio sm 4, md 8, lg 
 
 Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24; Barra/Titulo Semi Bold 18/24; Cuadrilla/Encabezado Semi Bold 16/20; Fila/Nombre Medium 16/20; Fila/Dato Regular 14/20; Etiqueta/Insignia Semi Bold 12/16; Boton/Texto Semi Bold 16/20.
 
-## Componentes (U2, actualizado 09-12)
+### Componentes (U2, actualizado 09-12)
 - Fila de bombero: 480 × 30 px min; indicador de 12 px, estrella de líder (booleana), código radial o `# baliza`, nombre (se corta con "…"), siglas de especialidad (`Especialidades.abreviatura`, D92), insignia de estado, último latido y desplegado. Estados: OK, Sin reporte, Inmóvil, Térmica, Batería baja, Mayday, Cancelado por bombero. El estado nunca depende solo del color: cada alerta lleva texto y forma.
 - Encabezado de cuadrilla: 480 × 32 px; cuadrilla y tarea en texto libre, desplegado; "Pasó rotación" en ámbar con insignia "Rotar".
 - Botón: 44 px de alto mínimo; Primario (uno por vista), Secundario, Alarma (solo dentro de la alarma de mayday).
 - Alarma de mayday: etiqueta grande, bombero y cuadrilla, posición UTM con distancia y rumbo desde el PM, compañeros más cercanos; Activo (borde grueso, "Reconocer"), Reconocido y Cancelado por bombero (borde punteado), ambos con "Cerrar mayday" y botón "Centrar" en mapa (`D95`). Con `≥ 2` maydays, modo **Hero + Cola Compacta (`1 + N-1`)** acotado en altura con 1-tap `Reconocer` y promoción al Hero.
 - Barra superior: 56 px; franja de identidad institucional, botón Cuerpo, incidente y tiempo transcurrido, reloj/fecha actual (`D96`), aviso de modo sombra, contadores, enlace gateway–servidor y perfil.
 
-## Pantalla de operación forestal (actualizada 09-12 `D95`–`D96`)
+### Pantalla de operación forestal (actualizada 09-12 `D95`–`D96`)
 - Vista partida por defecto a 1280 × 800 (20 bomberos sin scroll, `SIS-UI-01`): barra superior; columna izquierda con la pila de mayday acotada arriba y el mapa debajo; lista de personal de 480 px a la derecha (ajustable mediante divisor táctil Svelte 5 y 3 presets en `localStorage`).
 - En orientación retrato/vertical (`< 1024 px` o `alto > ancho`, ej. tablet `800×1280`): mapa arriba + divisor vertical + panel de personal abajo mostrando compañías/cuadrillas en tarjetas en grilla (`grid-cols-2`).
 - Aprobado por el autor el 01-12: la alarma de mayday va sobre la columna del mapa y no a todo el ancho. Razón: a todo el ancho, los 20 bomberos dejan de caber sin desplazamiento (`SIS-UI-01`). Con `≥ 2` maydays se acota mediante `1 + N-1` (`D95`).
@@ -94,7 +136,7 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 - Nodo "sin enlazar" visible en la vista operativa, con acción para enlazarlo y armar su cuadrilla (SW-ASG-05).
 - Repetidores con batería y alimentación; puesto de mando marcado.
 
-## Brechas por resolver en el diseño (también en el Anexo H de la ERS)
+### Brechas por resolver en el diseño (también en el Anexo H de la ERS)
 - Mapa (U3): topográfico offline, grilla UTM, marcadores por estado, recorrido, repetidores y PM.
 - Pantallas que faltan: perfil (SW-UI-02), enlace previo (SW-UI-07, SIS-UI-05, SIS-CON-07, SW-INT-03), armar cuadrilla, cierre de mayday con "Confirmado por", vista técnica de RF (SW-UI-03), cierre y exportación, reproducción.
 - Selector de rotación (T_zona) y de recorrido (T_rastro): ubicación en la pantalla por definir.
@@ -102,11 +144,11 @@ Estilos de texto (Inter): Alarma/Titulo Bold 28/34; Alarma/Detalle Medium 18/24;
 - Audio del beep: en la app de la tablet lo resuelve un ajuste nativo (D40). En el navegador de la laptop, desbloquearlo al elegir el perfil y, al recargar, mostrar un chip "Activar sonido" (A20 del plan del prototipo; por verificar; pendiente en el Anexo H).
 - Patrones de vibración o tono distintos para "mayday enviado" y "mayday cancelado": propuesta pendiente del autor (SIS-UI-03).
 
-## Preguntas abiertas
+### Preguntas abiertas
 - T_zona por defecto, mínimo de integrantes de una cuadrilla, zona UTM y dígitos: validar en la reunión con el GTO (ver **Pendientes y Validación GTO** en Notion).
 - Resueltas el 30-11 las preguntas del plan del prototipo que tocaban la interfaz (docs/plan-prototipo-ci.md, sección 9): prioridad del estado mostrado (D43), maydays simultáneos apilados (D44) y chip "Activar sonido" en la laptop tras recargar (D45). "Sin reporte" se marca a los 135 s, con la antigüedad del último contacto siempre visible (D42).
 
-## Plan de desarrollo UX (adoptado 29-11, D30)
+### Plan de desarrollo UX (adoptado 29-11, D30)
 Alineado con el calendario de **Hitos y Tareas** en Notion. Toda prueba con personas espera G0.
 
 | Etapa | Cuándo | Qué | Herramientas | Estado |
@@ -119,11 +161,8 @@ Alineado con el calendario de **Hitos y Tareas** en Notion. Toda prueba con pers
 | U5 Traspaso e implementación | feb–mar (T1.4) | Interfaz web y app de la tablet con datos simulados; lectura a 1 m y al sol. Se construye con el plan del prototipo (docs/plan-prototipo-ci.md, fases P0–P8) | design:design-handoff, figma-design-to-code, frontend-design, ux-ui-audit | Pendiente |
 | U6 Evaluación | may–jun (T6.2) | 5 o más CI; SUS y NASA-TLX | Docs, design:user-research, design:research-synthesis | Pendiente |
 
-## Restricciones heredadas
+### Restricciones heredadas
 - Sin internet ni red celular; página local servida por la laptop del puesto de mando (SW-UI-01, SIS-INT-01).
 - Mapas descargados previamente; fuera de cobertura, grilla UTM (SW-UI-04).
 - Mayday en < 10 s de extremo a extremo (SIS-CON-02).
 - SUS ≥ 70 con 5 o más CI o capitanes (SIS-UI-02).
-
-## Prompt sugerido para retomar
-"Lee docs/handoff-ui.md, docs/contexto-proyecto.md y la especificación enlazada. Seguimos con el plan de desarrollo UX en Figma, desde la etapa en curso. No cambies decisiones ni alcance sin preguntar."
