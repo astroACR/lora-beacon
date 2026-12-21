@@ -229,7 +229,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   - C-027 / D123: simulador y gateway virtual en Formato 2 (batería en el Latido, bajada de `Confirmacion`); se retiran `t_tel_*` de `parametros.toml`.
   - C-028 / D114: `configurar_nodo.py` fuerza el modo normativo en repetidor y gateway y avisa en modo permisivo si EIRP > 27 dBm; un solo valor del límite.
   - C-026 / D122: recalcular `T_mín`, uso de canal y margen para ShortSlow (Anexo C); mismo valor, marcado provisorio, en `wearable.toml`, `parametros.toml` y la ERS Viva.
-  - C-011: SOP de flasheo, `handoff-firmware.md`, `firmware-confiabilidad.md`, `prompt-firmware.md`, `plan-firmware.md`, `config/README.md` y `proto/README.md` según D98–D100 (ShortSlow, `CLIENT_MUTE`, Formato 2, `Confirmacion`).
+  - C-011: SOP de flasheo, `handoff-firmware.md`, `firmware-confiabilidad.md`, `plan-firmware.md`, `config/README.md` y `proto/README.md` según D98–D100 (ShortSlow, `CLIENT_MUTE`, Formato 2, `Confirmacion`).
   - C-020: `SECURITY.md`, documentación de privacidad y ayuda de la CLI según D101 y D106.
   - C-024: `docs/api/sse-eventos.md` regenerado desde el código (o con prueba de contrato).
   - C-025: pruebas independientes de la zona horaria y de estar en un repo git.

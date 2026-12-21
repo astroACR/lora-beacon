@@ -57,7 +57,7 @@ La documentación de gestión, la **ERS Viva**, decisiones (`D1–D93+`), hitos,
 |---|---|
 | `CLAUDE.md` | Contexto, reglas de frontera (Git vs. Notion) e instrucciones para asistentes de IA. |
 | `CHANGELOG.md` / `SECURITY.md` | Historial de versiones (SemVer) y política de seguridad, secretos y privacidad. |
-| `docs/contexto-proyecto.md` | Estado actual, arquitectura y pendientes técnicos. |
+| `AGENTS.md` / `docs/agentes/` | Reglas para los agentes de código, estado del repo y bitácora técnica. |
 | `docs/arquitectura.md` | Diagramas C4, flujo de ingesta en tiempo real y modelo ER (21 tablas SQLite). |
 | `docs/api/` | Contrato HTTP REST (`openapi.json`) y especificación SSE (`sse-eventos.md`). |
 | `docs/operacion/` | Runbook de Puesto de Mando, guías rápidas (CI / Operador RF), privacidad (Ley 21.719), SOP de flasheo y checklist de cuartel. |

@@ -108,7 +108,7 @@ Los registros de las pruebas sin personas se guardan en `data/banco/` (ignorada 
 
 ## 8. Fases
 
-Una fase por sesión, en orden. Al cerrar una fase se marca su casilla y se anotan las desviaciones en la sección 11. Cada fase indica qué decisiones pendientes del chat de firmware (bloques B a E) la bloquean.
+Una fase por sesión, en orden. Al cerrar una fase se marca su casilla y se anotan las desviaciones en la sección 11. Cada fase indica qué decisiones pendientes del chat de firmware (bloques B a E, sección 12) la bloquean.
 
 - [ ] **FW0. Entorno y fork (diciembre).** Fork público `astroACR/lb-firmware` (GPL-3.0), rama `lb/2.7.26` (`73657a9af`) desde `v2.7.26.54e0d8d`, submódulo `firmware/`, variante derivada `rak4631_lorabeacon` (`BUTTON_PIN = 31` / `P0.31`, región `ANZ`, preset `MediumFast`, canal `"cbpmesh"` sin PSK, versión `2.7.26-lb.0`), módulo esqueleto puerto `300`, prueba nativa `test_lorabeacon` y CI (`lorabeacon-ci.yml`). **Avance verificado (11-12-2026):** binario `.uf2` compilado localmente en laptop (`PlatformIO 6.2.0`, 1.519.104 B) y en GitHub Actions Ubuntu (`run 48709811692`); `pio test -e coverage -f test_lorabeacon` en verde en CI Ubuntu (Docker Desktop local quedó detenido; requiere inicio manual en Windows). **Pendiente para marcar `[x]`:** carga física en el primer `RAK4631` (llegada estimada próxima semana) para confirmar `2.7.26-lb.0` vía `meshtastic --info`.
 - [ ] **FW1. Configuración versionada y T1.1 (diciembre).** `config/nodos/{wearable,repetidor,gateway}.toml`, `config/nodos/canal.ejemplo.toml`, `scripts/configurar_nodo.py` (reglas `EIRP <= 27 dBm`, rechazo `AQ==`, doble paso `rebroadcast_mode = ALL`, actualización de `config/nodos/inventario.csv`) y pruebas unitarias `server/tests/test_fw1_configurar_nodo.py`. **Avance verificado (11-12-2026):** perfiles, script CLI (`--dry-run` en 3 modos) y `test_fw1_configurar_nodo.py` (`9 passed`; suite completa `server/` `384 passed, 4 failed` preexistentes en `test_redisenio_cbp.py`); hardware físico `RAK4631` aún pendiente de recepción (próxima semana). **Pendiente para marcar `[x]`:** pruebas físicas `B-01`, `B-02` y `B-11` en banco con nodos reales y cerrar `T1.1` / destrabar `P8b`.
@@ -162,3 +162,27 @@ Aprobadas por el autor el 01-12-2026 y registradas en el Anexo F de la ERS como 
 | `src/modules/lorabeacon/` *(actualizado en FW2)* | `lb_core.h`, `lb_codec.{h,cpp}`, `proto/{lorabeacon.proto,formato1.json,lorabeacon.pb.{h,cpp}}`, `LoraBeaconModule.{h,cpp}` (Latido periódico puerto `300`, SHTC3 + fallback `sd_temp_get`, tracker GW, tope 22 dBm) | FW0, FW2 |
 | `test/test_lorabeacon/test_main.cpp` *(actualizado en FW2)* | Prueba unitaria nativa Unity: 21/21 vectores de `formato1.json` byte a byte, temperatura, tracker GW, claves PKI y RTC `B-08` | FW0, FW2 |
 | `.github/workflows/lorabeacon-ci.yml` *(nuevo)* | CI de compilación `.uf2` y prueba nativa `test_lorabeacon` en rama `lb/2.7.26` | FW0 |
+
+## 12. Pendientes del antiguo chat de firmware (bloques A–E)
+
+Estos códigos (B1, B7, D1…) se citan en las secciones 4, 7 y 8. Venían de `docs/prompt-firmware.md`, que se borró el 22-12-2026 (`D127`, limpieza de documentos obsoletos); el texto completo sigue en el historial de git. Estado al 21-12-2026: **Ver.** donde hay una decisión o un archivo que lo respalda; **PV** donde falta revisarlo contra el fork.
+
+| Código | Pendiente | Estado |
+|---|---|---|
+| A1 | Número del puerto privado | Resuelto: puerto 300 (`D60`). Ver. |
+| A2 | Transporte de la temperatura interna | Resuelto en el latido (`D61`); después `D125` retiró la temperatura de la telemetría final. Ver. |
+| A3 | `.proto` de los mensajes propios | Resuelto: `proto/lorabeacon.proto`, hoy Formato 2 (`D62`, `D91`, `D99`). Ver. |
+| B1 | Mayday que sobrevive a un reinicio: dónde se guarda y el desgaste; si se reinicia con una cancelación sin confirmar, sigue repitiéndola | Abierto, FW3 (`D52`). PV |
+| B2 | Fuente de aleatoriedad del `mayday_id` (RNG del nRF52840 o `random()` de Meshtastic) | Abierto, FW3; la sección 4 apunta a `HardwareRNG`. PV |
+| B3 | Hora sin fix GNSS: cómo sabe el nodo que no tiene hora válida y envía 0 | Abierto, FW2; prueba B-08. PV |
+| B4 | Latido al arrancar, sin esperar T_latido (`D54`) | Incluido en FW2. PV |
+| B5 | Inmovilidad con el RAK1904: T_inmóvil = 150 s y los tres valores del estado local (`D55`) | Abierto, FW4. |
+| B6 | Botón: T_mayday = 2 s; cancelación con T_cancel = 5 s pasado T_bloqueo = 5 s y después de soltar (`D31`); el pulsador no apaga el equipo (`D103`) | Abierto, FW3; se valida en T1.6. |
+| B7 | Patrones de vibración o tono para "mayday enviado", "confirmación recibida" y "mayday cancelado" | Abierto, FW6; decide el autor. |
+| C1 | Selector con detección de USB de datos (no solo alimentación) y rol del gateway (`D37`, SW-INT-01) | Abierto, FW5; prueba B-09. |
+| C2 | ¿El nodo en modo infraestructura emite su posición GNSS? (`D46`, `D76`) | Abierto, FW5. Con `D99` el gateway la entrega por USB. PV |
+| C3 | Batería con alimentación externa (`battery_level = 101`) | Resuelto: `bat_pct = 101` = externa en el Latido (`D99`, `D123`). Ver. |
+| D1 | Huecos de hardware de la ficha A.1: sensor de temperatura, botón, indicador y selector | En gran parte cerrado en `hardware/rev-a/especificacion-d1.md` (10-12); batería cambia por `D118`. PV |
+| E1 | Prueba de banco de `D28`: el mayday directo falla sin la clave del gateway y la difusión de respaldo llega | Abierto, FW3. |
+| E2 | Configuración versionada de T1.1 (región, potencia, clave fuera del repo, rol, preset, smart broadcast) | Implementada en FW1 (`config/nodos/`, `scripts/configurar_nodo.py`); falta la prueba con 6 nodos. |
+| E3 | Vectores de prueba | Resuelto: `proto/vectores/`. Ver. |
