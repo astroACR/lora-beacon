@@ -88,7 +88,7 @@ async def test_migracion_0004_companias_y_padron_csv(bd) -> None:
 
     v = await padron.obtener_voluntario(bd.lector, 301)
     assert v is not None
-    assert v.nombre == "P. Rojas"
+    assert v.nombre == "Voluntario 11"
     assert v.compania_id == 3
     assert v.rango == "Capitán"
     assert "GTO Forestal" in v.especialidades
@@ -152,14 +152,14 @@ async def test_auto_incorporacion_telemetria_reinicio_y_conflicto(bd) -> None:
     )
     f312 = next(b for b in foto.bomberos if b.dispositivo_id == "312")
     assert f312.caracterizado is True
-    assert f312.nombre == "P. Rojas"
+    assert f312.nombre == "Voluntario 11"
     assert f312.rango == "Capitán"
     assert f312.codigo_oficial == "43"
     assert f312.orden_mando == 10
     assert f312.origen_caracterizacion == "telemetria"
 
     # 3. Reinicio de Nodo 312: contador cae (5 -> 0) y numero_servicio llega en 0 (None)
-    #    Nunca sobreescribe a P. Rojas y genera reinicio_sugerencia
+    #    Nunca sobreescribe a Voluntario 11 y genera reinicio_sugerencia
     foto = await proc.procesar(
         [
             EventoRadio(
@@ -176,10 +176,10 @@ async def test_auto_incorporacion_telemetria_reinicio_y_conflicto(bd) -> None:
         ]
     )
     f312 = next(b for b in foto.bomberos if b.dispositivo_id == "312")
-    assert f312.nombre == "P. Rojas"
-    assert f312.reinicio_sugerencia == (301, "P. Rojas")
+    assert f312.nombre == "Voluntario 11"
+    assert f312.reinicio_sugerencia == (301, "Voluntario 11")
 
-    # 4. Caracterización manual en Nodo 314 (#305 V. Soto, Tte 1º -> 301), luego llega telemetría con #319 -> conflicto
+    # 4. Caracterización manual en Nodo 314 (#305 Voluntario 12, Tte 1º -> 301), luego llega telemetría con #319 -> conflicto
     async with bd.escribir() as tx:
         inc = await incidentes.abierto(tx)
         assert inc is not None
@@ -202,9 +202,9 @@ async def test_auto_incorporacion_telemetria_reinicio_y_conflicto(bd) -> None:
         ]
     )
     f314 = next(b for b in foto.bomberos if b.dispositivo_id == "314")
-    assert f314.nombre == "V. Soto"  # Manual no se sobreescribe
+    assert f314.nombre == "Voluntario 12"  # Manual no se sobreescribe
     assert f314.codigo_oficial == "301"
-    assert f314.conflicto_servicio == (319, "D. Acuña")
+    assert f314.conflicto_servicio == (319, "Voluntario 14")
 
 
 def test_api_inline_cuadrillas_caracterizacion_y_export_sci(tmp_path: Path) -> None:
@@ -233,7 +233,7 @@ def test_api_inline_cuadrillas_caracterizacion_y_export_sci(tmp_path: Path) -> N
         assert len(est["companias"]) == 6
 
         # Buscar en padrón
-        pad = cliente.get("/api/padron?q=Rojas").json()
+        pad = cliente.get("/api/padron?q=Voluntario 11").json()
         assert any(v["numero_servicio"] == 301 and v["codigo_oficial"] == "43" for v in pad["voluntarios"])
 
         # Registrar 2 wearables CBP (314 anónimo y 312 caracterizado como Capitán)
@@ -288,6 +288,6 @@ def test_api_inline_cuadrillas_caracterizacion_y_export_sci(tmp_path: Path) -> N
         # Exportación SCI 211 y SCI 204 con nodo 314 sin caracterizar
         res = cliente.get(f"/api/incidentes/{inc_id}/resumen").json()
         nombres_211 = [f["nombre"] for f in res["sci211"]]
-        assert "P. Rojas" in nombres_211
+        assert "Voluntario 11" in nombres_211
         assert "Sin caracterizar (3ª Cía · Nodo 314)" in nombres_211
         assert "Sin caracterizar (3ª Cía · Nodo 314)" in res["sci204"][0]["integrantes"]

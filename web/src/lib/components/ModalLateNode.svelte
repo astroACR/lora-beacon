@@ -103,7 +103,7 @@
   <div class="space-y-3">
     <div>
       <label class="block text-xs font-bold text-secundario mb-1" for="tardio-nombre">Nombre del bombero (texto libre)</label>
-      <input id="tardio-nombre" type="text" class="campo" placeholder="Ej. R. Valenzuela" bind:value={nombreBombero} autocomplete="off" data-testid="tardio-nombre" />
+      <input id="tardio-nombre" type="text" class="campo" placeholder="Ej. Voluntario 05" bind:value={nombreBombero} autocomplete="off" data-testid="tardio-nombre" />
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

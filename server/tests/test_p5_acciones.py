@@ -61,7 +61,7 @@ def test_d74_n_min_cuadrilla_en_los_parametros_de_la_interfaz(cliente):
 
 def test_d80_cuadrilla_bajo_el_minimo_se_arma_y_despliega_con_aviso_en_la_bitacora(cliente):
     abrir(cliente)
-    b = _armar(cliente, {"LB-01": "P. Rojas", "LB-02": "M. Díaz"})
+    b = _armar(cliente, {"LB-01": "Voluntario 11", "LB-02": "M. Díaz"})
     r = ok(cliente.post("/api/cuadrillas", json={"nombre": "C5", "miembros": list(b.values())}, headers=CI), 201)
     assert r["aviso_minimo"] == {"integrantes": 2, "minimo": N_MIN}  # se arma igual
     d = ok(cliente.post(f"/api/cuadrillas/{r['id']}/desplegar", headers=RF))
@@ -96,7 +96,7 @@ def _con_minimo(p: config.Parametros, n: int) -> config.Parametros:
 
 def test_sw_asg_05_armar_y_desplegar_en_una_sola_accion(cliente):
     abrir(cliente)
-    b = _armar(cliente, {"LB-01": "R. Valenzuela", "LB-02": "M. Díaz"})
+    b = _armar(cliente, {"LB-01": "Voluntario 05", "LB-02": "M. Díaz"})
     cuerpo = {
         "nombre": "C5",
         "tarea": "Relevo flanco este",
@@ -110,7 +110,7 @@ def test_sw_asg_05_armar_y_desplegar_en_una_sola_accion(cliente):
     assert (c["nombre"], c["tarea"], c["lider_bombero_id"]) == ("C5", "Relevo flanco este", b["LB-02"])
     assert c["desplegada_desde"] is not None
     filas = {e["nombre"]: e for e in de_tipo(cliente, "bombero")}
-    assert filas["R. Valenzuela"]["desplegado_desde"] == c["desplegada_desde"]  # nadie sale solo
+    assert filas["Voluntario 05"]["desplegado_desde"] == c["desplegada_desde"]  # nadie sale solo
     tipos = [e["tipo"] for e in bitacora(cliente)]
     assert tipos.index("cuadrilla_creada") < tipos.index("cuadrilla_desplegada")
 
@@ -120,7 +120,7 @@ def test_sw_asg_05_armar_y_desplegar_en_una_sola_accion(cliente):
 
 def test_d59_disolver_cuadrilla_replegada(cliente):
     abrir(cliente)
-    b = _armar(cliente, {"LB-01": "P. Rojas"})
+    b = _armar(cliente, {"LB-01": "Voluntario 11"})
     cid = ok(cliente.post("/api/cuadrillas", json={"nombre": "C1", "miembros": [b["LB-01"]]}, headers=CI), 201)["id"]
     ok(cliente.post(f"/api/cuadrillas/{cid}/disolver", headers=CI))
     assert de_tipo(cliente, "cuadrilla") == []
@@ -132,14 +132,14 @@ def test_d59_disolver_cuadrilla_replegada(cliente):
 
 def test_d59_disolver_cuadrilla_desplegada_avisa_y_exige_confirmar(cliente):
     abrir(cliente)
-    b = _armar(cliente, {"LB-01": "P. Rojas", "LB-02": "M. Díaz"})
+    b = _armar(cliente, {"LB-01": "Voluntario 11", "LB-02": "M. Díaz"})
     radio(cliente, ev(NODOS["LB-01"], "pos", lat=LAT, lon=LON))
     cid = ok(cliente.post("/api/cuadrillas", json={"nombre": "C1", "miembros": list(b.values()), "tarea": "Flanco"}, headers=CI), 201)["id"]
     ok(cliente.post(f"/api/cuadrillas/{cid}/desplegar", headers=CI))
     d = falla(cliente.post(f"/api/cuadrillas/{cid}/disolver", headers=CI), 409, "cuadrillas_desplegadas")
     (aviso,) = d["cuadrillas"]
     assert aviso["id"] == cid and aviso["tarea"] == "Flanco"
-    assert {i["nombre"] for i in aviso["integrantes"]} == {"P. Rojas", "M. Díaz"}
+    assert {i["nombre"] for i in aviso["integrantes"]} == {"Voluntario 11", "M. Díaz"}
     assert aviso["zona_aproximada"]["posiciones"] == 1
     assert len(de_tipo(cliente, "cuadrilla")) == 1  # nada cambió sin confirmar
     ok(cliente.post(f"/api/cuadrillas/{cid}/disolver", json={"confirmar": True}, headers=AYUDANTE))

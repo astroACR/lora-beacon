@@ -174,7 +174,7 @@ async def poblar(bd: db.BaseDatos) -> None:
         await tx.execute(
             "INSERT INTO voluntarios (numero_servicio, nombre, compania_id, rango, clave_radial, especialidades) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (301, "P. Rojas", 3, "Capitán", "43", '["GTO Forestal"]'),
+            (301, "Voluntario 11", 3, "Capitán", "43", '["GTO Forestal"]'),
         )
 
 

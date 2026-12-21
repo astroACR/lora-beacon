@@ -205,7 +205,7 @@ def test_d92_y_d93_api_completa_dry_run_nominal_promocion_y_sci(tmp_path) -> Non
         assert pad_cargo["voluntarios"][0]["numero_servicio"] == 301
         pad_num = client.get("/api/padron?q=301").json()
         assert pad_num["voluntarios"][0]["numero_servicio"] == 301
-        pad_nom = client.get("/api/padron?q=rojas").json()
+        pad_nom = client.get("/api/padron?q=voluntario 11").json()
         assert any(v["numero_servicio"] == 301 for v in pad_nom["voluntarios"])
 
         # 3. Abrir incidente y crear cuadrilla con 0 wearables (Sin tracking RF) + personal nominal + sin_nominar
