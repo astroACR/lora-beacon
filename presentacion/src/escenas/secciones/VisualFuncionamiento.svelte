@@ -21,7 +21,7 @@
       etiqueta: 'OK',
       umbral: 'Latido · 60 s',
       titulo: 'Operando normal',
-      descripcion: 'Emite posición y temperatura interna sin que el bombero haga nada.',
+      descripcion: 'Emite posición y batería sin que el bombero haga nada.',
       enTablet: 'Círculo verde. Edad de último contacto se reinicia en cada paquete.',
     },
     {
@@ -42,11 +42,11 @@
     },
     {
       estado: 'termica',
-      etiqueta: 'Térmica',
-      umbral: '> 60 °C internos',
-      titulo: 'Alerta térmica',
-      descripcion: 'La temperatura interna dentro de la carcasa supera U_term.',
-      enTablet: 'Rombo ámbar. Se mantiene activa hasta recibir una lectura ≤ 60 °C.',
+      etiqueta: 'Apagado térmico',
+      umbral: 'Antes del corte',
+      titulo: 'Apagado por calor',
+      descripcion: 'El equipo se recalienta y avisa antes de que el fusible térmico corte la batería.',
+      enTablet: 'Aviso ámbar (no es mayday): controlar al bombero por radio.',
     },
     {
       estado: 'mayday',

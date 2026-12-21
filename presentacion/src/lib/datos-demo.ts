@@ -80,10 +80,10 @@ export const SIN_EQUIPO_DEMO: PersonalSinEquipoDemo[] = [
 
 export const DATOS_TECNICOS = [
   'LoRa 915 MHz · región ANZ',
-  'Preset MediumFast',
+  'Preset ShortSlow',
   'Meshtastic 2.7.26',
   '≤ 27 dBm EIRP',
-  'Malla sin internet',
+  'Red privada sin internet',
   'Servidor local',
   'Complementa SCI y PASS',
 ];

@@ -15,12 +15,12 @@
     {
       id: 'antena',
       titulo: 'Antena LoRa 915 MHz',
-      detalle: 'Banda ANZ, ≤ 27 dBm EIRP. Enlace malla hasta 3 saltos sin red celular.',
+      detalle: 'Banda ANZ, ≤ 27 dBm EIRP en terreno. Sin red celular; repetidores y gateway llevan el mensaje.',
     },
     {
       id: 'mayday',
       titulo: 'Botón Mayday protegido',
-      detalle: 'Activación manteniendo 2 s (vibración y LED); cancelación tras 5 s manteniendo 5 s.',
+      detalle: 'Activación manteniendo 2 s (vibra al confirmarse); cancelación tras 5 s manteniendo 5 s. Nunca apaga el equipo.',
     },
     {
       id: 'selector',
@@ -29,13 +29,13 @@
     },
     {
       id: 'nucleo',
-      titulo: 'Radio + GNSS + Acelerómetro + Térmico',
-      detalle: 'nRF52840 + SX1262, GNSS, detección de inmovilidad (150 s) y temperatura interna (60 °C).',
+      titulo: 'Radio + GNSS + Acelerómetro',
+      detalle: 'nRF52840 + SX1262, GNSS y detección de inmovilidad (150 s); avisa antes de un apagado térmico.',
     },
     {
       id: 'bateria',
       titulo: 'Energía ≥ 12 h + USB-C',
-      detalle: 'LiPo protegida en Rev A; LiFePO4 en Rev B para mayor estabilidad térmica.',
+      detalle: 'Celda cilíndrica Li-ion protegida, con fusible térmico en serie. Interruptor tapado de encendido.',
     },
     {
       id: 'montaje',
@@ -47,13 +47,13 @@
   const REVISIONES: Record<RevisionId, { nombre: string; rol: string; detalle: string }> = {
     A: {
       nombre: 'Rev A · Kit WisBlock',
-      rol: 'Banco y campo V1',
-      detalle: 'RAK19007 + RAK4631 + GNSS RAK12501 + acelerómetro RAK1904 en caja IP67 con corte térmico.',
+      rol: 'Producto V1',
+      detalle: 'RAK19007 + RAK4631 + GNSS RAK12501 + acelerómetro RAK1904. Carcasa impresa para ejercicios; incidentes reales solo en caja IP67.',
     },
     B: {
       nombre: 'Rev B · Base propia',
-      rol: 'Plataforma final tesis',
-      detalle: 'Base diseñada para los módulos WisBlock, batería LiFePO4 y respondedor UWB DWM3001C (V3).',
+      rol: 'Roadmap v2.0',
+      detalle: 'Base diseñada para los módulos WisBlock con respondedor UWB DWM3001C (V3).',
     },
     C: {
       nombre: 'Rev C · PCB integrada',
@@ -181,7 +181,7 @@
           onkeydown={(e) => e.key === 'Enter' && (parte = 'bateria')}
         >
           <rect x="310" y="132" width="44" height="86" rx="5" fill="#1e293b" stroke="var(--azul-300)" stroke-opacity="0.55" stroke-width="1.2" />
-          <text x="332" y="172" class="pcb-txt">{rev === 'A' ? 'LiPo' : 'LiFe'}</text>
+          <text x="332" y="172" class="pcb-txt">{rev === 'A' ? 'Li-ion' : 'LiFe'}</text>
           <text x="332" y="186" class="pcb-txt">≥12h</text>
           <!-- Puerto USB-C inferior -->
           <rect x="262" y="294" width="34" height="10" rx="4" fill="#090b0f" stroke="#64748b" stroke-width="1.2" />

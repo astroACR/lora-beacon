@@ -5,7 +5,7 @@
     {
       codigo: 'V1',
       nombre: 'Forestal',
-      estado: 'Prioridad actual',
+      estado: 'Producto V1',
       activa: true,
       detalle: 'Wearable autónomo, repetidor de campo, gateway USB e interfaz del CI con mapa y cuadrillas.',
       meta: 'H1: entrega ≥ 95 % · SUS ≥ 70',
@@ -13,7 +13,7 @@
     {
       codigo: 'V2',
       nombre: 'Estructural',
-      estado: 'Etapas finales',
+      estado: 'Roadmap v2.0',
       activa: false,
       detalle: 'Piso por barómetro diferencial, registro manual de entrada/salida y sellado térmico Clase I y II.',
       meta: 'H4: piso correcto ≥ 90 %',
@@ -21,7 +21,7 @@
     {
       codigo: 'V3',
       nombre: 'Búsqueda RIT',
-      estado: 'Etapas finales',
+      estado: 'Roadmap v2.0',
       activa: false,
       detalle: 'Respondedor UWB en el wearable y receptor direccional de distancia y ángulo para el equipo RIT.',
       meta: 'H3: menor tiempo de búsqueda',

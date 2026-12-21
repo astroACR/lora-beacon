@@ -1,6 +1,7 @@
 <script lang="ts">
   // Sección 4 ("Hasta el gateway"): EsquemaMalla en formato amplio con 3 modos alternables o cíclicos
-  // (malla <= 3 saltos, repetidor en altura cruzando quebrada, mayday directo con ACK + respaldo)
+  // (solo la infraestructura retransmite (D98), repetidor en altura cruzando quebrada, mayday directo
+  // con confirmación + respaldo)
   // más leyenda de roles, enlace USB al computador del PM y parámetros mínimos de radio.
   import { onMount } from 'svelte';
   import EsquemaMalla, { type ModoMalla } from '../../lib/EsquemaMalla.svelte';
@@ -8,8 +9,8 @@
   const MODOS: { id: ModoMalla; titulo: string; detalle: string }[] = [
     {
       id: 'malla',
-      titulo: '1. Malla ≤ 3 saltos',
-      detalle: 'Cada nodo reenvía paquetes en el canal privado hasta alcanzar el puesto de mando.',
+      titulo: '1. La infraestructura retransmite',
+      detalle: 'Los wearables solo transmiten; repetidores y gateway reenvían por el canal privado hasta el puesto de mando.',
     },
     {
       id: 'repetidor',
@@ -18,8 +19,8 @@
     },
     {
       id: 'mayday',
-      titulo: '3. Mayday + ACK y respaldo',
-      detalle: 'Envío directo al gateway con confirmación de llegada (ACK) más difusión de respaldo.',
+      titulo: '3. Mayday + confirmación y respaldo',
+      detalle: 'Envío directo al gateway más difusión de respaldo; el servidor confirma y el equipo vibra.',
     },
   ];
 
@@ -76,7 +77,7 @@
     </div>
     <div class="radio-chips">
       <span>915 MHz · Región ANZ</span>
-      <span>MediumFast</span>
+      <span>ShortSlow</span>
       <span>Canal privado</span>
       <span>Sin internet</span>
     </div>

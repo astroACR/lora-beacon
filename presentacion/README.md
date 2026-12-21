@@ -33,8 +33,8 @@ Definidas en `src/lib/secciones.ts` (titular, puntos de proyección, tiempo, not
 |---|---|---|---|---|
 | 1 | La idea | 1:00 | Contraste "Hoy en terreno" vs "LoRa Beacon" y evolución V1 → V2 → V3 | `src/escenas/secciones/VisualIdea.svelte` |
 | 2 | El dispositivo | 1:15 | Diagrama técnico isométrico SVG con inclinación al mouse, rótulos de partes y pestañas Rev A / B / C | `src/escenas/secciones/VisualDispositivo.svelte` |
-| 3 | Cómo funciona | 1:15 | Beacon sobre mapa topográfico recorriendo 6 estados (`OK`, `Sin reporte`, `Inmóvil`, `Térmica`, `Mayday 2 s`, `Cancelado 5 s`) | `src/escenas/secciones/VisualFuncionamiento.svelte` |
-| 4 | Hasta el gateway | 1:15 | `EsquemaMalla` a pantalla completa con 3 modos (Malla ≤ 3 saltos, Repetidor en quebrada, Mayday + ACK y respaldo) + gateway USB | `src/escenas/secciones/VisualMalla.svelte` |
+| 3 | Cómo funciona | 1:15 | Beacon sobre mapa topográfico recorriendo 6 estados (`OK`, `Sin reporte`, `Inmóvil`, `Apagado térmico`, `Mayday 2 s`, `Cancelado 5 s`) | `src/escenas/secciones/VisualFuncionamiento.svelte` |
+| 4 | Hasta el gateway | 1:15 | `EsquemaMalla` a pantalla completa con 3 modos (La infraestructura retransmite, Repetidor en quebrada, Mayday + confirmación y respaldo) + gateway USB | `src/escenas/secciones/VisualMalla.svelte` |
 | 5 | El software | 2:00 | Detección de `http://localhost:8000/api/salud`: embebe la interfaz real con pantalla completa o cae a `AdelantoCI` actualizado (`D89–D93`, Compañía/Cuadrilla, `+N sin equipo`, `P7` operativa), más pie con capacidades clave | `src/escenas/secciones/VisualSoftware.svelte` |
 | 6 | Conversación | 0:45 | Pedido a Comandancia (`G0 · T0.2`, `T0.7`) y 5 puntos operativos a validar | `src/escenas/secciones/VisualConversacion.svelte` |
 

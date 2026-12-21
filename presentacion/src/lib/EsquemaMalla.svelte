@@ -7,8 +7,10 @@
   // El rojo queda reservado al mayday (D34).
   //
   // Modos:
-  //   - 'portada': propagación continua por inundación ≤ 3 saltos (uso en EscenaPortada).
-  //   - 'malla': latido normal en malla ≤ 3 saltos con etiqueta de salto (1, 2, 3) hacia el PM.
+  //   - 'portada': propagación continua (uso en EscenaPortada).
+  //   - 'malla': latido normal con etiqueta de salto hacia el PM.
+  // En ambos, solo repetidores y PM retransmiten: los wearables van en CLIENT_MUTE (D98), así que
+  // un bombero recibe paquetes de otros pero no los reenvía.
   //   - 'repetidor': barrera de quebrada que bloquea el enlace directo; el paquete sube al RF y llega al PM.
   //   - 'mayday': el bombero 7 emite mayday directo al PM con ACK de vuelta + difusión de respaldo (D28).
   import { onMount } from 'svelte';
@@ -42,7 +44,7 @@
     [0, 1], [0, 4], [0, 5], [1, 2], [1, 4], [1, 13], [1, 11], [2, 3], [2, 11], [2, 13], [3, 11], [3, 6],
     [4, 13], [4, 10], [4, 7], [5, 7], [10, 13], [10, 7], [10, 8], [13, 11], [11, 6], [11, 12], [11, 9], [12, 9],
   ];
-  const ORIGENES = [7, 6, 5, 8, 3, 0, 9];
+  const ORIGENES = [7, 6, 8, 3, 9]; // bomberos con un repetidor o el PM al alcance (D98)
   const LIMITE_SALTOS = 3;
   const PASO = 1400; // ms entre saltos
   const VUELO = 1200; // ms que tarda un paquete en recorrer un enlace
@@ -79,7 +81,7 @@
             envios.push({ de: u, a: v, inicio: h * PASO, duracion: VUELO, tipo: 'normal' });
             if (salto[v] === -1) {
               salto[v] = h + 1;
-              siguiente.push(v);
+              if (NODOS[v].rol !== 'bombero') siguiente.push(v); // D98: el wearable no retransmite
             }
           }
         }
@@ -107,21 +109,19 @@
     salto: NODOS.map((_, i) => {
       if (i === 7) return 0;
       if (i === 10 || i === 4 || i === 5) return 1;
-      if (i === 13 || i === 8 || i === 0) return 2;
-      if (i === 1 || i === 11) return 3;
+      if (i === 13 || i === 8) return 2;
       return -1;
     }),
     envios: [
       // Ruta directa prioritaria (7 -> 10 -> 13)
       { de: 7, a: 10, inicio: 150, duracion: 1050, tipo: 'mayday' },
       { de: 10, a: 13, inicio: 1300, duracion: 1050, tipo: 'mayday' },
-      // Difusión de respaldo (D28)
+      // Difusión de respaldo (D28): los wearables vecinos la oyen pero no la reenvían (D98);
+      // solo el repetidor 10 la retransmite.
       { de: 7, a: 4, inicio: 750, duracion: 1100, tipo: 'respaldo' },
       { de: 7, a: 5, inicio: 750, duracion: 1100, tipo: 'respaldo' },
-      { de: 4, a: 13, inicio: 2000, duracion: 1100, tipo: 'respaldo' },
-      { de: 4, a: 0, inicio: 2000, duracion: 1100, tipo: 'respaldo' },
       { de: 10, a: 8, inicio: 2000, duracion: 1100, tipo: 'respaldo' },
-      // ACK de confirmación extremo a extremo desde el gateway/PM de vuelta al bombero 7
+      // Confirmacion del servidor (D99, D111) desde el gateway/PM de vuelta al bombero 7
       { de: 13, a: 10, inicio: 3250, duracion: 950, tipo: 'ack' },
       { de: 10, a: 7, inicio: 4300, duracion: 950, tipo: 'ack' },
     ],
