@@ -3,7 +3,7 @@
   // botón le pide al simulador del servidor que "transmita" algo; el paquete entra a la misma cola que
   // la ingesta real y pasa por el motor de verdad. No son acciones de un operador: no llevan perfil
   // ni van a la bitácora (quedan en la tabla evento como cualquier paquete).
-  import { url } from '../api/cliente';
+  import { cabecerasToken, url } from '../api/cliente';
   import { servidor } from '../stores/servidor.svelte';
   import { avisar } from '../stores/toasts.svelte';
   import { bomberos, nodos, salud } from '../vista';
@@ -31,7 +31,7 @@
 
   async function sim(ruta: string, texto: string): Promise<void> {
     try {
-      const r = await fetch(url(`/api/demo/${ruta}`), { method: 'POST' });
+      const r = await fetch(url(`/api/demo/${ruta}`), { method: 'POST', headers: cabecerasToken() });
       if (!r.ok) {
         const d = (await r.json().catch(() => null))?.detail;
         avisar(`Simulador: ${d?.mensaje ?? `error ${r.status}`}`, 'warn');

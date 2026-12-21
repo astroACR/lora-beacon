@@ -1,7 +1,7 @@
 <script lang="ts">
   // D92: Onboarding e importación de Cuerpo de Bomberos desde archivo .xlsx formato tipo
   // con vista previa (dry-run), errores fila por fila y descarga de plantilla.
-  import { url } from '../api/cliente';
+  import { cabecerasToken, url, urlConToken } from '../api/cliente';
   import type { ResultadoImportarCuerpo } from '../api/tipos';
   import { cerrarModal } from '../stores/modal.svelte';
   import { recargarEstado, servidor } from '../stores/servidor.svelte';
@@ -41,6 +41,7 @@
         headers: {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'X-Perfil': perfilHeader,
+          ...cabecerasToken(),
         },
         body: buf,
       });
@@ -63,6 +64,7 @@
         headers: {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'X-Perfil': perfilHeader,
+          ...cabecerasToken(),
         },
         body: bytesArchivo,
       });
@@ -120,7 +122,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
       <a
-        href={url('/api/cuerpo/plantilla.xlsx')}
+        href={urlConToken('/api/cuerpo/plantilla.xlsx')}
         download="plantilla_cuerpo_bomberos.xlsx"
         class="h-10 px-3 rounded-lg text-xs font-semibold border border-fuerte bg-superficie-alt text-primario hover:border-accion inline-flex items-center gap-1.5"
         data-testid="descargar-plantilla-xlsx"
@@ -128,7 +130,7 @@
         ⬇ Descargar plantilla (.xlsx)
       </a>
       <a
-        href={url('/api/cuerpo/plantilla.xlsx?ejemplo=true')}
+        href={urlConToken('/api/cuerpo/plantilla.xlsx?ejemplo=true')}
         download="cbp_penaflor.xlsx"
         class="h-10 px-3 rounded-lg text-xs font-semibold border border-suave bg-superficie text-secundario hover:text-primario inline-flex items-center gap-1.5"
         data-testid="descargar-ejemplo-penaflor"

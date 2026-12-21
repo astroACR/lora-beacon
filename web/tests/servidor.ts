@@ -33,7 +33,8 @@ async function esperarListo(url: string): Promise<void> {
   const limite = Date.now() + ESPERA_ARRANQUE_MS;
   while (Date.now() < limite) {
     try {
-      if ((await fetch(`${url}/api/salud`)).ok) return;
+      // /api/version responde también con --lan, donde el resto de /api/* pide el token (D113).
+      if ((await fetch(`${url}/api/version`)).ok) return;
     } catch {
       // todavía no escucha
     }
@@ -50,6 +51,7 @@ export class ServidorDemo {
   constructor(
     readonly puerto: number,
     private readonly mapas = SIN_MAPAS,
+    private readonly lan = false,
   ) {
     this.url = `http://127.0.0.1:${puerto}`;
     this.bd = path.join(DATA, `demo-pw-${puerto}.db`);
@@ -58,6 +60,7 @@ export class ServidorDemo {
   async arrancar(): Promise<void> {
     // --no-sync: el entorno ya lo sincronizó el webServer de playwright.config.ts.
     const args = ['run', '--no-sync', '--offline', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
+    if (this.lan) args.push('--lan');
     this.proc = spawn('uv', args, { cwd: WEB, stdio: 'ignore', detached: process.platform !== 'win32' });
     await esperarListo(this.url);
   }

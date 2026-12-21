@@ -40,7 +40,7 @@ async function leer<T>(r: Response): Promise<T> {
   return cuerpo as T;
 }
 
-function cabecerasToken(): Record<string, string> {
+export function cabecerasToken(): Record<string, string> {
   const tok = plataforma.tokenPm();
   return tok ? { 'X-Token-PM': tok } : {};
 }

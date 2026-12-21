@@ -44,7 +44,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { Map as MapaLibre, type ErrorEvent as ErrorMapa } from 'maplibre-gl';
   import { untrack, type Snippet } from 'svelte';
-  import { url } from '../api/cliente';
+  import { urlConToken } from '../api/cliente';
   import { plataforma } from '../plataforma';
   import { cambiarVista, elegirZona, limitesZona, mapas, type VistaMapa, type ZonaMapa } from '../stores/mapas.svelte';
   import { sesion } from '../stores/sesion.svelte';
@@ -133,7 +133,8 @@
 
   function armarFuentes(z: ZonaMapa): FuentesEstilo {
     const pm = (u: string) => {
-      const abs = absoluta(url(u));
+      // Con --lan los mapas también piden el token (C-051); la URL lo lleva porque pmtiles no pone cabeceras.
+      const abs = absoluta(urlConToken(u));
       archivo(abs);
       return abs;
     };
