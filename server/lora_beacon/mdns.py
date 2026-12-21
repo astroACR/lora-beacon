@@ -46,7 +46,7 @@ def urls_lan_servidor(puerto: int) -> list[str]:
     return [f"http://{ip}:{puerto}" for ip in ips_lan_servidor()]
 
 
-def _host_local() -> str:
+def host_local() -> str:
     crudo = socket.gethostname() or "lorabeacon"
     limpio = re.sub(r"[^a-zA-Z0-9-]", "-", crudo).strip("-")
     return f"{limpio or 'lorabeacon'}.local."
@@ -101,7 +101,7 @@ class AnunciadorMDNS:
                 "version": self.version,
                 "ruta": "/api/version",
             },
-            server=_host_local(),
+            server=host_local(),
         )
 
     async def iniciar(self) -> bool:

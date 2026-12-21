@@ -26,6 +26,9 @@ maps/*.parcial
 
 # Secretos locales (clave del canal privado, etc.)
 *.local.*
+# Token del PM y candado del servidor junto a una BD fuera de data/ (C-017, D116)
+*.local
+*.servidor.lock
 .env
 
 # Pruebas de interfaz

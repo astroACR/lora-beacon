@@ -468,12 +468,14 @@ def _estados(f: Foto) -> dict[str, tuple[str, str]]:
     for b in f.bomberos:
         resumen = _resumen(b.calculado) + ("+t_zona" if b.alerta_t_zona else "")
         eq = b.dispositivo_id or "sin_equipo"
-        r[f"bombero:{b.bombero_id}:{eq}"] = (f"{b.nombre} ({eq})", resumen)
+        # C-022: la consola y los logs llevan el id, nunca el nombre del bombero.
+        r[f"bombero:{b.bombero_id}:{eq}"] = (f"bombero:{b.bombero_id} ({eq})", resumen)
     for c in f.cuadrillas:
         estado = "replegada" if c.desplegada_desde is None else "desplegada"
         r[f"cuadrilla:{c.cuadrilla.id}"] = (f"cuadrilla {c.cuadrilla.nombre}", estado + ("+rotar" if c.alerta_t_zona else ""))
     for v in f.alarmas:
-        quien = v.nombre or v.alarma.dispositivo_id or etiqueta_node_id(v.alarma.node_id)
+        quien = f"bombero:{v.bombero_id}" if v.bombero_id is not None else None
+        quien = quien or v.alarma.dispositivo_id or etiqueta_node_id(v.alarma.node_id)
         r[f"alarma:{v.alarma.id}"] = (f"mayday de {quien}", v.estado.value)
     for n in f.sin_enlazar:
         r[f"equipo:{n.dispositivo_id}"] = (f"{n.dispositivo_id} sin enlazar", _resumen(n.calculado))

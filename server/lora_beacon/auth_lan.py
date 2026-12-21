@@ -1,16 +1,21 @@
 """Autenticación cero-fricción por token de emparejamiento en red LAN (`D101`).
 
-- Desde la laptop del Puesto de Mando (`localhost`, `127.0.0.1`, `::1` o `TestClient`) el acceso
-  es directo sin token (`D14`).
-- Cuando el servidor corre con `--lan`, toda petición remota a `/api/*` (salvo `GET /api/version`,
-  que permite comprobar compatibilidad B4 sin filtrar el token) debe presentar `X-Token-PM` o el
-  parámetro `?token_pm=...` escaneado una sola vez desde el QR de `PanelRF` y guardado en la tablet.
-- El token se persiste en `data/token_pm.local` (ignorado por Git) para que la tablet reconecte
-  sola en terreno tras un reinicio sin re-escanear, y puede rotarse desde `PanelRF`.
+- Sin `--lan` el servidor solo escucha en el propio laptop y no pide token (`D14`).
+- Con `--lan`, toda petición a `/api/*` y a `/mapas/*` (salvo `GET /api/version`) debe presentar
+  `X-Token-PM` o `?token_pm=...`, **también desde el propio laptop** (`D113`): así una página de otro
+  equipo de la red abierta en ese navegador no puede operar la API. La interfaz del laptop recibe el
+  token sola en `GET /api/version`, que lo entrega solo a clientes locales y a orígenes permitidos;
+  la tablet lo toma una vez del QR de `PanelRF`.
+- El token se persiste junto a la base (`data/token_pm.local`, ignorado por git como `*.local`, con
+  permisos `0600`) para que la tablet reconecte sola tras un reinicio, y puede rotarse desde `PanelRF`:
+  rotarlo queda en la bitácora y corta los SSE abiertos con el token anterior (`C-051`).
 """
 
 from __future__ import annotations
 
+import logging
+import os
+import re
 import secrets
 from pathlib import Path
 
@@ -29,6 +34,33 @@ def es_cliente_local(host: str | None) -> bool:
     if norm.startswith("::ffff:"):
         norm = norm[7:]
     return norm in HOSTS_LOCALES
+
+
+def regex_origenes(host_local: str) -> str:
+    """Orígenes con CORS en modo `--lan` (`D101`, `C-016`): el propio laptop, la app de la tablet y el
+    nombre `.local` propio del servidor; nunca otro `*.local` ni otra IP de la red."""
+    propio = re.escape(host_local.rstrip(".").lower())
+    return rf"^(https?://(localhost|127\.0\.0\.1|\[::1\]|{propio})(:\d+)?|capacitor://localhost)$"
+
+
+class OcultarToken(logging.Filter):
+    """Quita el valor de `?token_pm=` de las líneas del log de acceso de uvicorn (`C-015`): el SSE, las
+    descargas y los mapas lo llevan en la URL porque el navegador no deja poner cabeceras ahí."""
+
+    _PATRON = re.compile(rf"({PARAM_TOKEN_PM}=)[^&\s\"]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._PATRON.sub(r"\1***", a) if isinstance(a, str) else a for a in record.args)
+        elif isinstance(record.msg, str):
+            record.msg = self._PATRON.sub(r"\1***", record.msg)
+        return True
+
+
+def instalar_filtro_log_acceso() -> None:
+    acceso = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, OcultarToken) for f in acceso.filters):
+        acceso.addFilter(OcultarToken())
 
 
 def token_desde_request(request: Request) -> str | None:
@@ -63,7 +95,11 @@ class GestorTokenPM:
         if self._ruta is None:
             return
         self._ruta.parent.mkdir(parents=True, exist_ok=True)
-        self._ruta.write_text(self._token + "\n", encoding="utf-8")
+        # Se crea con 0600 desde el inicio: nunca queda legible para otros usuarios (C-051).
+        fd = os.open(self._ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(self._token + "\n")
+        os.chmod(self._ruta, 0o600)
 
     @property
     def token(self) -> str:

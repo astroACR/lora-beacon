@@ -280,7 +280,9 @@ def test_d101_token_lan_persistente_y_rotacion(tmp_path: Path) -> None:
         assert datos_v["requiere_token_pm"] is True
         token = datos_v["token_pm"]
         assert token
-        assert c_local.get("/api/estado").status_code == 200
+        # D113: con --lan también el laptop presenta el token, que recibió en /api/version
+        assert c_local.get("/api/estado").status_code == 401
+        assert c_local.get("/api/estado", headers={"X-Token-PM": token}).status_code == 200
 
     # Cliente remoto en LAN con el mismo servidor / BD (el token persiste en token_pm.local)
     app = crear_app(p, ruta_bd=ruta_bd, lan=True)
@@ -302,7 +304,8 @@ def test_d101_token_lan_persistente_y_rotacion(tmp_path: Path) -> None:
 
     # Rotar desde local invalida el token antiguo para el cliente remoto
     with TestClient(app, client=("127.0.0.1", 50002)) as c_local2:
-        r_rot = c_local2.post("/api/token-pm/rotar", headers={"X-Perfil": "ci"})
+        assert c_local2.post("/api/token-pm/rotar", headers={"X-Perfil": "ci"}).status_code == 401
+        r_rot = c_local2.post("/api/token-pm/rotar", headers={"X-Perfil": "ci", "X-Token-PM": token})
         assert r_rot.status_code == 200
         token_nuevo = r_rot.json()["token_pm"]
         assert token_nuevo != token
@@ -324,7 +327,7 @@ async def test_d101_privacidad_export_anonimo_pareo_xlsx_y_purga(tmp_path: Path)
             )
             await padron.importar_csv_texto(
                 tx,
-                "numero_servicio,nombre,compania_id,rango,especialidades\n501,Camila Paredes,1,Bombero,GTO Forestal\n",
+                "numero_servicio,nombre,compania_id,rango,especialidades\n501,Voluntario 90,1,Bombero,GTO Forestal\n",
             )
             await personal.registrar_dispositivo(tx, "LB-50", TipoDispositivo.WEARABLE, _t(0), node_id=0xCC0050)
             inc_id = await incidentes.abrir(
@@ -344,13 +347,15 @@ async def test_d101_privacidad_export_anonimo_pareo_xlsx_y_purga(tmp_path: Path)
 
     # Exportar anonimizado
     pkg = tmp_path / "anon_pkg"
-    res = privacidad.exportar_anonimo(ruta_bd, pkg)
+    llave = tmp_path / "datos" / "llave_pareo.local.json"
+    res = privacidad.exportar_anonimo(ruta_bd, pkg, llave)
+    assert not any(p.name.startswith("llave") for p in pkg.iterdir())
     assert res["voluntarios"] == 1
     assert res["incidentes"] == 1
     # El paquete anónimo no contiene el nombre ni el número de servicio en claro
     for nombre_csv in ("incidentes.csv", "asignaciones.csv", "bitacora.csv", "alarmas.csv", "eventos_rf.csv"):
         contenido = (pkg / nombre_csv).read_text(encoding="utf-8-sig")
-        assert "Camila Paredes" not in contenido
+        assert "Voluntario 90" not in contenido
         assert "501" not in contenido
 
     # Parear con padrón .xlsx sintético del Cuerpo (generado en memoria con openpyxl)
@@ -365,13 +370,14 @@ async def test_d101_privacidad_export_anonimo_pareo_xlsx_y_purga(tmp_path: Path)
     ws_cia.append(["1", "Primera Compañía", "1ª Cía", "#1D4ED8", "", ""])
     ws_pad = wb["Padron"]
     ws_pad.delete_rows(2, ws_pad.max_row)
-    ws_pad.append([501, "Camila Paredes", "1", "Bombero", "", "GTO Forestal"])
+    ws_pad.append([501, "Voluntario 90", "1", "Bombero", "", "GTO Forestal"])
     wb.save(xlsx_path)
 
-    res_par = privacidad.parear_con_padron(pkg, xlsx_path)
+    res_par = privacidad.parear_con_padron(pkg, xlsx_path, ruta_llave=llave)
+    assert Path(res_par["salida"]).parent == llave.parent
     assert res_par["pareados"] == 1
     filas_pareo = list(csv.DictReader(Path(res_par["salida"]).open("r", encoding="utf-8-sig")))
-    assert filas_pareo[0]["nombre"] == "Camila Paredes"
+    assert filas_pareo[0]["nombre"] == "Voluntario 90"
     assert filas_pareo[0]["numero_servicio"] == "501"
 
     # Purgar incidentes anteriores a 30 días usando fecha futura

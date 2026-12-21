@@ -2281,7 +2281,7 @@
     "/api/token-pm/rotar": {
       "post": {
         "summary": "Rotar Token Pm",
-        "description": "Rota el token persistente LAN (solo perfil validado) devolviendo las URLs con token nuevo (`D101`).",
+        "description": "Rota el token persistente LAN (perfil validado y token vigente) devolviendo las URLs con token\nnuevo (`D101`). Queda en la bitácora, y los SSE abiertos con el token anterior se cortan (`C-051`).",
         "operationId": "rotar_token_pm_api_token_pm_rotar_post",
         "parameters": [
           {

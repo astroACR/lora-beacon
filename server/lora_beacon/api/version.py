@@ -6,14 +6,15 @@ operar, y la vista técnica RF de la laptop para dibujar el código QR offline c
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Header, Request
 
-from ..auth_lan import GestorTokenPM, es_cliente_local, token_desde_request
+from ..auth_lan import GestorTokenPM, es_cliente_local, regex_origenes, token_desde_request
 from ..mdns import CONTRATO_B4 as _CONTRATO_B4
-from ..mdns import VERSION_SERVIDOR, urls_lan_servidor
+from ..mdns import VERSION_SERVIDOR, host_local, urls_lan_servidor
 
 CONTRATO_B4 = _CONTRATO_B4
 
@@ -36,6 +37,16 @@ def _urls_con_token(urls: list[str], token: str | None) -> list[str]:
     return [f"{u}?{qs}" for u in urls]
 
 
+def _origen_permitido(request: Request) -> bool:
+    """D113: el token se entrega sin pedirlo solo a la interfaz servida por el propio servidor (sin
+    `Origin` o con un origen permitido), nunca a una página de otro equipo abierta en el laptop."""
+    origen = request.headers.get("origin")
+    if origen is None:
+        return True
+    propio = f"{request.url.scheme}://{request.headers.get('host', '')}"
+    return origen == propio or re.fullmatch(regex_origenes(host_local()), origen) is not None
+
+
 @router.get("/version")
 async def obtener_version(request: Request) -> dict[str, Any]:
     """Devuelve versión del servidor, contrato B4, URLs LAN y estado de emparejamiento (`D101`)."""
@@ -45,7 +56,8 @@ async def obtener_version(request: Request) -> dict[str, Any]:
     requiere = gestor is not None
     host_cli = request.client.host if request.client is not None else None
     autorizado = requiere and (
-        es_cliente_local(host_cli) or gestor.validar(token_desde_request(request))  # type: ignore[union-attr]
+        (es_cliente_local(host_cli) and _origen_permitido(request))
+        or gestor.validar(token_desde_request(request))  # type: ignore[union-attr]
     )
     resp: dict[str, Any] = {
         "servicio": "lora-beacon",
@@ -61,14 +73,26 @@ async def obtener_version(request: Request) -> dict[str, Any]:
 
 @router.post("/token-pm/rotar")
 async def rotar_token_pm(request: Request, x_perfil: str | None = Header(default=None, alias="X-Perfil")) -> dict[str, Any]:
-    """Rota el token persistente LAN (solo perfil validado) devolviendo las URLs con token nuevo (`D101`)."""
-    from .rutas import error, exigir_perfil
+    """Rota el token persistente LAN (perfil validado y token vigente) devolviendo las URLs con token
+    nuevo (`D101`). Queda en la bitácora, y los SSE abiertos con el token anterior se cortan (`C-051`)."""
+    from ..db import bitacora, incidentes
+    from .rutas import accion, error, exigir_perfil
 
-    exigir_perfil(x_perfil)
+    perfil = exigir_perfil(x_perfil)
     gestor: GestorTokenPM | None = getattr(request.app.state, "token_pm", None)
     if gestor is None:
         raise error(409, "lan_desactivado", "el servidor no está escuchando en modo --lan")
     nuevo = gestor.rotar()
+    ctx = getattr(request.app.state, "api", None)
+    if ctx is not None:
+
+        async def registrar(tx: Any, ts: Any) -> None:
+            inc = await incidentes.abierto(tx)
+            await bitacora.registrar(
+                tx, incidente_id=None if inc is None else inc.id, ts=ts, perfil=perfil, tipo="token_pm_rotado"
+            )
+
+        await accion(ctx, registrar)
     puerto = _puerto_servidor(request)
     urls = urls_lan_servidor(puerto)
     return {

@@ -12,7 +12,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import contextlib
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -25,6 +26,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from .. import config
+from ..auth_lan import token_desde_request
 from ..db import BaseDatos, ErrorDatos, alarmas, bitacora, clima, cuadrillas, cuerpo_xlsx, incidentes, padron, personal, posiciones
 from ..db import eventos as repo_eventos  # `eventos` es la ruta del SSE
 from ..db.clima import LecturaClima
@@ -253,16 +255,30 @@ def eventos(
             "pantallas_secundarias": ctx.difusor.pantallas_secundarias,
         }
 
+    flujo = ctx.difusor.flujo(
+        last_event_id or desde,
+        pulso_s=ctx.parametros.servidor.pulso_sse_s,
+        pulso=pulso,
+        pantalla=pantalla,
+    )
+    gestor = getattr(request.app.state, "token_pm", None)
+    if gestor is not None:
+        flujo = _mientras_token_vigente(flujo, gestor, token_desde_request(request))
     return StreamingResponse(
-        ctx.difusor.flujo(
-            last_event_id or desde,
-            pulso_s=ctx.parametros.servidor.pulso_sse_s,
-            pulso=pulso,
-            pantalla=pantalla,
-        ),
+        flujo,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def _mientras_token_vigente(flujo: AsyncIterator[str], gestor: Any, token: str | None) -> AsyncIterator[str]:
+    """Corta el SSE cuando se rota el token con que se abrió (C-051): el pulso llega cada pocos
+    segundos, así que el dispositivo desemparejado queda fuera en ese plazo."""
+    async with contextlib.aclosing(flujo):  # type: ignore[type-var]
+        async for texto in flujo:
+            if not gestor.validar(token):
+                return
+            yield texto
 
 
 @router.get("/bitacora")
@@ -1297,13 +1313,26 @@ async def importar_padron(
     x_perfil: XPerfil = None,
 ) -> dict[str, Any]:
     """Recarga el padrón offline desde CSV enviado o desde `config/padron_cbp.csv`."""
-    ctx, _perfil = contexto(request), exigir_perfil(x_perfil)
+    ctx, perfil = contexto(request), exigir_perfil(x_perfil)
     ruta_csv = config.RAIZ_REPO / "config" / "padron_cbp.csv"
 
-    async def importar_tx(tx: aiosqlite.Connection, _ts: datetime) -> int:
-        if cuerpo is not None and cuerpo.csv is not None:
-            return await padron.importar_csv_texto(tx, cuerpo.csv)
-        return await padron.sincronizar_csv(tx, ruta_csv)
+    async def importar_tx(tx: aiosqlite.Connection, ts: datetime) -> int:
+        enviado = cuerpo is not None and cuerpo.csv is not None
+        if enviado:
+            total = await padron.importar_csv_texto(tx, cuerpo.csv)  # type: ignore[union-attr,arg-type]
+        else:
+            total = await padron.sincronizar_csv(tx, ruta_csv)
+        inc = await incidentes.abierto(tx)
+        # C-021: una recarga de datos personales queda trazada con perfil y conteo.
+        await bitacora.registrar(
+            tx,
+            incidente_id=None if inc is None else inc.id,
+            ts=ts,
+            perfil=perfil,
+            tipo="padron_importado",
+            detalle={"origen": "csv_enviado" if enviado else "config", "voluntarios": total},
+        )
+        return total
 
     total = await accion(ctx, importar_tx)
     return {"importados": total, "seq": ctx.difusor.seq}

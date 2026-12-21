@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from lora_beacon import config
 from lora_beacon.api.difusion import Difusor
 from lora_beacon.main import crear_app
+from lora_beacon.mdns import host_local
 
 
 @pytest.mark.anyio
@@ -90,16 +91,26 @@ async def test_d89_flujo_sse_emite_pantallas_sin_tocar_seq():
 def test_d89_lan_cors_solo_origenes_locales(tmp_path):
     app_lan = crear_app(config.cargar(), tmp_path, lan=True)
     with TestClient(app_lan) as cliente:
-        r_ok = cliente.options(
-            "/api/cuadrillas",
-            headers={
-                "Origin": "http://192.168.1.25:8000",
-                "Access-Control-Request-Method": "PATCH",
-                "Access-Control-Request-Headers": "content-type,x-perfil",
-            },
-        )
-        assert r_ok.status_code == 200
-        assert r_ok.headers.get("access-control-allow-origin") == "http://192.168.1.25:8000"
+        # C-016: la tablet abre la interfaz desde el propio servidor (mismo origen) o desde la app
+        # (capacitor://localhost); otra IP o otro *.local de la red no recibe CORS.
+        propio = f"http://{host_local().rstrip('.').lower()}:8000"
+        for origen in (propio, "capacitor://localhost"):
+            r_ok = cliente.options(
+                "/api/cuadrillas",
+                headers={
+                    "Origin": origen,
+                    "Access-Control-Request-Method": "PATCH",
+                    "Access-Control-Request-Headers": "content-type,x-perfil,x-token-pm",
+                },
+            )
+            assert r_ok.status_code == 200
+            assert r_ok.headers.get("access-control-allow-origin") == origen
+        for origen in ("http://192.168.1.25:8000", "http://atacante.local"):
+            r_no = cliente.options(
+                "/api/cuadrillas",
+                headers={"Origin": origen, "Access-Control-Request-Method": "PATCH"},
+            )
+            assert "access-control-allow-origin" not in r_no.headers
 
         r_local = cliente.options(
             "/api/estado",

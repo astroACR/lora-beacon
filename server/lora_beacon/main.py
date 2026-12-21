@@ -35,7 +35,7 @@ from .api import demo as api_demo
 from .api import mapas, rutas
 from .api.difusion import Difusor, MonitorEnlace
 from .api.entidades import Serializador
-from .auth_lan import GestorTokenPM, es_cliente_local, token_desde_request
+from .auth_lan import GestorTokenPM, instalar_filtro_log_acceso, regex_origenes, token_desde_request
 from .engine.foto import Foto, Transicion, transiciones
 from .engine.motor import ParamsMotor
 from .ingest import escenario_maqueta as esc
@@ -44,12 +44,12 @@ from .ingest.modelo import EventoRadio
 from .ingest.procesador import LOTE_MAXIMO, Procesador
 from .ingest.serial_meshtastic import PUERTO_TCP_DEFECTO, AdaptadorMeshtastic
 from .ingest.simulador import Simulador
-from .mdns import AnunciadorMDNS
+from .mdns import AnunciadorMDNS, host_local
 
 log = logging.getLogger("lora_beacon")
 
 RUTA_INVENTARIO = config.RAIZ_REPO / "config" / "nodos" / "inventario.csv"
-CARPETA_CONFIG = config.RAIZ_REPO / "config"
+CARPETA_DATOS = config.RUTA_BD.parent
 
 # Con --recargar, uvicorn importa la app por nombre (fabrica) y no recibe argumentos.
 VARIABLE_DEMO = "LORA_BEACON_DEMO"
@@ -59,12 +59,6 @@ VARIABLE_SERIE = "LORA_BEACON_SERIE"
 VARIABLE_TCP = "LORA_BEACON_TCP"
 VARIABLE_INVENTARIO = "LORA_BEACON_INVENTARIO"
 VARIABLE_DATOS_SIMULADOS = "LORA_BEACON_DATOS_SIMULADOS"
-
-REGEX_ORIGEN_LAN = (
-    r"^(https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
-    r"172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|[a-zA-Z0-9._-]+\.local)(:\d+)?|"
-    r"capacitor://localhost)$"
-)
 
 MENSAJE_SIN_COMPILAR = (
     "La interfaz no está compilada. Ejecuta `npm run build` en web/ "
@@ -181,6 +175,13 @@ def crear_app(
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+        instalar_filtro_log_acceso()
+        candado = contextlib.ExitStack()
+        if ruta_bd is not None:
+            try:
+                candado.enter_context(privacidad.candado_servidor(Path(ruta_bd)))
+            except privacidad.ServidorEnUso:
+                log.warning("otro proceso tiene abierta la base %s", ruta_bd)
         app.state.bd = None if ruta_bd is None else await db.abrir(ruta_bd)
         app.state.procesador = app.state.fuente = app.state.api = app.state.anunciador = None
         app.state.cola = cola = asyncio.Queue[EventoRadio]()
@@ -197,9 +198,10 @@ def crear_app(
         try:
             if app.state.bd is not None:
                 if not demo:
-                    # D92: doble vía de ingesta — si existe un archivo .xlsx en config/ (no en ejemplos/), se sincroniza al arrancar.
+                    # D92 y D117: doble vía de ingesta. El .xlsx real del Cuerpo vive en data/ (ignorada
+                    # por git); si hay uno, se sincroniza al arrancar. config/ solo guarda ejemplos.
                     candidatos_xlsx = sorted(
-                        p for p in CARPETA_CONFIG.glob("*.xlsx") if p.is_file() and not p.name.startswith("~$")
+                        p for p in CARPETA_DATOS.glob("*.xlsx") if p.is_file() and not p.name.startswith("~$")
                     )
                     if candidatos_xlsx:
                         from .db import cuerpo_xlsx
@@ -303,6 +305,7 @@ def crear_app(
                     await t
             if app.state.bd is not None:
                 await app.state.bd.cerrar()
+            candado.close()
 
     app = FastAPI(title="LoRa Beacon", version="0.0.1", docs_url=None, redoc_url=None, lifespan=ciclo_de_vida)
     app.state.parametros = parametros
@@ -316,27 +319,27 @@ def crear_app(
         async def _guard_token_lan(request, call_next):  # type: ignore[no-untyped-def]
             gestor: GestorTokenPM | None = getattr(app.state, "token_pm", None)
             path = request.url.path
-            if gestor is not None and path.startswith("/api/") and request.method != "OPTIONS":
-                host_cli = request.client.host if request.client is not None else None
-                if not es_cliente_local(host_cli) and not (path == "/api/version" and request.method == "GET"):
-                    if not gestor.validar(token_desde_request(request)):
-                        return JSONResponse(
-                            status_code=401,
-                            content={
-                                "detail": {
-                                    "codigo": "token_pm_requerido",
-                                    "mensaje": (
-                                        "Empareja este dispositivo escaneando el código QR en la Vista Técnica RF "
-                                        "de la laptop del Puesto de Mando."
-                                    ),
-                                }
-                            },
-                        )
+            protegida = path.startswith(("/api/", "/mapas/")) and request.method != "OPTIONS"
+            # D113: con --lan también el propio laptop presenta el token (lo recibe en GET /api/version).
+            libre = path == "/api/version" and request.method == "GET"
+            if gestor is not None and protegida and not libre and not gestor.validar(token_desde_request(request)):
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "detail": {
+                            "codigo": "token_pm_requerido",
+                            "mensaje": (
+                                "Empareja este dispositivo escaneando el código QR en la Vista Técnica RF "
+                                "de la laptop del Puesto de Mando."
+                            ),
+                        }
+                    },
+                )
             return await call_next(request)
 
         app.add_middleware(
             CORSMiddleware,
-            allow_origin_regex=REGEX_ORIGEN_LAN,
+            allow_origin_regex=regex_origenes(host_local()),
             allow_methods=["*"],
             allow_headers=["*"],
         )
@@ -454,7 +457,16 @@ def cli() -> None:
         type=Path,
         default=None,
         metavar="DIR",
-        help="exporta CSVs anonimizados (VOL-001..N) y llave_pareo.local.json (Ley 21.719, D101)",
+        help="exporta CSVs anonimizados (VOL-001..N), sin texto libre, para compartir fuera del Cuerpo "
+        "(Ley 21.719, D101, D106); exige --llave",
+    )
+    parser.add_argument(
+        "--llave",
+        type=Path,
+        default=None,
+        metavar="JSON",
+        help="ruta de la llave de pareo VOL-xxx -> bombero, fuera de la carpeta del paquete "
+        "(por ejemplo data/llave_pareo.local.json); obligatoria con --exportar-anonimo y --parear-anonimo",
     )
     parser.add_argument(
         "--parear-anonimo",
@@ -475,7 +487,8 @@ def cli() -> None:
         type=int,
         default=None,
         metavar="DIAS",
-        help="elimina incidentes cerrados anteriores a N días y compacta SQLite (SIS-DAT-01, D101)",
+        help="elimina incidentes cerrados, y eventos y alarmas sin incidente, anteriores a N días y compacta "
+        "SQLite (SIS-DAT-01, D101, D116); con el servidor detenido",
     )
     args = parser.parse_args()
 
@@ -483,8 +496,13 @@ def cli() -> None:
 
     if args.exportar_anonimo is not None or args.parear_anonimo is not None or args.purgar_dias is not None:
         ruta_bd_cli = args.bd or config.RUTA_BD
+        if (args.exportar_anonimo is not None or args.parear_anonimo is not None) and args.llave is None:
+            parser.error("--exportar-anonimo y --parear-anonimo exigen --llave (ruta fuera del paquete, D106)")
         if args.exportar_anonimo is not None:
-            res_exp = privacidad.exportar_anonimo(ruta_bd_cli, args.exportar_anonimo)
+            try:
+                res_exp = privacidad.exportar_anonimo(ruta_bd_cli, args.exportar_anonimo, args.llave)
+            except ValueError as e:
+                parser.error(str(e))
             log.info(
                 "Exportación anónima lista en %s (%d voluntarios, %d eventos)",
                 args.exportar_anonimo,
@@ -494,7 +512,10 @@ def cli() -> None:
         if args.parear_anonimo is not None:
             if args.padron is None:
                 parser.error("--parear-anonimo requiere --padron XLSX")
-            res_par = privacidad.parear_con_padron(args.parear_anonimo, args.padron)
+            try:
+                res_par = privacidad.parear_con_padron(args.parear_anonimo, args.padron, ruta_llave=args.llave)
+            except ValueError as e:
+                parser.error(str(e))
             log.info(
                 "Pareo nominal generado en %s (%d pareados, %d sin padrón)",
                 res_par["salida"],
@@ -502,11 +523,15 @@ def cli() -> None:
                 res_par["sin_padron"],
             )
         if args.purgar_dias is not None:
-            res_pur = privacidad.purgar_antiguos(ruta_bd_cli, args.purgar_dias)
+            try:
+                res_pur = privacidad.purgar_antiguos(ruta_bd_cli, args.purgar_dias)
+            except privacidad.ServidorEnUso as e:
+                parser.error(str(e))
             log.info(
-                "Purga completada: %d incidentes y %d eventos eliminados",
+                "Purga completada: %d incidentes, %d eventos y %d alarmas sin incidente eliminados",
                 res_pur["incidentes_purgados"],
                 res_pur["eventos_purgados"],
+                res_pur["alarmas_sin_incidente_purgadas"],
             )
         return
 
