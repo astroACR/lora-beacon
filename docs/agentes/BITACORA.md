@@ -112,3 +112,19 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Pendiente / siguiente paso:** reescritura del historial (D115, Diego, con respaldo previo); luego P9c.
 **Preguntas para Diego:** ¿cambiamos también los nombres de la maqueta a ficticios? Es opcional.
 **Turno:** abierto, espera cierre de Diego
+
+## B-0006 · 2026-12-22 · claude-code (Opus 5.6)
+**Tarea:** limpieza de documentos obsoletos y presentación al día · **D##:** D127, D128 · **Commits:** `106b873`, `8f0f2be`, `3fa906f` y el de esta entrada
+**Objetivo:** sacar del repo los documentos vencidos sin perder su contexto y dejar `presentacion/` según el estado actual del proyecto.
+**Hecho:**
+- Diego cerró el turno de B-0005 (P9b) por escrito el 22-12 y dio el turno a esta sesión.
+- Borrados, pedidos por Diego por escrito (21-12): `docs/contexto-proyecto.md`, `docs/prompt-prototipo-ci.md` y `docs/prompt-firmware.md`. Lo que no estaba en el repo quedó antes en Notion, página "Contexto rescatado de documentos retirados del repo".
+- `docs/plan-firmware.md`: sección 12 nueva con los pendientes A–E que solo estaban en `prompt-firmware.md`.
+- `docs/handoff-ui.md` pasa a `docs/bitacora-ui.md`: registro de todos los cambios de la interfaz, con plantilla. Desde ahora, cada cambio visible en `web/` lleva una entrada ahí.
+- `presentacion/`: ShortSlow, wearables que no retransmiten, apagado térmico (marcado como diseñado, aún no implementado), batería Li-ion, roadmap v2.0. Cierra C-062.
+- Referencias corregidas en `AGENTS.md`, `README.md`, `docs/plan-prototipo-ci.md` y un comentario de `FirefighterRow.svelte`.
+**Verificación:** copia Linux: `presentacion` con `check` (105 archivos, 0 errores, 0 avisos) y `build` OK; láminas revisadas en Chrome. `git grep` sin referencias vivas a los archivos retirados. No se corrieron las pruebas del servidor ni de `web/`: ahí solo cambió un comentario.
+**Desviaciones:** la línea 446 del plan del prototipo sigue nombrando los archivos retirados porque es registro histórico. D128 descarta la reescritura del historial que pedía D115; el plan (P9b) y B-0005 todavía la mencionan como pendiente.
+**Pendiente / siguiente paso:** P9c (interfaz y APK). Derivados CAD (C-072) hasta tener el modelo final del nodo. El resto de la revisión de archivos obsoletos sigue sin aprobación.
+**Preguntas para Diego:** ninguna.
+**Turno:** abierto, espera cierre de Diego
