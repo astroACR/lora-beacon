@@ -91,21 +91,42 @@
   </div>
 
   <div class="flex items-center justify-end gap-1 shrink-0">
-    <div class="hidden xl:flex items-center gap-1 shrink-0" data-testid="contadores">
-      <span class="chip-barra bg-ok-fondo text-ok-texto border-ok/35" data-testid="contador-ok" title="Beacons RF en estado OK">{cuenta.ok} OK</span>
-      <span class="chip-barra bg-superficie-alt text-primario border-suave" data-testid="contador-alerta" title="Beacons RF en alerta">
-        {cuenta.alerta} en alerta
+    <!-- D119: contadores desde 800 px (tablet vertical); bajo 1280 px, compactos (ícono y número). Bajo 800 px no caben sin recortar el aviso de modo sombra. -->
+    <div class="hidden min-[800px]:flex items-center gap-1 shrink-0" data-testid="contadores">
+      <span
+        class="chip-barra bg-ok-fondo text-ok-texto border-ok/35"
+        data-testid="contador-ok"
+        title="Beacons RF en estado OK"
+        aria-label="{cuenta.ok} OK"
+      >
+        <span class="xl:hidden w-2 h-2 rounded-full bg-ok" aria-hidden="true"></span>{cuenta.ok}<span class="hidden xl:inline">&nbsp;OK</span>
+      </span>
+      <span
+        class="chip-barra bg-superficie-alt text-primario border-suave"
+        data-testid="contador-alerta"
+        title="Beacons RF en alerta"
+        aria-label="{cuenta.alerta} en alerta"
+      >
+        <svg class="xl:hidden w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 L9.5 9 H0.5 Z" fill="currentColor" /></svg>{cuenta.alerta}<span class="hidden xl:inline">&nbsp;en alerta</span>
       </span>
       {#if cuenta.mayday > 0}
-        <span class="chip-barra font-bold bg-mayday text-sobre-mayday border-mayday" data-testid="contador-mayday">{cuenta.mayday} mayday</span>
+        <span
+          class="chip-barra font-bold bg-mayday text-sobre-mayday border-mayday"
+          data-testid="contador-mayday"
+          title="Maydays abiertos"
+          aria-label="{cuenta.mayday} mayday"
+        >
+          <svg class="xl:hidden w-3 h-3 shrink-0" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5.5" fill="currentColor" opacity="0.35" /><path d="M6 2.5 V7 M6 8.6 V9.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>{cuenta.mayday}<span class="hidden xl:inline">&nbsp;mayday</span>
+        </span>
       {/if}
       {#if cuenta.sinEquipo > 0}
         <span
           class="chip-barra bg-superficie-alt text-secundario border-dashed border-fuerte/60"
           data-testid="contador-sin-equipo"
           title="Personal contabilizado sin wearable RF (dotación total: {cuenta.dotacionTotal})"
+          aria-label="{cuenta.sinEquipo} sin equipo, total {cuenta.dotacionTotal}"
         >
-          +{cuenta.sinEquipo} sin equipo · Total {cuenta.dotacionTotal}
+          +{cuenta.sinEquipo}<span class="hidden xl:inline">&nbsp;sin equipo · Total {cuenta.dotacionTotal}</span>
         </span>
       {/if}
     </div>

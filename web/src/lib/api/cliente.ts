@@ -57,3 +57,23 @@ export async function accion<T>(perfil: Perfil, metodo: 'POST' | 'PATCH' | 'PUT'
   });
   return leer<T>(r);
 }
+
+/** Sube un `.xlsx` crudo (importar el Cuerpo, D92) con perfil y token (C-040). Un 422 trae el análisis
+ *  con los errores de validación y se devuelve como resultado; cualquier otro error (sin token, sin
+ *  perfil) lanza ErrorApi con el mensaje del servidor. */
+export async function enviarXlsx<T>(perfil: Perfil, ruta: string, contenido: ArrayBuffer): Promise<T> {
+  const r = await fetch(url(ruta), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'X-Perfil': perfil,
+      ...cabecerasToken(),
+    },
+    body: contenido,
+  });
+  if (r.status === 422) {
+    const cuerpo = await r.clone().json().catch(() => null);
+    if (cuerpo && typeof cuerpo === 'object' && 'valido' in cuerpo) return cuerpo as T;
+  }
+  return leer<T>(r);
+}

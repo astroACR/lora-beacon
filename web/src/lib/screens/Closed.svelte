@@ -143,7 +143,8 @@
       if (filtrados.length > 1) {
         r.push({
           clave: `bombero:${bid}`,
-          estado: estadoDe.get(bid) ?? 'ok',
+          // C-058: un bombero sin estado en este cuadro no se pinta como OK.
+          estado: estadoDe.get(bid) ?? 'sin_dato',
           puntos: filtrados,
         });
       }

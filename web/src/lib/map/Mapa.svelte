@@ -22,7 +22,7 @@
 
   export interface Rastro {
     clave: string;
-    estado: EstadoBombero;
+    estado: EstadoBombero | 'sin_dato'; // sin_dato: la reproducción no tiene estado para ese instante (C-058)
     puntos: PuntoRastro[];
   }
 
@@ -452,10 +452,10 @@
   }
 
   // Color del rastro según el estado actual del bombero (como en la maqueta): mayday, alerta u OK.
-  function colorRastro(estado: EstadoBombero): string {
+  function colorRastro(estado: EstadoBombero | 'sin_dato'): string {
     if (estado === 'mayday' || estado === 'cancelado_bombero') return 'var(--color-estado-mayday-relleno)';
     if (estado === 'inmovil' || estado === 'termica' || estado === 'bateria_baja') return 'var(--color-estado-alerta-relleno)';
-    if (estado === 'sin_reporte') return 'var(--color-estado-sin-reporte-trazo)';
+    if (estado === 'sin_reporte' || estado === 'sin_dato') return 'var(--color-estado-sin-reporte-trazo)';
     return 'var(--color-estado-ok-relleno)';
   }
 

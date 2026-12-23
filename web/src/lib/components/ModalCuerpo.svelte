@@ -1,7 +1,7 @@
 <script lang="ts">
   // D92: Onboarding e importación de Cuerpo de Bomberos desde archivo .xlsx formato tipo
   // con vista previa (dry-run), errores fila por fila y descarga de plantilla.
-  import { cabecerasToken, url, urlConToken } from '../api/cliente';
+  import { enviarXlsx, urlConToken } from '../api/cliente';
   import type { ResultadoImportarCuerpo } from '../api/tipos';
   import { cerrarModal } from '../stores/modal.svelte';
   import { recargarEstado, servidor } from '../stores/servidor.svelte';
@@ -36,18 +36,9 @@
     analizando = true;
     errorRed = null;
     try {
-      const r = await fetch(url('/api/cuerpo/importar?dry_run=true'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'X-Perfil': perfilHeader,
-          ...cabecerasToken(),
-        },
-        body: buf,
-      });
-      const datos = (await r.json()) as ResultadoImportarCuerpo;
-      vistaPrevia = datos;
+      vistaPrevia = await enviarXlsx<ResultadoImportarCuerpo>(perfilHeader, '/api/cuerpo/importar?dry_run=true', buf);
     } catch (err) {
+      vistaPrevia = null;
       errorRed = err instanceof Error ? err.message : 'No se pudo analizar el archivo .xlsx';
     } finally {
       analizando = false;
@@ -59,17 +50,8 @@
     aplicando = true;
     errorRed = null;
     try {
-      const r = await fetch(url('/api/cuerpo/importar?dry_run=false'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'X-Perfil': perfilHeader,
-          ...cabecerasToken(),
-        },
-        body: bytesArchivo,
-      });
-      const datos = (await r.json()) as ResultadoImportarCuerpo;
-      if (!r.ok || !datos.valido) {
+      const datos = await enviarXlsx<ResultadoImportarCuerpo>(perfilHeader, '/api/cuerpo/importar?dry_run=false', bytesArchivo);
+      if (!datos.valido) {
         vistaPrevia = datos;
         avisar('El archivo tiene errores de validación.', 'danger');
         return;
