@@ -3,45 +3,10 @@
 // tras tocarlo. Se espía la Web Audio API del navegador: cada oscilador que arranca queda anotado
 // con su primera frecuencia (880 Hz mayday, 620 Hz cancelación, 660 Hz desbloqueo).
 
-import type { Page } from '@playwright/test';
-import { entrar, expect, test } from './servidor';
+import { entrar, espiarAudio, expect, sonidos, test } from './servidor';
 
 const MAYDAY_HZ = 880;
 const CANCELACION_HZ = 620;
-
-async function espiarAudio(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __sonidos: { f: number | null; t: number }[]; __ctx?: AudioContext };
-    w.__sonidos = [];
-    const Original = window.AudioContext;
-    window.AudioContext = class extends Original {
-      constructor(opciones?: AudioContextOptions) {
-        super(opciones);
-        w.__ctx = this;
-      }
-    };
-    const crear = Original.prototype.createOscillator;
-    Original.prototype.createOscillator = function (this: AudioContext) {
-      const osc = crear.call(this);
-      let f: number | null = null;
-      const fijar = osc.frequency.setValueAtTime.bind(osc.frequency);
-      osc.frequency.setValueAtTime = (v: number, t: number) => {
-        f ??= v;
-        return fijar(v, t);
-      };
-      const iniciar = osc.start.bind(osc);
-      osc.start = (cuando?: number) => {
-        w.__sonidos.push({ f, t: performance.now() });
-        return iniciar(cuando);
-      };
-      return osc;
-    };
-  });
-}
-
-function sonidos(page: Page, hz: number): Promise<number> {
-  return page.evaluate((hz) => (window as unknown as { __sonidos: { f: number }[] }).__sonidos.filter((s) => s.f === hz).length, hz);
-}
 
 test('test_sw_ui_09_d45_beep_tras_el_perfil_y_con_el_chip_tras_recargar', async ({ page, demo }) => {
   await espiarAudio(page);

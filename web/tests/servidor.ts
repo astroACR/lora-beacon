@@ -3,7 +3,8 @@
 // paralelo sin pisarse ni tocar data/demo.db. El servidor sin --demo lo levanta playwright.config.ts.
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,10 +13,14 @@ import { expect, type Page, test as base } from '@playwright/test';
 const WEB = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SERVER = path.resolve(WEB, '../server');
 const DATA = path.resolve(WEB, '../data');
+// C-059: lo que no tiene por qué estar en data/ (mapas sintéticos, carpeta sin mapas) va a una carpeta
+// temporal. Las BD del modo demo sí quedan en data/: el servidor solo acepta data/demo-<nombre>.db.
+export const TEMP_PW = path.join(tmpdir(), 'lora-beacon-pw');
+mkdirSync(TEMP_PW, { recursive: true });
 // Sin --mapas, el servidor usaría maps/ (los mapas reales de la máquina, si hay): las pruebas usan una
 // carpeta que no existe, así el mapa queda en la grilla UTM salvo en las pruebas de P6, que piden la
 // suya (mapa sintético de scripts/mapa_sintetico.py).
-export const SIN_MAPAS = path.join(DATA, 'sin-mapas');
+export const SIN_MAPAS = path.join(TEMP_PW, 'sin-mapas');
 const ESPERA_ARRANQUE_MS = 60_000;
 
 export async function puertoLibre(): Promise<number> {
@@ -52,14 +57,16 @@ export class ServidorDemo {
     readonly puerto: number,
     private readonly mapas = SIN_MAPAS,
     private readonly lan = false,
+    private readonly conDemo = true,
   ) {
     this.url = `http://127.0.0.1:${puerto}`;
-    this.bd = path.join(DATA, `demo-pw-${puerto}.db`);
+    // Sin --demo la BD puede ir a la carpeta temporal (C-059); el modo demo solo acepta data/demo-*.db.
+    this.bd = conDemo ? path.join(DATA, `demo-pw-${puerto}.db`) : path.join(TEMP_PW, `real-pw-${puerto}.db`);
   }
 
   async arrancar(): Promise<void> {
     // --no-sync: el entorno ya lo sincronizó el webServer de playwright.config.ts.
-    const args = ['run', '--no-sync', '--offline', '--project', SERVER, 'lora-beacon', '--demo', '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
+    const args = ['run', '--no-sync', '--offline', '--project', SERVER, 'lora-beacon', ...(this.conDemo ? ['--demo'] : []), '--bd', this.bd, '--puerto', String(this.puerto), '--mapas', this.mapas];
     if (this.lan) args.push('--lan');
     this.proc = spawn('uv', args, { cwd: WEB, stdio: 'ignore', detached: process.platform !== 'win32' });
     await esperarListo(this.url);
@@ -97,7 +104,7 @@ export class ServidorDemo {
   async limpiar(): Promise<void> {
     for (let intento = 0; intento < 20; intento++) {
       try {
-        for (const sufijo of ['', '-wal', '-shm']) rmSync(this.bd + sufijo, { force: true });
+        for (const sufijo of ['', '-wal', '-shm', '.servidor.lock']) rmSync(this.bd + sufijo, { force: true });
         return;
       } catch {
         await new Promise((r) => setTimeout(r, 250));
@@ -165,4 +172,40 @@ export async function entrar(page: Page, url: string, perfil = 'ci'): Promise<vo
   const boton = page.getByTestId(`perfil-${perfil}`);
   await expect(boton).toBeEnabled();
   await boton.click();
+}
+
+/** Espía la Web Audio API: cada oscilador que arranca queda anotado con su primera frecuencia
+ *  (880 Hz mayday, 620 Hz cancelación, 660 Hz desbloqueo). */
+export async function espiarAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __sonidos: { f: number | null; t: number }[]; __ctx?: AudioContext };
+    w.__sonidos = [];
+    const Original = window.AudioContext;
+    window.AudioContext = class extends Original {
+      constructor(opciones?: AudioContextOptions) {
+        super(opciones);
+        w.__ctx = this;
+      }
+    };
+    const crear = Original.prototype.createOscillator;
+    Original.prototype.createOscillator = function (this: AudioContext) {
+      const osc = crear.call(this);
+      let f: number | null = null;
+      const fijar = osc.frequency.setValueAtTime.bind(osc.frequency);
+      osc.frequency.setValueAtTime = (v: number, t: number) => {
+        f ??= v;
+        return fijar(v, t);
+      };
+      const iniciar = osc.start.bind(osc);
+      osc.start = (cuando?: number) => {
+        w.__sonidos.push({ f, t: performance.now() });
+        return iniciar(cuando);
+      };
+      return osc;
+    };
+  });
+}
+
+export function sonidos(page: Page, hz: number): Promise<number> {
+  return page.evaluate((hz) => (window as unknown as { __sonidos: { f: number }[] }).__sonidos.filter((s) => s.f === hz).length, hz);
 }

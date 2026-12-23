@@ -11,14 +11,14 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { entrar, expect, puertoLibre, ServidorDemo, test as base } from './servidor';
+import { entrar, expect, puertoLibre, ServidorDemo, TEMP_PW, test as base } from './servidor';
 
 const WEB = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const test = base.extend<{ demoConMapa: ServidorDemo }>({
   demoConMapa: async ({}, usar) => {
     const puerto = await puertoLibre();
-    const carpeta = path.resolve(WEB, `../data/mapas-pw-${puerto}`);
+    const carpeta = path.join(TEMP_PW, `mapas-pw-${puerto}`);
     const r = spawnSync('uv', ['run', '--no-sync', '--project', '../server', 'python', '../scripts/mapa_sintetico.py', '--salida', carpeta], {
       cwd: WEB,
       encoding: 'utf-8',
@@ -29,7 +29,7 @@ const test = base.extend<{ demoConMapa: ServidorDemo }>({
     await usar(s);
     await s.detener();
     await s.limpiar();
-    rmSync(carpeta, { recursive: true, force: true });
+    rmSync(carpeta, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
   },
 });
 

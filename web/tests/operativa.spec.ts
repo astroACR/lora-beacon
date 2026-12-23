@@ -84,6 +84,9 @@ test('test_sis_seg_01_a2_modo_sombra_visible_en_cualquier_ancho', async ({ page,
       return topEl === el || (topEl !== null && el.contains(topEl));
     });
     expect(golpeado, `modo-sombra ocluido en ${ancho}x${alto}`).toBe(true);
+    // D119: los contadores compactos no pueden recortar el aviso (el contenedor no se desborda).
+    const recortado = await aviso.evaluate((el) => el.parentElement!.scrollWidth > el.parentElement!.clientWidth);
+    expect(recortado, `modo-sombra recortado en ${ancho}x${alto}`).toBe(false);
   }
 });
 
