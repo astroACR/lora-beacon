@@ -290,6 +290,9 @@ def test_sis_dat_02_sw_dat_03_a13_d49_d58_d59_cierre_y_exportaciones(env):
         assert resp.status_code == 200, fmt
         filas = _leer_csv_bom(resp.content)
         assert len(filas) >= 3, fmt
+        # D107: las cuatro llevan la marca de modo sombra en la cabecera del incidente.
+        cab = next(f for f in filas if "Incidente" in f)
+        assert cab[cab.index("Modo sombra") + 1] in ("Sí", "No"), fmt
 
     sci211 = _leer_csv_bom(c.get("/api/export/sci211.csv").content)
     assert "PROVISORIO" in sci211[0][0]

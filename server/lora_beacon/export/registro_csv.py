@@ -35,6 +35,8 @@ async def exportar_registro(c: aiosqlite.Connection, inc: Incidente, p: Parametr
             hora_local(inc.inicio),
             "Fin",
             hora_local(inc.fin),
+            "Modo sombra",  # D107: la marca va en las cuatro exportaciones
+            "Sí" if inc.modo_sombra else "No",
         ],
         [
             "ID evento",

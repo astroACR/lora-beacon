@@ -26,6 +26,8 @@ async def exportar_despliegues(c: aiosqlite.Connection, inc: Incidente, _p: Para
             hora_local(inc.inicio),
             "Fin",
             hora_local(inc.fin),
+            "Modo sombra",  # D107: la marca va en las cuatro exportaciones
+            "Sí" if inc.modo_sombra else "No",
         ],
         [
             "ID despliegue",

@@ -72,7 +72,8 @@ class Difusor:
         self.ahora: datetime | None = None
         self._entidades: dict[str, Entidad] = {}
         self._historial: deque[Mensaje] = deque(maxlen=historial)
-        self._suscripciones: set[Suscripcion] = set()
+        # Ordenadas por llegada (un dict conserva el orden de inserción): el tope desaloja la más antigua (C-023).
+        self._suscripciones: dict[Suscripcion, None] = {}
 
     def _id(self, seq: int) -> str:
         return f"{self.instancia}:{seq}"
@@ -101,7 +102,7 @@ class Difusor:
                 s.cola.put_nowait(m)
             except asyncio.QueueFull:
                 s.desbordada = True
-                self._suscripciones.discard(s)
+                self._suscripciones.pop(s, None)
 
     def _emitir_pantallas(self) -> None:
         self._difundir(
@@ -140,18 +141,21 @@ class Difusor:
     def suscribir(self, pantalla: str | None = "principal") -> Suscripcion:
         antes = self.pantallas_secundarias
         if len(self._suscripciones) >= MAX_SUSCRIPCIONES:
-            mas_vieja = next(iter(self._suscripciones))
+            # C-023: sale la secundaria más antigua; una principal (Pantalla 1, la que suena con el
+            # mayday) solo si ya no queda ninguna secundaria.
+            secundarias = (x for x in self._suscripciones if x.pantalla == "secundaria")
+            mas_vieja = next(secundarias, None) or next(iter(self._suscripciones))
             mas_vieja.desbordada = True
-            self._suscripciones.discard(mas_vieja)
+            self._suscripciones.pop(mas_vieja, None)
         s = Suscripcion(pantalla=normalizar_pantalla(pantalla))
-        self._suscripciones.add(s)
+        self._suscripciones[s] = None
         if self.pantallas_secundarias != antes:
             self._emitir_pantallas()
         return s
 
     def desuscribir(self, s: Suscripcion) -> None:
         antes = self.pantallas_secundarias
-        self._suscripciones.discard(s)
+        self._suscripciones.pop(s, None)
         if self.pantallas_secundarias != antes:
             self._emitir_pantallas()
 

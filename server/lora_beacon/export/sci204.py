@@ -119,6 +119,8 @@ async def exportar_sci204(c: aiosqlite.Connection, inc: Incidente, _p: Parametro
             hora_local(inc.inicio),
             "Fin",
             hora_local(inc.fin),
+            "Modo sombra",  # D107: la marca va en las cuatro exportaciones
+            "Sí" if inc.modo_sombra else "No",
         ],
         [
             "Cuadrilla",

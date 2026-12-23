@@ -215,3 +215,20 @@ async def test_la_foto_no_cambia_solo_por_el_paso_del_tiempo(bd):
         reloj.avanzar(1)
         pr.evaluar()
     assert pub.difusor.seq == seq
+
+
+def test_c023_el_tope_desaloja_la_secundaria_mas_antigua_y_la_principal_al_final(monkeypatch):
+    from lora_beacon.api import difusion as dif
+
+    monkeypatch.setattr(dif, "MAX_SUSCRIPCIONES", 3)
+    d = dif.Difusor()
+    p1 = d.suscribir("principal")
+    s1 = d.suscribir("secundaria")
+    s2 = d.suscribir("secundaria")
+    d.suscribir("principal")  # tope: sale la secundaria más antigua, no la Pantalla 1
+    assert s1.desbordada and not p1.desbordada and not s2.desbordada
+    d.suscribir("principal")
+    assert s2.desbordada and not p1.desbordada
+    d.suscribir("principal")  # sin secundarias: sale la principal más antigua
+    assert p1.desbordada
+    assert d.clientes == 3
