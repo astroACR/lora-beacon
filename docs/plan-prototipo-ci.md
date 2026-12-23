@@ -214,7 +214,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   - C-051: rotar el token va a la bitácora y cierra los SSE abiertos; `/mapas/` dentro de la guardia.
   *Acepta:* prueba con un nombre en un desenlace: no aparece en el paquete anónimo y la llave está en otra ruta; desde `127.0.0.1` con `--lan` y sin token, `POST /api/token-pm/rotar` responde 401; el log de acceso no contiene el token; `git grep` no encuentra apellidos del padrón de ejemplo en el árbol actual; `purgar` elimina un evento sin incidente anterior al corte.
 
-- [ ] **P9c. Interfaz y APK (D107, D119).**
+- [x] **P9c. Interfaz y APK (D107, D119).**
   - C-012 / D107: marca de modo sombra en SCI 204, registro CSV y despliegues CSV (hoy solo SCI 211).
   - C-043 / D119: contadores siempre visibles; versión compacta bajo 1280 px.
   - C-040: importar y descargar el `.xlsx` pasan por `cliente.ts` y `urlConToken`; se revisa `r.ok`.
@@ -885,3 +885,9 @@ Ver.
   - Con `--lan`, CORS queda en localhost, `capacitor://localhost` y el `.local` propio. La tablet que abre la interfaz desde el navegador usa el mismo origen del servidor, así que no necesita CORS.
   - `/api/version` entrega el token sin pedirlo solo a clientes locales sin `Origin` o con un origen permitido (`D113`).
   - D115: los nombres del padrón de ejemplo pasan a "Voluntario 01…24" en el CSV, el `.xlsx`, `cuerpo_xlsx.py` y las pruebas. El escenario de la maqueta (`escenario_maqueta.py`, "P. Rojas", "J. Soto"…) no se tocó: sus nombres son de la maqueta, aunque algunos apellidos coinciden con los del padrón. La reescritura del historial sigue pendiente (la hace Diego).
+
+- **P9c (22-12-2026, B-0007):**
+  - D119: los contadores se ven desde 800 px (tablet vertical), compactos bajo 1280 px. Bajo 800 px no caben junto al aviso de modo sombra sin recortarlo, y el aviso manda (A2).
+  - C-023: si solo quedan Pantallas 1 conectadas al llegar al tope, sale la más antigua; nunca queda una conexión nueva sin atender.
+  - C-041: `@capacitor/cli` 9 pide Node ≥ 24; el CI usa Node 22 (no corre el CLI). `npm audit` sigue con 5 altas por `plist` (solo iOS, desarrollo). `cap sync` agregó `network_security_config.xml`; gradle y `assembleRelease` no se probaron aquí.
+  - C-059: las BD de la demo y del simulador siguen en `data/`; solo las de Playwright van a la carpeta temporal.

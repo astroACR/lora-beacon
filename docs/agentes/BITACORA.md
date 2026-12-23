@@ -110,8 +110,8 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Verificación:** copia Linux del working tree, `TZ=America/Santiago`: servidor 428 passed, 1 skipped (11 pruebas nuevas en `test_p9b_privacidad_lan.py`); web `check` sin errores, `build` OK, Playwright 52/52 más `lan.spec.ts` nueva (laptop con `--lan`). Servidor real con `--lan`: el log de acceso muestra `token_pm=***`.
 **Desviaciones:** los nombres del escenario de la maqueta (`escenario_maqueta.py` y sus pruebas: "P. Rojas", "J. Soto"…) no se cambiaron; algunos apellidos coinciden con los del padrón de ejemplo, así que un `git grep` por apellido todavía los encuentra. La reescritura del historial (D115) sigue pendiente y la hace Diego. Pruebas no corridas en el Windows de Diego.
 **Pendiente / siguiente paso:** reescritura del historial (D115, Diego, con respaldo previo); luego P9c.
-**Preguntas para Diego:** ¿cambiamos también los nombres de la maqueta a ficticios? Es opcional.
-**Turno:** abierto, espera cierre de Diego
+**Preguntas para Diego:** ¿cambiamos también los nombres de la maqueta a ficticios? R: No hay nombres reales en la maqueta.
+**Turno:** Cerrado
 
 ## B-0006 · 2026-12-22 · claude-code (Opus 5.6)
 **Tarea:** limpieza de documentos obsoletos y presentación al día · **D##:** D127, D128 · **Commits:** `106b873`, `8f0f2be`, `3fa906f` y el de esta entrada
@@ -126,5 +126,24 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Verificación:** copia Linux: `presentacion` con `check` (105 archivos, 0 errores, 0 avisos) y `build` OK; láminas revisadas en Chrome. `git grep` sin referencias vivas a los archivos retirados. No se corrieron las pruebas del servidor ni de `web/`: ahí solo cambió un comentario.
 **Desviaciones:** la línea 446 del plan del prototipo sigue nombrando los archivos retirados porque es registro histórico. D128 descarta la reescritura del historial que pedía D115; el plan (P9b) y B-0005 todavía la mencionan como pendiente.
 **Pendiente / siguiente paso:** P9c (interfaz y APK). Derivados CAD (C-072) hasta tener el modelo final del nodo. El resto de la revisión de archivos obsoletos sigue sin aprobación.
+**Preguntas para Diego:** ninguna.
+**Turno:** Cerrado.
+
+## B-0007 · 2026-12-22 · claude-code (Opus 5.5)
+**Tarea:** P9c, interfaz y APK · **D##:** D107, D119, D120 · **Commits:** los cinco de esta entrada (server, web, Capacitor, pruebas, docs)
+**Objetivo:** cerrar los hallazgos de interfaz y APK de la conciliación: marca de modo sombra en todas las exportaciones, contadores en la tablet, importación del `.xlsx` robusta y pruebas que no ensucian `data/`.
+**Hecho:**
+- Diego cerró el turno de B-0006 el 22-12 y dio el turno a esta sesión.
+- C-012 y D107: SCI 204, registro CSV y despliegues CSV llevan "Modo sombra: Sí/No" en la fila del incidente, como SCI 211.
+- C-043 y D119: los contadores (OK, alerta, mayday, sin equipo) se ven desde 800 px, compactos (ícono y número) bajo 1280 px. Bajo 800 px siguen ocultos: no caben sin recortar el aviso de modo sombra.
+- C-040: importar el `.xlsx` del Cuerpo pasa por `enviarXlsx` en `cliente.ts`: revisa la respuesta y muestra el mensaje del servidor (por ejemplo, el token vencido).
+- C-023: al llegar al tope de conexiones SSE sale la secundaria más antigua; una principal solo si no queda ninguna secundaria.
+- C-041: `@capacitor/cli` 9.2 (arregla la alerta de `tar`); `npx cap sync android` sin errores. Agrega `network_security_config.xml` (HTTP en la LAN).
+- C-058: la reproducción del cierre muestra "sin dato" (trazo gris) para un bombero sin estado, en vez de OK.
+- C-059: Playwright escribe BD y mapas en la carpeta temporal del sistema; `sembrar_equipos.py` acepta esa carpeta.
+- C-042: `p9c.spec.ts` con cuatro pruebas (contadores a 800×1280, mayday en las dos pantallas, `.xlsx` desde un cliente no local con y sin token, incidente con modo sombra apagado y sus cuatro CSV).
+**Verificación:** copia Linux, `TZ=America/Santiago`: servidor 429 passed, 1 skipped (prueba nueva de C-023 y aserción de D107 en las cuatro exportaciones); web `check` sin errores, `build` OK, Playwright 57/57; `data/` queda solo con `README.md` tras la suite.
+**Desviaciones:** el CLI de Capacitor 9 pide Node 24; el CI usa Node 22, pero no corre el CLI. `npm audit` sigue con 5 altas por `plist` (solo iOS, solo desarrollo). Gradle y `assembleRelease` no se probaron (sin SDK de Android). Pruebas no corridas en el Windows de Diego.
+**Pendiente / siguiente paso:** Diego prueba `npx cap sync android` y `assembleRelease` con Node ≥ 24. Luego P9d.
 **Preguntas para Diego:** ninguna.
 **Turno:** abierto, espera cierre de Diego

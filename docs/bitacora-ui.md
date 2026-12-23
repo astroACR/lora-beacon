@@ -44,6 +44,12 @@ Las decisiones de interfaz del 27-11 al 09-12-2026 están en **Antecedentes**, m
 - Por qué: `D127`.
 - Pendientes de interfaz ya decididos y aún no implementados (fase P9): apagado térmico en lugar de la alerta térmica (`D118`, `D125`, `D126`), contadores visibles en todos los anchos (`D119`), marca de modo sombra en todas las exportaciones (`D107`).
 
+### 2026-12-22 · Contadores en la tablet, errores del .xlsx y "sin dato" en la reproducción
+- Qué cambió en pantalla: los contadores de la barra (OK, alerta, mayday, sin equipo) se ven desde 800 px; bajo 1280 px van compactos (punto, triángulo o signo y el número; sin equipo como `+N`). Bajo 800 px siguen ocultos para no recortar el aviso de modo sombra. Importar el `.xlsx` del Cuerpo muestra el mensaje del servidor cuando falla (por ejemplo, "Empareja este dispositivo" con el token vencido). La reproducción del cierre dibuja en gris ("sin dato") a un bombero sin estado, en vez de verde.
+- Por qué: `D119` · C-043, C-040, C-058 (fase P9c).
+- Archivos: `web/src/lib/components/TopBar.svelte`, `web/src/lib/components/ModalCuerpo.svelte`, `web/src/lib/api/cliente.ts`, `web/src/lib/screens/Closed.svelte`, `web/src/lib/map/Mapa.svelte`.
+- Commit `feat(web)` de P9c · B-0007 · claude-code.
+
 ## Antecedentes: traspaso de diseño (27-11 al 09-12-2026)
 
 Texto del traspaso original, sin cambios salvo el nivel de los títulos. Escrito para un chat de diseño aparte, con estado al 09-12-2026. Algunas cosas ya cambiaron: la alerta térmica (`D118`, `D125`, `D126`) y la maqueta `artifacts/`, que se borró el 02-12.
