@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ícono por forma, nunca solo por color (U2): círculo (OK), triángulo (inmóvil), rombo (térmica),
+  // Ícono por forma, nunca solo por color (U2): círculo (OK), triángulo (inmóvil), rombo (apagado por calor, D126),
   // círculo punteado (sin reporte), anillo ámbar (batería baja), punto rojo con halo (mayday),
   // círculo rojo punteado (cancelado por bombero) y "?" (nodo no identificado, A25).
   import type { EstadoBombero } from '../api/tipos';
@@ -13,7 +13,7 @@
     ok: 'OK',
     sin_reporte: 'Sin reporte',
     inmovil: 'Inmóvil',
-    termica: 'Térmica',
+    apagado_termico: 'Equipo apagado por calor — controlar por radio',
     bateria_baja: 'Batería baja',
     mayday: 'Mayday',
     cancelado_bombero: 'Cancelado por bombero',
@@ -29,7 +29,7 @@
     <span class="block w-3 h-3 rounded-full border-2 border-dashed border-sin-reporte"></span>
   {:else if estado === 'inmovil'}
     <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 15,14 1,14" fill="var(--color-estado-alerta-relleno)" /></svg>
-  {:else if estado === 'termica'}
+  {:else if estado === 'apagado_termico'}
     <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="3" y="3" width="10" height="10" transform="rotate(45 8 8)" fill="var(--color-estado-alerta-relleno)" />
     </svg>

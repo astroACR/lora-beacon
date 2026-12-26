@@ -6,10 +6,9 @@
   interface Props {
     estado: EstadoBombero | 'no_identificado';
     bat?: number | null;
-    temp?: number | null;
     secundaria?: boolean; // condición secundaria (insignia extra de D43)
   }
-  let { estado, bat = null, temp = null, secundaria = false }: Props = $props();
+  let { estado, bat = null, secundaria = false }: Props = $props();
 
   const texto = $derived.by(() => {
     switch (estado) {
@@ -17,8 +16,8 @@
         return 'Sin reporte';
       case 'inmovil':
         return 'Inmóvil';
-      case 'termica':
-        return temp === null ? 'Térmica' : `Térmica ${Math.round(temp)}°C`;
+      case 'apagado_termico':
+        return 'Apagado por calor';
       case 'bateria_baja':
         return bat === null ? 'Batería baja' : `Batería baja (${bat}%)`;
       case 'mayday':
@@ -41,7 +40,7 @@
       case 'sin_equipo':
         return 'bg-superficie-alt text-sin-reporte-texto border border-suave';
       case 'inmovil':
-      case 'termica':
+      case 'apagado_termico':
       case 'bateria_baja':
         return 'bg-alerta-fondo text-alerta-texto border border-alerta';
       case 'mayday':

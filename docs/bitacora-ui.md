@@ -50,6 +50,12 @@ Las decisiones de interfaz del 27-11 al 09-12-2026 están en **Antecedentes**, m
 - Archivos: `web/src/lib/components/TopBar.svelte`, `web/src/lib/components/ModalCuerpo.svelte`, `web/src/lib/api/cliente.ts`, `web/src/lib/screens/Closed.svelte`, `web/src/lib/map/Mapa.svelte`.
 - Commit `feat(web)` de P9c · B-0007 · claude-code.
 
+### 2026-12-26 · "Apagado por calor" reemplaza a la alerta térmica
+- Qué cambió en pantalla: el estado "Térmica" pasa a "Apagado por calor" (insignia ámbar; el rombo del mapa y de la lista dice "Equipo apagado por calor — controlar por radio") y sigue contando como "en alerta". Sale la columna "Temp" de la Vista RF y la temperatura de la tarjeta de inspección. En la barra del simulador, "Térmica" y "Se enfría" pasan a "Apagado por calor" y "Vuelve a encender".
+- Por qué: D125 (la temperatura no viaja por radio) · D126 (apagado térmico en la prioridad de estados) · D118
+- Archivos: web/src/lib/components/{StatusBadge,StatusIcon,PanelRF,TarjetaInspeccion,FirefighterRow,PanelPersonal,ModalLateNode,BarraSimulador}.svelte, web/src/lib/map/Mapa.svelte, web/src/lib/vista.ts, web/src/lib/api/tipos.ts
+- Commit feat(server,web) del 26-12 · B-0009 · claude-code
+
 ## Antecedentes: traspaso de diseño (27-11 al 09-12-2026)
 
 Texto del traspaso original, sin cambios salvo el nivel de los títulos. Escrito para un chat de diseño aparte, con estado al 09-12-2026. Algunas cosas ya cambiaron: la alerta térmica (`D118`, `D125`, `D126`) y la maqueta `artifacts/`, que se borró el 02-12.

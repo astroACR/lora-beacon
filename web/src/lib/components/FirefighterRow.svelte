@@ -80,8 +80,8 @@
 
   <span class="flex items-center gap-2 shrink-0">
     <span class="flex items-center gap-1">
-      <StatusBadge estado={b.estado} bat={b.bat_pct} temp={b.temp_c} />
-      {#each b.insignias as i (i)}<StatusBadge estado={i} bat={b.bat_pct} temp={b.temp_c} secundaria />{/each}
+      <StatusBadge estado={b.estado} bat={b.bat_pct} />
+      {#each b.insignias as i (i)}<StatusBadge estado={i} bat={b.bat_pct} secundaria />{/each}
     </span>
     <span class="text-[12.5px] text-secundario w-10 text-right tabular-nums" title="Último contacto" data-testid="ultimo-contacto">
       {edad(contacto)}

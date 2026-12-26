@@ -377,7 +377,7 @@
     bateria_baja: 2,
     sin_reporte: 2,
     no_identificado: 2,
-    termica: 3,
+    apagado_termico: 3,
     inmovil: 3,
     cancelado_bombero: 4,
     mayday: 5,
@@ -438,7 +438,7 @@
     if (estado === 'cancelado_bombero') {
       return { fondo: 'var(--color-estado-mayday-fondo)', borde: 'var(--color-estado-mayday-relleno)', texto: 'var(--color-estado-mayday-texto)', guion: '4 2' };
     }
-    if (estado === 'inmovil' || estado === 'termica' || estado === 'bateria_baja') {
+    if (estado === 'inmovil' || estado === 'apagado_termico' || estado === 'bateria_baja') {
       return { fondo: 'var(--color-estado-alerta-fondo)', borde: 'var(--color-estado-alerta-relleno)', texto: 'var(--color-estado-alerta-texto)', guion: '' };
     }
     if (estado === 'sin_reporte') {
@@ -448,13 +448,13 @@
   }
 
   function destacado(m: Marcador): boolean {
-    return m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.estado === 'inmovil' || m.estado === 'termica' || m.estado === 'bateria_baja';
+    return m.estado === 'mayday' || m.estado === 'cancelado_bombero' || m.estado === 'inmovil' || m.estado === 'apagado_termico' || m.estado === 'bateria_baja';
   }
 
   // Color del rastro según el estado actual del bombero (como en la maqueta): mayday, alerta u OK.
   function colorRastro(estado: EstadoBombero | 'sin_dato'): string {
     if (estado === 'mayday' || estado === 'cancelado_bombero') return 'var(--color-estado-mayday-relleno)';
-    if (estado === 'inmovil' || estado === 'termica' || estado === 'bateria_baja') return 'var(--color-estado-alerta-relleno)';
+    if (estado === 'inmovil' || estado === 'apagado_termico' || estado === 'bateria_baja') return 'var(--color-estado-alerta-relleno)';
     if (estado === 'sin_reporte' || estado === 'sin_dato') return 'var(--color-estado-sin-reporte-trazo)';
     return 'var(--color-estado-ok-relleno)';
   }
@@ -600,7 +600,7 @@
                 <circle r="7" fill="var(--color-fondo-superficie)" stroke="var(--color-estado-sin-reporte-trazo)" stroke-width="2" stroke-dasharray="3 2" />
               {:else if m.estado === 'inmovil'}
                 <polygon points="0,-9 8,6 -8,6" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
-              {:else if m.estado === 'termica'}
+              {:else if m.estado === 'apagado_termico'}
                 <polygon points="0,-8 8,0 0,8 -8,0" fill="var(--color-estado-alerta-relleno)" stroke="var(--gris-950)" stroke-width="1.5" />
               {:else if m.estado === 'bateria_baja'}
                 <circle r="6.5" fill="var(--color-estado-ok-relleno)" stroke="var(--color-estado-alerta-relleno)" stroke-width="3" />

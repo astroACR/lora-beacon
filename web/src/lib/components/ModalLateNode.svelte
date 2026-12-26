@@ -96,7 +96,7 @@
     <div class="flex flex-wrap items-center gap-2 mb-3 text-xs text-secundario">
       <span>Último contacto: <strong class="text-primario">{nodo.ultimo_contacto ? `hace ${edad(segundosDesde(nodo.ultimo_contacto))}` : 'nunca'}</strong></span>
       <span>· Batería: <strong class="text-primario">{nodo.bat_pct === null ? '—' : `${nodo.bat_pct}%`}</strong></span>
-      {#if nodo.estado !== 'ok'}<StatusBadge estado={nodo.estado} bat={nodo.bat_pct} temp={nodo.temp_c} />{/if}
+      {#if nodo.estado !== 'ok'}<StatusBadge estado={nodo.estado} bat={nodo.bat_pct} />{/if}
     </div>
   {/if}
 

@@ -531,7 +531,7 @@
       <div class="flex items-center gap-2 text-xs min-w-0">
         <StatusIcon estado="no_identificado" />
         <span class="font-mono font-bold text-primario">{n.node_id_texto}</span>
-        <StatusBadge estado={n.estado === 'ok' ? 'no_identificado' : n.estado} bat={n.bat_pct} temp={n.temp_c} />
+        <StatusBadge estado={n.estado === 'ok' ? 'no_identificado' : n.estado} bat={n.bat_pct} />
         <span class="text-secundario">hace {edad(segundosDesde(n.ultimo_contacto))}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">

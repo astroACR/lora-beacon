@@ -27,7 +27,6 @@
     else if (!equipos.some((x) => x.id === elegido)) elegido = equipos[0]?.id ?? '';
   });
   const conectado = $derived(salud(servidor.entidades)?.conectado ?? false);
-  const uTerm = $derived(servidor.parametros?.u_term_c ?? 0);
 
   async function sim(ruta: string, texto: string): Promise<void> {
     try {
@@ -61,8 +60,8 @@
   </button>
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`inmovil/${elegido}`, `${elegido} inmóvil`)}>Inmóvil (150 s)</button>
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`mover/${elegido}`, `${elegido} se mueve`)}>Se mueve</button>
-  <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`termica/${elegido}`, `${elegido} sobre ${uTerm} °C`)}>Térmica (&gt;{uTerm}°C)</button>
-  <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`enfriar/${elegido}`, `${elegido} se enfría`)}>Se enfría</button>
+  <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`apagado-termico/${elegido}`, `${elegido} se apaga por calor`)} data-testid="sim-apagado-termico">Apagado por calor</button>
+  <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`encender/${elegido}`, `${elegido} vuelve a encender`)}>Vuelve a encender</button>
   <button type="button" class={BOTON} disabled={!elegido} onclick={() => sim(`reiniciar/${elegido}`, `${elegido} se reinició (contador 0)`)} data-testid="sim-reiniciar">
     ↻ Reiniciar nodo
   </button>

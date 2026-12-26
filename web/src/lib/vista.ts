@@ -86,7 +86,7 @@ export function alarmasOrdenadas(e: Entidades): Alarma[] {
 }
 
 // D75: el mayday, también el cancelado por el bombero mientras no se cierra (D31), suma a "en alerta".
-const EN_ALERTA: EstadoBombero[] = ['mayday', 'cancelado_bombero', 'sin_reporte', 'inmovil', 'termica', 'bateria_baja'];
+const EN_ALERTA: EstadoBombero[] = ['mayday', 'cancelado_bombero', 'sin_reporte', 'inmovil', 'apagado_termico', 'bateria_baja'];
 
 /** Contadores de la barra (D66, D75, D93, A29). Solo informan: no filtran la lista (D75).
  *  Separa estrictamente telemetría RF (`ok` / `alerta` / `mayday` solo cuentan beacons reales) de

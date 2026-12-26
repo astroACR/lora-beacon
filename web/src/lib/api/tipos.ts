@@ -9,7 +9,7 @@ export type EstadoBombero =
   | 'mayday'
   | 'cancelado_bombero'
   | 'inmovil'
-  | 'termica'
+  | 'apagado_termico'
   | 'sin_reporte'
   | 'bateria_baja'
   | 'ok'
@@ -390,7 +390,6 @@ export interface Parametros {
   t_latido_s: number;
   umbral_sin_reporte_s: number;
   b_baja_pct: number;
-  u_term_c: number;
   u_canal_pct: number;
   n_bomberos: number;
   t_rastro_defecto: string;

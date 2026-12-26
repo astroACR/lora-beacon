@@ -163,8 +163,8 @@
     <div class="text-secundario space-y-1">
       {#if e.estado !== 'ok'}
         <div class="flex flex-wrap gap-1 pb-0.5">
-          <StatusBadge estado={e.estado} bat={e.bat_pct} temp={e.temp_c} />
-          {#each e.insignias as i (i)}<StatusBadge estado={i} bat={e.bat_pct} temp={e.temp_c} secundaria />{/each}
+          <StatusBadge estado={e.estado} bat={e.bat_pct} />
+          {#each e.insignias as i (i)}<StatusBadge estado={i} bat={e.bat_pct} secundaria />{/each}
         </div>
       {/if}
 
@@ -228,7 +228,6 @@
       </div>
       <div>
         Bat: <strong class="text-primario">{e.alimentacion_externa ? 'alimentación externa' : e.bat_pct === null ? '—' : `${e.bat_pct}%`}</strong>
-        · Temp: <strong class="text-primario">{e.temp_c === null ? '—' : `${Math.round(e.temp_c)} °C`}</strong>
         {#if e.modo}· Modo: <strong class="text-primario">{e.modo}</strong>{/if}
       </div>
       <div>

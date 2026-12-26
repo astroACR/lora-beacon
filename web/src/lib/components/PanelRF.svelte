@@ -31,7 +31,6 @@
   const clima = $derived(climaActual(servidor.entidades));
   const uCanal = $derived(servidor.parametros?.u_canal_pct ?? 25);
   const bBaja = $derived(servidor.parametros?.b_baja_pct ?? 20);
-  const uTerm = $derived(servidor.parametros?.u_term_c ?? 60);
   const rssiAlerta = $derived(servidor.parametros?.rssi_alerta_dbm ?? -115);
 
   interface FilaTelemetria {
@@ -49,12 +48,11 @@
     airUtilTx: number | null;
     batPct: number | null;
     ext: boolean;
-    tempC: number | null;
     esInfra: boolean;
   }
 
   let filtroTabla = $state<'todos' | 'alertas' | 'infra'>('todos');
-  type ColOrden = 'equipo' | 'contacto' | 'rssi' | 'bateria' | 'temp';
+  type ColOrden = 'equipo' | 'contacto' | 'rssi' | 'bateria';
   let ordenarPor = $state<ColOrden | null>(null);
   let ordenAsc = $state(true);
 
@@ -85,7 +83,6 @@
         airUtilTx: n.air_util_tx,
         batPct: n.bat_pct,
         ext: n.alimentacion_externa,
-        tempC: n.temp_c,
         esInfra: true,
       });
     }
@@ -106,7 +103,6 @@
         airUtilTx: b.air_util_tx,
         batPct: b.bat_pct,
         ext: b.alimentacion_externa,
-        tempC: b.temp_c,
         esInfra: false,
       });
     }
@@ -126,7 +122,6 @@
         airUtilTx: n.air_util_tx,
         batPct: n.bat_pct,
         ext: n.alimentacion_externa,
-        tempC: n.temp_c,
         esInfra: false,
       });
     }
@@ -146,7 +141,6 @@
         airUtilTx: n.air_util_tx,
         batPct: n.bat_pct,
         ext: n.alimentacion_externa,
-        tempC: n.temp_c,
         esInfra: false,
       });
     }
@@ -156,8 +150,7 @@
   function esAlertaRf(f: FilaTelemetria): boolean {
     const rssiBajo = f.rssi !== null && f.rssi < rssiAlerta;
     const batBaja = !f.ext && f.batPct !== null && f.batPct < bBaja;
-    const tempAlta = f.tempC !== null && f.tempC > uTerm;
-    return rssiBajo || batBaja || tempAlta;
+    return rssiBajo || batBaja;
   }
 
   const filasVisibles = $derived.by((): FilaTelemetria[] => {
@@ -177,12 +170,9 @@
         return dir * (ta - tb);
       }
       if (ordenarPor === 'rssi') return dir * (numVal(a.rssi, -999) - numVal(b.rssi, -999));
-      if (ordenarPor === 'bateria') {
-        const ba = a.ext ? 101 : numVal(a.batPct, -1);
-        const bb = b.ext ? 101 : numVal(b.batPct, -1);
-        return dir * (ba - bb);
-      }
-      return dir * (numVal(a.tempC, -999) - numVal(b.tempC, -999));
+      const ba = a.ext ? 101 : numVal(a.batPct, -1);
+      const bb = b.ext ? 101 : numVal(b.batPct, -1);
+      return dir * (ba - bb);
     });
   });
 
@@ -526,11 +516,6 @@
                 Batería {ordenarPor === 'bateria' ? (ordenAsc ? '▲' : '▼') : ''}
               </button>
             </th>
-            <th class="py-2.5 px-3">
-              <button type="button" class="font-bold hover:text-primario cursor-pointer" onclick={() => alternarOrden('temp')}>
-                Temp {ordenarPor === 'temp' ? (ordenAsc ? '▲' : '▼') : ''}
-              </button>
-            </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-suave">
@@ -558,13 +543,10 @@
               <td class="py-2 px-3 font-semibold {!f.ext && f.batPct !== null && f.batPct < bBaja ? 'text-alerta-texto' : 'text-primario'}">
                 {f.ext ? 'ext.' : f.batPct === null ? '—' : `${f.batPct}%`}
               </td>
-              <td class="py-2 px-3 font-semibold {f.tempC !== null && f.tempC > uTerm ? 'text-alerta-texto' : 'text-primario'}">
-                {f.tempC === null ? '—' : `${Math.round(f.tempC)} °C`}
-              </td>
             </tr>
           {:else}
             <tr>
-              <td colspan="12" class="py-4 px-3 text-center text-secundario">Sin nodos que coincidan con el filtro seleccionado.</td>
+              <td colspan="11" class="py-4 px-3 text-center text-secundario">Sin nodos que coincidan con el filtro seleccionado.</td>
             </tr>
           {/each}
         </tbody>
