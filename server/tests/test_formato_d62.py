@@ -104,7 +104,8 @@ def test_d61_la_temperatura_viaja_en_el_latido_de_todo_nodo_y_no_en_la_telemetri
     evs = _eventos()
     latidos = [e for e in evs if e.tipo is TipoEvento.LATIDO and e.node_id != esc.node_id_de(esc.SIN_REPORTE)]
     assert latidos and all(e.temp_c is not None for e in latidos)
-    assert {e.modo for e in latidos if e.temp_c is not None} >= {Modo.WEARABLE, Modo.REPETIDOR, Modo.GATEWAY}
+    # D123: el gateway solo anuncia su presencia una vez (puede quedar antes de la ventana).
+    assert {e.modo for e in latidos if e.temp_c is not None} >= {Modo.WEARABLE, Modo.REPETIDOR}
     assert all(e.temp_c is None for e in evs if e.tipo is TipoEvento.TELEMETRIA)
 
 

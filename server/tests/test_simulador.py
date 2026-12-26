@@ -18,7 +18,7 @@ from lora_beacon.geo.distancia import distancia_m
 from lora_beacon.ingest import escenario_maqueta as esc
 from lora_beacon.ingest.procesador import Procesador
 from lora_beacon.ingest.puerto_privado import EstadoLocal, Modo
-from lora_beacon.ingest.simulador import Simulador
+from lora_beacon.ingest.simulador import T_USB_GW_S, Simulador
 
 pytestmark = pytest.mark.anyio
 
@@ -145,13 +145,14 @@ def test_tiempos_de_la_tabla_4_1():
     silencioso = esc.node_id_de(esc.SIN_REPORTE)
     for (nodo, tipo), horas in por_nodo.items():
         pasos = [(b - a).total_seconds() for a, b in zip(horas, horas[1:])]
-        if tipo == "latido" and nodo != silencioso:
+        if tipo == "latido" and nodo != silencioso and nodo != esc.node_id_de("GW-01"):
             assert set(pasos) == {E.t_latido_s}
         elif tipo == "pos":
             # SIS-UBI-01: nunca antes de T_mín; quieto, cada T_reposo (redondeado al chequeo siguiente).
             assert all(E.t_min_s <= p <= E.t_reposo_s + E.t_min_s for p in pasos)
         elif tipo == "telemetria":
-            assert set(pasos) <= {E.t_tel_wearable_s, E.t_tel_repetidor_s}
+            # D123: sin T_tel; solo el gateway entrega métricas locales por USB.
+            assert nodo == esc.node_id_de("GW-01") and set(pasos) == {T_USB_GW_S}
     assert not [e for e in eventos if e.node_id == silencioso and e.ts_rx > T_FOTO - timedelta(seconds=239)]
 
 
@@ -210,14 +211,14 @@ async def test_inyeccion_termica_y_fin_d53(bd):
     foto = await avanzar(sim, pr, reloj, 1)
     assert estados(foto)["LB-08"] is Estado.TERMICA
     sim.enfriar("LB-08")
-    foto = await avanzar(sim, pr, reloj, E.t_tel_wearable_s)  # la próxima telemetría trae una lectura normal
+    foto = await avanzar(sim, pr, reloj, E.t_latido_s)  # el próximo latido trae una lectura normal
     assert estados(foto)["LB-08"] is Estado.OK
 
 
 async def test_inyeccion_nodo_tardio_sin_enlazar_con_bateria_baja(bd):
     sim, pr, reloj, _ = await demo(bd)
     assert sim.nodo_tardio() == "LB-21"
-    foto = await avanzar(sim, pr, reloj, E.t_tel_wearable_s)
+    foto = await avanzar(sim, pr, reloj, E.t_latido_s)  # la batería llega en el latido (D99)
     (n,) = foto.sin_enlazar
     assert (n.dispositivo_id, n.calculado.estado) == ("LB-21", Estado.BATERIA_BAJA)  # SIS-CON-07, SW-ASG-05
 
@@ -347,3 +348,22 @@ async def test_pm_manual_a_gateway_con_simulador_no_falla(bd):
         await posiciones.fijar_pm(tx, incidente_id=inc, modo="gateway", ts=reloj(), perfil="ci")
     await pr.refrescar()
     assert pr.foto.pm_manual is not None and pr.foto.pm_manual.modo == "gateway"
+
+
+def test_d123_formato_2_bateria_en_el_latido_y_gateway_sin_latido_periodico():
+    eventos = Simulador(PARAMS, T_FOTO).eventos_hasta(T_FOTO + timedelta(minutes=30))
+    gw = esc.node_id_de("GW-01")
+    latidos = [e for e in eventos if e.tipo is TipoEvento.LATIDO]
+    assert latidos and all(e.bat_pct is not None for e in latidos)
+    assert {e.modo for e in latidos} >= {Modo.WEARABLE, Modo.REPETIDOR}
+    assert len([e for e in latidos if e.node_id == gw]) <= 1  # solo el anuncio de presencia
+    assert {e.node_id for e in eventos if e.tipo is TipoEvento.TELEMETRIA} == {gw}
+
+
+@pytest.mark.anyio
+async def test_d123_la_demo_recibe_la_confirmacion_del_mayday(bd):
+    sim, pr, reloj, _ = await demo(bd)
+    pr.al_confirmar_mayday = sim.enviar_confirmacion_mayday
+    sim.mayday("LB-05")
+    await avanzar(sim, pr, reloj, 2)
+    assert sim.confirmaciones

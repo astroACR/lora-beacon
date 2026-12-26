@@ -2,9 +2,10 @@
 
 Es una fuente de eventos como el adaptador serie (P8): entrega EventoRadio a la misma cola, así que
 lo que simula pasa por la ingesta y el motor de verdad (A18). Los paquetes respetan los tiempos de
-config/parametros.toml: latido cada T_latido, telemetría cada T_tel, posición según SIS-UBI-01
+config/parametros.toml: latido cada T_latido con la batería (Formato 2, D99 y D123: ya no hay T_tel), posición según SIS-UBI-01
 (al moverse más de D_mov con al menos T_mín entre posiciones, o cada T_reposo) e inmovilidad tras
-T_inmóvil sin moverse. Los campos siguen el formato 1 de los mensajes propios (D62): la
+T_inmóvil sin moverse. El gateway no emite latido por radio: entrega sus métricas locales por USB
+cada T_USB_GW_S, como el adaptador serie (D123). Los campos siguen los mensajes propios (D62): la
 temperatura interna va en el latido de todo nodo (D61), el contador parte en 0, la infraestructura
 informa el estado local "sin dato" y su posición GNSS (D46; desde P6), el mayday y la cancelación llevan el número de envío y la hora
 del fix de su última posición, y la inmovilidad, los segundos sin movimiento. El reloj de cada nodo
@@ -47,6 +48,8 @@ if TYPE_CHECKING:
 
 # Cada cuánto avanza el simulador en tiempo real. Menor que el plazo de SIS-CON-01 (5 s).
 PASO_S = 1.0
+# Cada cuánto el adaptador serie lee las métricas locales del gateway por USB (serial_meshtastic).
+T_USB_GW_S = 15.0
 # Retraso entre la copia directa del mayday y la de difusión de respaldo (D28), y entre una
 # cancelación y la copia atrasada de su mayday (regla 4 de D50).
 RETRASO_COPIA_S = 1.5
@@ -92,7 +95,6 @@ class _Nodo:
     rssi: int | None
     snr: float | None
     hops: int
-    t_tel_s: int
     activo_desde: datetime | None = None
     silencio_desde: datetime | None = None
     detenido_desde: datetime | None = None
@@ -138,6 +140,7 @@ class Simulador:
             c.codigo: self._mover(c.sector_utm) for c in esc.CUADRILLAS
         }
         self._conectada = True
+        self.confirmaciones: list[int] = []  # mayday_id confirmados por el servidor (D99)
         self._cursor = self._inicio
         self._cola: list[tuple[datetime, int, int, str, EventoRadio | None]] = []
         self._seq = itertools.count()
@@ -209,7 +212,6 @@ class Simulador:
                 rssi=i.rssi,
                 snr=i.snr,
                 hops=i.hops,
-                t_tel_s=self._e.t_tel_repetidor_s,
             )
             self._activar(n, self._inicio, latido_hace_s=i.latido_hace_s)
 
@@ -264,7 +266,6 @@ class Simulador:
             rssi=b.rssi,
             snr=b.snr,
             hops=b.hops,
-            t_tel_s=self._e.t_tel_wearable_s,
             tiene_clave_gw=True,
         )
         self._nodos[n.node_id] = n
@@ -289,10 +290,13 @@ class Simulador:
             ultimo = self._t0 - self._s(latido_hace_s)
             vueltas = (ultimo - desde).total_seconds() // t_latido
             primero = ultimo - self._s(vueltas * t_latido)
-            primera_tel = desde + self._s(self._rng.uniform(0, n.t_tel_s))
+            primera_tel = desde + self._s(self._rng.uniform(0, T_USB_GW_S))
             primera_pos = desde + self._s(self._rng.uniform(0, self._e.t_min_s))
+        # D123: el gateway no emite latido periódico; solo el anuncio de presencia (D99, SW-INT-04, como
+        # `anunciar_gateway` del adaptador serie) y luego sus métricas locales por USB.
         self._programar(primero, n, "latido")
-        self._programar(primera_tel, n, "tel")
+        if n.modo is Modo.GATEWAY:
+            self._programar(primera_tel, n, "tel")
         # Posición según SIS-UBI-01. La infraestructura también emite su GNSS (D46, rama "si el
         # firmware la emite"; decisión del autor en P6 para probar SW-UI-05 en el demo): como no se
         # mueve, solo cada T_reposo. El mapa usa la del gateway como PM mientras no se marque a mano
@@ -459,9 +463,10 @@ class Simulador:
 
     def _periodico(self, n: _Nodo, accion: str, t: datetime) -> EventoRadio | None:
         if accion == "latido":
-            self._programar(t + self._s(self._e.t_latido_s), n, "latido")
+            if n.modo is not Modo.GATEWAY:
+                self._programar(t + self._s(self._e.t_latido_s), n, "latido")
         elif accion == "tel":
-            self._programar(t + self._s(n.t_tel_s), n, "tel")
+            self._programar(t + self._s(T_USB_GW_S), n, "tel")
         else:
             self._programar(t + self._s(self._e.t_min_s), n, "pos")
         if n.silencio_desde is not None and t >= n.silencio_desde:
@@ -483,12 +488,13 @@ class Simulador:
                 tiene_clave_gw=n.tiene_clave_gw,
                 mayday_id=mayday,
                 temp_c=round(temp, 1),
+                bat_pct=self._bat(n, t),  # Formato 2 (D99): la batería viaja en el latido
             )
             n.contador += 1
             return ev
         if accion == "tel":
             bat = self._bat(n, t)
-            return self._evento(  # DeviceMetrics: sin temperatura (D61)
+            return self._evento(  # métricas locales del gateway por USB (D123); sin temperatura (D61)
                 n,
                 TipoEvento.TELEMETRIA,
                 t,
@@ -516,6 +522,11 @@ class Simulador:
     @property
     def t0(self) -> datetime:
         return self._t0
+
+    def enviar_confirmacion_mayday(self, mayday_id: int) -> None:
+        """Bajada de `Confirmacion` (D99, D111): en la demo el gateway siempre la recibe; queda anotada
+        para que se vea que el servidor la envió (en la red real la recibe el wearable)."""
+        self.confirmaciones.append(mayday_id)
 
     @property
     def cursor(self) -> datetime:
@@ -721,7 +732,6 @@ class Simulador:
                 rssi=-97,
                 snr=2.0,
                 hops=2,
-                t_tel_s=self._e.t_tel_wearable_s,
                 tiene_clave_gw=False,
             )
             self._activar(n, self._cursor)

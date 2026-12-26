@@ -233,6 +233,7 @@ def crear_app(
                     log.info("modo demo: escenario de la maqueta con %d paquetes de historia (DATOS SIMULADOS)", len(historia))
                     app.state.fuente = sim
                     procesador.observadores.append(sim.sincronizar_foto)
+                    procesador.al_confirmar_mayday = sim.enviar_confirmacion_mayday  # D99, D123
                     tarea_fuente = asyncio.create_task(sim.ejecutar(cola), name="simulador")
                     tareas.append(tarea_fuente)
                     nombre_fuente = "simulador"
@@ -445,7 +446,8 @@ def cli() -> None:
     parser.add_argument(
         "--lan",
         action="store_true",
-        help="escucha en 0.0.0.0 con CORS para red local (D89: permite abrir Tablet + Laptop por WiFi local)",
+        help="escucha en 0.0.0.0 para la tablet por WiFi local (D89); toda /api y /mapas piden el token del PM, "
+        "también desde el laptop (D101, D113)",
     )
     parser.add_argument(
         "--recargar",

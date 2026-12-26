@@ -167,8 +167,6 @@ async def test_ingesta_virtual_30_min_sin_perdidas_y_nodo_desconocido(tmp_path: 
         aceleracion=1800.0,  # 30 min (1800 s) simulados en ~1 s real
         t_latido_s=float(params.estados.t_latido_s),
         t_pos_s=float(params.estados.t_min_s),
-        t_tel_wearable_s=float(params.estados.t_tel_wearable_s),
-        t_tel_repetidor_s=float(params.estados.t_tel_repetidor_s),
         nodo_desconocido=True,
         ciclo_mayday=True,
         duracion_simulada_s=1800.0,
@@ -187,6 +185,7 @@ async def test_ingesta_virtual_30_min_sin_perdidas_y_nodo_desconocido(tmp_path: 
 
     adaptador = AdaptadorMeshtastic(host_tcp="127.0.0.1", puerto_tcp=puerto, reloj=reloj, reconexion_s=0.2)
     proc = Procesador(bd, ParamsMotor.desde(params), reloj, periodo_evaluacion_s=1)
+    proc.al_confirmar_mayday = adaptador.enviar_confirmacion_mayday  # D99, D111: bajada al gateway
     cola: asyncio.Queue[EventoRadio] = asyncio.Queue()
 
     tarea_adaptador: asyncio.Task[None] | None = None
@@ -222,6 +221,13 @@ async def test_ingesta_virtual_30_min_sin_perdidas_y_nodo_desconocido(tmp_path: 
         proc.evaluar()
         no_id = {n.node_id for n in proc.foto.no_identificados}
         assert gw_mod.NODO_DESCONOCIDO_ID in no_id
+
+        # D123: Formato 2 (batería en el latido), telemetría solo del gateway y bajada de Confirmacion.
+        latidos = [e for e in guardados if e.tipo == TipoEvento.LATIDO]
+        assert latidos and all(e.bat_pct is not None for e in latidos)
+        assert {e.node_id for e in guardados if e.tipo == TipoEvento.TELEMETRIA} == {gw._gw_node_id}
+        await _esperar_hasta(lambda: _hay(gw.confirmaciones), timeout_s=5.0)
+        assert all(m != 0 for m in gw.confirmaciones)
     finally:
         for t in (tarea_adaptador, tarea_proc):
             if t is not None:
@@ -230,6 +236,10 @@ async def test_ingesta_virtual_30_min_sin_perdidas_y_nodo_desconocido(tmp_path: 
                     await t
         await gw.detener()
         await bd.cerrar()
+
+
+async def _hay(lista: list[int]) -> bool:
+    return bool(lista)
 
 
 async def _igual_en_bd(contar_bd, esperado: int) -> bool:

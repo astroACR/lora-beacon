@@ -7,9 +7,12 @@ y `config_complete_id`, más respuestas a `heartbeat`) para que `meshtastic` 2.7
 como contra un gateway real.
 
 Emite tráfico realista de una cuadrilla completa tomada desde `config/nodos/inventario.csv`:
-* Latidos, mayday/cancelación opcional en el puerto privado 300 (formato 1; D60–D62).
+* Latidos con la batería (Formato 2; D99, D123), mayday/cancelación opcional en el puerto privado 300.
 * Posiciones `POSITION_APP` (puerto 3) alrededor de Padre Hurtado.
-* Telemetría `TELEMETRY_APP` (puerto 67) con batería, voltaje, uso del canal y ambiente.
+* Solo el gateway entrega `TELEMETRY_APP` (puerto 67), sus métricas locales, cada `T_USB_GW_S`; el
+  resto ya no envía telemetría por radio (`T_tel` retirado, D123). El gateway anuncia su presencia
+  con un único latido.
+* Recibe la bajada de `Confirmacion` (D99) que envía el servidor y la anota en `confirmaciones`.
 * Opción `--nodo-desconocido` para probar D47 (node_id fuera del inventario).
 
 Uso:
@@ -51,6 +54,7 @@ log = logging.getLogger("gateway_virtual")
 START1 = 0x94
 START2 = 0xC3
 MAX_TRAMA = 512
+T_USB_GW_S = 15.0  # métricas locales del gateway, como las lee el adaptador serie (D123)
 
 # Nodo fuera del inventario para probar D47 (el mismo node_id que usa la maqueta).
 NODO_DESCONOCIDO_ID = 0x0BAD_CAFE
@@ -140,8 +144,6 @@ class GatewayVirtual:
         aceleracion: float = 1.0,
         t_latido_s: float = 60.0,
         t_pos_s: float = 43.0,
-        t_tel_wearable_s: float = 300.0,
-        t_tel_repetidor_s: float = 600.0,
         nodo_desconocido: bool = False,
         ciclo_mayday: bool = False,
         duracion_simulada_s: float | None = None,
@@ -160,8 +162,7 @@ class GatewayVirtual:
         self.aceleracion = aceleracion
         self.t_latido_s = t_latido_s
         self.t_pos_s = t_pos_s
-        self.t_tel_wearable_s = t_tel_wearable_s
-        self.t_tel_repetidor_s = t_tel_repetidor_s
+        self.confirmaciones: list[int] = []  # mayday_id de las Confirmacion recibidas (D99)
         self.nodo_desconocido = nodo_desconocido
         self.ciclo_mayday = ciclo_mayday
         self.duracion_simulada_s = duracion_simulada_s
@@ -263,6 +264,7 @@ class GatewayVirtual:
                 elif variante == "heartbeat":
                     await self._enviar_queue_status(writer, 0)
                 elif variante == "packet":
+                    self._anotar_confirmacion(to_radio.packet)
                     await self._enviar_queue_status(writer, to_radio.packet.id)
                 elif variante == "disconnect":
                     break
@@ -297,6 +299,19 @@ class GatewayVirtual:
     async def _enviar_msg(self, writer: asyncio.StreamWriter, msg: mesh_pb2.FromRadio) -> None:
         writer.write(empaquetar_from_radio(msg))
         await writer.drain()
+
+    def _anotar_confirmacion(self, pkt: mesh_pb2.MeshPacket) -> None:
+        """Bajada del servidor por el puerto privado: anota las `Confirmacion` de mayday (D99, D111)."""
+        if pkt.decoded.portnum != puerto_privado.PUERTO:
+            return
+        try:
+            ev = puerto_privado.decodificar(bytes(pkt.decoded.payload), node_id=self._gw_node_id or 0, ts_rx=datetime.now(UTC))
+        except Exception as ex:
+            log.warning("bajada del puerto privado no decodificable: %s", ex)
+            return
+        if ev.tipo is TipoEvento.CONFIRMACION and ev.mayday_id is not None:
+            log.info("Confirmacion recibida: mayday=%#010x", ev.mayday_id)
+            self.confirmaciones.append(ev.mayday_id)
 
     async def _enviar_queue_status(self, writer: asyncio.StreamWriter, packet_id: int) -> None:
         qs = mesh_pb2.QueueStatus(res=0, free=16, maxlen=16, mesh_packet_id=packet_id)
@@ -420,6 +435,7 @@ class GatewayVirtual:
                 clave_gateway=True,
                 mayday_activo=st.mayday_id,
                 temp_c=temp_c,
+                bat_pct=st.bat_pct,  # Formato 2 (D99)
             )
             st.contador += 1
         elif tipo is TipoEvento.MAYDAY:
@@ -510,8 +526,7 @@ class GatewayVirtual:
             heapq.heappush(cola, _TareaSim(desfase, next(orden), "latido", st.node_id))
             if st.modo is Modo.WEARABLE:
                 heapq.heappush(cola, _TareaSim(desfase + 0.1, next(orden), "pos", st.node_id))
-                heapq.heappush(cola, _TareaSim(desfase + 0.2, next(orden), "telemetria", st.node_id))
-            else:
+            elif st.node_id == self._gw_node_id:
                 heapq.heappush(cola, _TareaSim(desfase + 0.2, next(orden), "telemetria", st.node_id))
 
         if self.ciclo_mayday:
@@ -538,14 +553,14 @@ class GatewayVirtual:
             st = self._nodos[tarea.node_id]
             if tarea.accion == "latido":
                 await self._difundir_paquete(st, TipoEvento.LATIDO, tarea.t_sim_s)
-                heapq.heappush(cola, _TareaSim(tarea.t_sim_s + self.t_latido_s, next(orden), "latido", st.node_id))
+                if st.node_id != self._gw_node_id:  # D123: el gateway solo anuncia su presencia
+                    heapq.heappush(cola, _TareaSim(tarea.t_sim_s + self.t_latido_s, next(orden), "latido", st.node_id))
             elif tarea.accion == "pos":
                 await self._difundir_paquete(st, TipoEvento.POS, tarea.t_sim_s)
                 heapq.heappush(cola, _TareaSim(tarea.t_sim_s + self.t_pos_s, next(orden), "pos", st.node_id))
             elif tarea.accion == "telemetria":
                 await self._difundir_paquete(st, TipoEvento.TELEMETRIA, tarea.t_sim_s)
-                periodo = self.t_tel_wearable_s if st.modo is Modo.WEARABLE else self.t_tel_repetidor_s
-                heapq.heappush(cola, _TareaSim(tarea.t_sim_s + periodo, next(orden), "telemetria", st.node_id))
+                heapq.heappush(cola, _TareaSim(tarea.t_sim_s + T_USB_GW_S, next(orden), "telemetria", st.node_id))
             elif tarea.accion == "mayday":
                 st.mayday_id = self._rng.randint(1, 0xFFFF_FFFF)
                 st.n_envio = 0
@@ -567,8 +582,6 @@ async def _ejecutar_cli(args: argparse.Namespace) -> None:
         aceleracion=args.aceleracion,
         t_latido_s=float(params.estados.t_latido_s),
         t_pos_s=float(params.estados.t_min_s),
-        t_tel_wearable_s=float(params.estados.t_tel_wearable_s),
-        t_tel_repetidor_s=float(params.estados.t_tel_repetidor_s),
         nodo_desconocido=args.nodo_desconocido,
         ciclo_mayday=args.ciclo_mayday,
         duracion_simulada_s=args.duracion_s,
