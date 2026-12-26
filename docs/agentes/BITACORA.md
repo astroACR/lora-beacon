@@ -179,4 +179,16 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** umbrales térmicos provisorios hasta T5.3. El tope de potencia del escalón 1 se aplica solo en RAM. Sin motor háptico todavía: el patrón de vibración del escalón 2 queda para cuando exista (DRV2605L). Con `D123` el tracker del gateway ya no recibe latidos periódicos: un anuncio nuevo con clave pública reemplaza al gateway pasados 195 s (por probar en banco). Pruebas no corridas en el Windows de Diego.
 **Pendiente / siguiente paso:** Diego hace push del fork (`firmware/`, rama `lb/2.7.26`) y luego de `lora-beacon`, y revisa que el CI del fork compile y pase `test_lorabeacon`. Con nodos: B-08, B-09 y el ensayo térmico T5.3.
 **Preguntas para Diego:** ninguna.
-**Turno:** abierto, espera cierre de Diego
+**Turno:** cerrado por Diego 2026-12-26 19:03
+
+## B-0010 · 2026-12-26 · claude-code (Opus 5.6)
+**Tarea:** corregir la falla del CI en "Higiene documental y secretos" · **D##:** sin D## · **Commits:** el de esta entrada
+**Objetivo:** que el control de referencias a documentos migrados no falle por el registro histórico.
+**Hecho:**
+- Diego cerró el turno de B-0009 el 26-12 y dio el turno a esta sesión.
+- `.github/workflows/ci.yml`: el `grep` de documentos migrados excluye `BITACORA*.md`. Fallaba por la nota histórica de B-0000, que no se puede editar; no había enlaces rotos.
+**Verificación:** mismo comando del CI sobre los archivos del repo: sin coincidencias; con una referencia vieja puesta en `ESTADO.md` (en una copia) la sigue detectando. El control de secretos también pasa (verificado). La corrida en GitHub queda para después del push (por verificar).
+**Desviaciones:** ninguna.
+**Pendiente / siguiente paso:** push de Diego y revisar que el CI quede en verde. Sigue pendiente revisar el CI del fork del firmware (B-0009).
+**Preguntas para Diego:** ninguna.
+**Turno:** abierto — pendiente de cierre

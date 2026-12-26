@@ -89,7 +89,7 @@ jobs:
 
       - name: Verificar ausencia de enlaces a documentos migrados
         run: |
-          if grep -rnE "docs/especificacion-requerimientos\.md|docs/hitos-v1-v2-v3\.md|docs/informacion-por-validar\.md|docs/brainstorming\.md" README.md CLAUDE.md config/ docs/ proto/; then
+          if grep -rnE --exclude='BITACORA*.md' "docs/especificacion-requerimientos\.md|docs/hitos-v1-v2-v3\.md|docs/informacion-por-validar\.md|docs/brainstorming\.md" README.md CLAUDE.md config/ docs/ proto/; then
             echo "ERROR: Se encontraron referencias obsoletas a documentos migrados a Notion."
             exit 1
           fi
