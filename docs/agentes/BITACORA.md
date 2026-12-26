@@ -146,4 +146,23 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** el CLI de Capacitor 9 pide Node 24; el CI usa Node 22, pero no corre el CLI. `npm audit` sigue con 5 altas por `plist` (solo iOS, solo desarrollo). Gradle y `assembleRelease` no se probaron (sin SDK de Android). Pruebas no corridas en el Windows de Diego.
 **Pendiente / siguiente paso:** Diego prueba `npx cap sync android` y `assembleRelease` con Node ≥ 24. Luego P9d.
 **Preguntas para Diego:** ninguna.
+**Turno:** Cerrada, por diego.
+
+## B-0008 · 2026-12-23 · claude-code (Opus 5.5)
+**Tarea:** P9d, configuración, simulador y documentos · **D##:** D98–D101, D106, D114, D122, D123 · **Commits:** los de esta entrada (configuración, simulador, pruebas, docs)
+**Objetivo:** cerrar la fase P9: configuración de radio según D114 y D122, simulador en Formato 2 y documentos al día con el código.
+**Hecho:**
+- C-028 y D114: `configurar_nodo.py` deja repetidor y gateway siempre en modo normativo (con `--permisivo-eirp` da error) y avisa cuando el permisivo pasa de 27 dBm. El límite sale solo de `parametros.toml [radio].eirp_max_dbm`.
+- C-026 y D122: `T_mín` = 23 s, provisorio, en `parametros.toml` y `wearable.toml` (prueba que los compara). Canal con ShortSlow: 3,2 % con 1 salto y 9,5 % con 3.
+- C-027 y D123: sin `T_tel`. El simulador y el gateway virtual mandan la batería en el latido, solo el gateway entrega métricas (por USB, cada 15 s) y ambos reciben la `Confirmacion` del mayday.
+- C-024: `docs/api/sse-eventos.md` reescrito desde el código, con `test_c024_contrato_sse.py`.
+- C-025: las pruebas fijan la zona de Chile y omiten la de git fuera de un repo.
+- C-011 y C-020: SOP de flasheo, `handoff-firmware.md`, `firmware-confiabilidad.md`, `plan-firmware.md`, `config/README.md`, `proto/README.md`, `SECURITY.md`, `privacidad-y-datos.md` y ayuda de `--lan`.
+- C-052, C-067 y C-045: conteos (24 vectores, 43 rutas), `CHANGELOG` con P9, `README` con D1–D128+ y el plan sin referencias a la ERS borrada.
+- ERS Viva en Notion: Tabla 4.1 (`T_mín`, `T_tel` retirado, modo normativo) y Anexo C recalculado.
+- Playwright: dos pruebas del mapa (`redisenio-cbp`, `p7`) chocaban con marcadores superpuestos al cambiar la escena simulada; ahora pasan sin depender de eso.
+**Verificación:** copia Linux: servidor 435 passed, 1 skipped con `TZ=America/Santiago`; 428 passed, 2 skipped con `TZ=UTC` fuera de git (antes de las pruebas de C-024). Web `check` sin errores, Playwright 57/57, `data/` limpia.
+**Desviaciones:** D123 se aplicó como "el gateway no emite latido periódico": el anuncio al abrir el incidente sigue (D99, SW-INT-04). D123 y D126 en el firmware quedan para FW. `generar.py --verificar` no se corrió (falta `grpc_tools` en la copia). Pruebas no corridas en el Windows de Diego.
+**Pendiente / siguiente paso:** P9 completa. Compilar la APK (Diego, más adelante). Siguen FW (D103, D123, D126) y P8b con nodos reales.
+**Preguntas para Diego:** ninguna.
 **Turno:** abierto, espera cierre de Diego

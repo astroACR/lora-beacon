@@ -2,9 +2,17 @@
 
 Todos los cambios relevantes de **LoRa Beacon** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado usa [SemVer](https://semver.org/lang/es/).
-Las decisiones de diseño (`D1–D93+`) y el seguimiento de hitos viven en **Notion** (`LoRa Beacon — Centro de Proyecto`).
+Las decisiones de diseño (`D1–D128+`) y el seguimiento de hitos viven en **Notion** (`LoRa Beacon — Centro de Proyecto`).
 
 ## [Unreleased]
+
+### Conciliación P9 (17 al 23-12-2026, `D103–D128`)
+Corrige los hallazgos del informe de reconciliación del 17-12. Detalle por fase en `docs/plan-prototipo-ci.md` (sección 10) y en `docs/agentes/BITACORA.md`.
+- **P9a, confiabilidad (`D104`, `D111`, `D112`):** el procesador no se detiene ante errores de la base; banner "contabilidad detenida"; confirmación de cada copia de un mayday abierto, en cola si el gateway cae; aviso de mayday dañado.
+- **P9b, datos personales y LAN (`D101`, `D106`, `D113`, `D115`–`D117`):** paquete anónimo sin texto libre y con la llave fuera; token del PM también en el laptop con `--lan`; `purgar` con el servidor detenido; padrón de ejemplo con nombres ficticios.
+- **P9c, interfaz y APK (`D107`, `D119`):** marca de modo sombra en las cuatro exportaciones; contadores desde 800 px; errores claros al importar el `.xlsx`; Capacitor CLI 9; Playwright en carpeta temporal.
+- **P9d, configuración y simulador (`D114`, `D122`, `D123`):** repetidor y gateway siempre en modo normativo de EIRP con límite único en `parametros.toml`; `T_mín` provisorio de 23 s para ShortSlow; simulador y gateway virtual en Formato 2 (batería en el latido, sin `T_tel`, bajada de `Confirmacion`); contrato SSE verificado por una prueba; pruebas independientes de la zona horaria y de git.
+- Documentos retirados del repo y bitácora de la interfaz (`D127`); reescritura del historial descartada (`D128`).
 
 ### Added
 - **Pivote nacional con plantilla `.xlsx` (`D92`, migración `0005`):**
@@ -27,7 +35,7 @@ Las decisiones de diseño (`D1–D93+`) y el seguimiento de hitos viven en **Not
 ### Changed
 - **Simulador `--demo` dinámico (`c746540`):** movimientos más dinámicos y fieles a un despliegue real en terreno.
 - **Presentación Comandancia (`presentacion/`):** actualización de la Sección 5 (*El software*), respaldo `AdelantoCI.svelte` y notas del expositor al estado `D88–D93` y `P7` operativa.
-- Conciliación de enlaces Repo ↔ Notion en 11 documentos (reemplazando referencias obsoletas y archivos migrados) y actualización de `docs/api/openapi.json` a 41 rutas.
+- Conciliación de enlaces Repo ↔ Notion en 11 documentos (reemplazando referencias obsoletas y archivos migrados) y actualización de `docs/api/openapi.json` a 41 rutas (43 desde P9).
 
 ## [0.8.0] - 2026-12-03
 

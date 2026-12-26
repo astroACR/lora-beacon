@@ -13,7 +13,7 @@ stateDiagram-v2
     [*] --> Inactivo
     Inactivo --> ActivoSinACK : Pulsación >= T_mayday (2 s)\n[generar mayday_id RNG != 0,\nguardar en NVM, TX directo+difusión]
     ActivoSinACK --> ActivoSinACK : Cada T_latido (60 s) sin ACK\n[n_envio++, reenviar]
-    ActivoSinACK --> Confirmado : Llega ACK ROUTING_APP\n[guardar flag confirmado en NVM,\nvibración/tono confirmación]
+    ActivoSinACK --> Confirmado : Llega Confirmacion (puerto 300, D99)\n[guardar flag confirmado en NVM,\nvibración/tono confirmación]
     ActivoSinACK --> Cancelando : Soltó botón + t >= T_bloqueo (5 s)\n+ nueva pulsación >= T_cancel (5 s)\n[guardar flag cancelado en NVM,\nTX Cancelacion directo+difusión]
     Confirmado --> Cancelando : Soltó botón + t >= T_bloqueo (5 s)\n+ nueva pulsación >= T_cancel (5 s)\n[guardar flag cancelado en NVM,\nTX Cancelacion directo+difusión]
     Cancelando --> Cancelando : Cada T_latido sin ACK\n[n_envio++, reenviar Cancelacion]
@@ -27,7 +27,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     BOOT["Arranque del nodo"] --> SEL{"Selector físico\n(GPIO pull-up)"}
-    SEL -- "Posición: NODO" --> W["Modo WEARABLE\nRol: TRACKER\nLatido modo=WEARABLE"]
+    SEL -- "Posición: NODO" --> W["Modo WEARABLE\nRol: CLIENT_MUTE (D100)\nLatido modo=WEARABLE"]
     SEL -- "Posición: INFRAESTRUCTURA" --> USB{"¿Enumeración USB CDC\ncon host de datos?"}
     USB -- "Sí (datos activos)" --> GW["Modo GATEWAY\nRol: CLIENT por serie\nLatido modo=GATEWAY"]
     USB -- "No (batería o solo VBUS carga)" --> RP["Modo REPETIDOR\nRol: ROUTER\nrebroadcast_mode=ALL\nLatido modo=REPETIDOR"]

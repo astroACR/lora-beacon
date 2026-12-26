@@ -29,9 +29,15 @@ Documento operativo para el cumplimiento de la **Ley 21.719** (Protección de Da
 - **Consentimiento informado:** todo voluntario participante en pruebas (`T1.6`, `T2.2`, `T6.1`, `T6.2`) debe contar con consentimiento aprobado por el Comité de Ética y la Comandancia.
 - **Anonimización para análisis académico:** antes de procesar datos de entrega (`H1`), latencia (`G1`) o usabilidad (`SUS`/`NASA-TLX`), los identificadores personales se reemplazan por códigos anónimos (`VOL-01`, `VOL-02`, ...). La tabla de correspondencia se destruye al finalizar la validación.
 
+### A2. Paquete anónimo para compartir fuera del Cuerpo (`D101`, `D106`)
+- `--exportar-anonimo DIR --llave RUTA` genera CSV con `VOL-001…N` en lugar de bomberos y **sin texto libre**: de la bitácora solo pasan ids y códigos fijos (`motivo`, `tipo`, `estado`, `modo`, `confirmado_por`).
+- La llave de pareo (`VOL-xxx` → bombero) se escribe en `--llave`, fuera de la carpeta del paquete (por ejemplo `data/llave_pareo.local.json`). Sin la llave el paquete no se puede volver a nombrar.
+- `--parear-anonimo DIR --llave RUTA --padron XLSX` vuelve a nombrar un paquete para uso institucional; el reporte nominal queda junto a la llave, no en el paquete.
+
 ### B. En operación de incidentes reales (tras superar modo sombra)
-- **Respaldo al cerrar el incidente:** las exportaciones `SCI 211` y `SCI 204` se entregan exclusivamente al oficial a cargo / archivo oficial de la Compañía o Comandancia.
+- **Respaldo al cerrar el incidente:** las cuatro exportaciones (`SCI 211`, `SCI 204`, registro y despliegues) son **nominales** (`D106`): el Cuerpo maneja los datos en sus equipos, con el consentimiento firmado de cada voluntario. Se entregan solo al oficial a cargo o al archivo oficial de la Compañía o Comandancia. Llevan la marca de modo sombra cuando corresponde (`D107`).
 - **Retención (`SIS-DAT-01`):** los registros cerrados permanecen en `data/lora_beacon.db` mientras se requiera consulta o reproducción post-incidente. El plazo máximo de retención en la laptop del PM se fija junto con la Comandancia y el Comité de Ética (`T0.2`).
+- **Purga (`--purgar-dias N`, `D116`):** borra los incidentes cerrados y los eventos y alarmas cerradas sin incidente anteriores al corte, y compacta la base. Se niega a correr con el servidor encendido (candado `<bd>.servidor.lock`).
 - **Purga segura:** cumplido el plazo de retención (o al finalizar el periodo de pruebas de la tesis), los archivos `.db`, `.db-wal`, `.db-shm` y exportaciones temporales en `data/` se eliminan de la laptop tras confirmar el respaldo institucional o su anonimización.
 
 ---

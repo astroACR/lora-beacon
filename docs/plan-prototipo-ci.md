@@ -1,6 +1,6 @@
 # Plan del prototipo de la interfaz del CI y el servidor local (V1 forestal)
 
-Versión 0.10, 09-12-2026 (0.9 del 04-12). Estado: **en ejecución; P0–P5, P6, P7, D88–D89, P8a, rediseño operativo CBP Peñaflor (`D90–D91`, migración `0004`, `PanelPersonal`), pivote nacional `.xlsx` (`D92`, migración `0005`, `ModalCuerpo`), coexistencia con/sin wearable (`D93`) y `--demo` dinámico terminadas; P5b implementada en código (Opción 1, pendiente compilar `.apk` y prueba física en tablet)**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41), parámetros y reglas (D42–D89), rediseño CBP (D90–D91) y pivote nacional + coexistencia (D92–D93). Queda pendiente `P8b` (nodos reales, espera `FW0–FW1` / `T1.1`).
+Versión 0.11, 23-12-2026 (0.10 del 09-12): agrega la fase P9 de conciliación (`D103–D128`, secciones 8 y 10), terminada en P9a–P9d; las decisiones viven desde el 17-12 en la base Decisiones de Notion (la ERS del repositorio se borró el 04-12). Estado al 09-12: **en ejecución; P0–P5, P6, P7, D88–D89, P8a, rediseño operativo CBP Peñaflor (`D90–D91`, migración `0004`, `PanelPersonal`), pivote nacional `.xlsx` (`D92`, migración `0005`, `ModalCuerpo`), coexistencia con/sin wearable (`D93`) y `--demo` dinámico terminadas; P5b implementada en código (Opción 1, pendiente compilar `.apk` y prueba física en tablet)**. Aprobados por el autor: stack (D39), clientes (D40), modelo de datos (D41), parámetros y reglas (D42–D89), rediseño CBP (D90–D91) y pivote nacional + coexistencia (D92–D93). Queda pendiente `P8b` (nodos reales, espera `FW0–FW1` / `T1.1`).
 Manda la **ERS Viva** en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407). Ante cualquier diferencia con este plan, manda la ERS.
 Confianza: **Ver.** verificado con fuente, **Inf.** inferencia, **PV** por verificar.
 
@@ -14,7 +14,7 @@ Cubre las tareas **T1.2** (ingesta: primero con simulador y después con el gate
 
 ## 2. Stack (D39, aprobado por el autor el 30-11-2026)
 
-Toma las recomendaciones de la imagen (FastAPI, SQLite, Svelte o React + Vite, MapLibre o Leaflet) y en cada fila elige una opción. Ninguna cambia D6 (Python + SQLite + web local): solo la concreta. Registrada en la ERS viva el 30-11-2026 (Anexo F, B4 y H.1; revisión 217).
+Toma las recomendaciones de la imagen (FastAPI, SQLite, Svelte o React + Vite, MapLibre o Leaflet) y en cada fila elige una opción. Ninguna cambia D6 (Python + SQLite + web local): solo la concreta. Registrada en la ERS viva el 30-11-2026 (Anexo F, B4 y H.1).
 
 | Capa | Elección | Alternativa | Motivo | Conf. |
 |---|---|---|---|---|
@@ -91,14 +91,14 @@ Estos elementos se copian con sus valores exactos:
 | A26 | El mayday solo existe dentro de un incidente | Un mayday sin incidente abierto se muestra y se gestiona igual, también en las pantallas de perfil y de enlace previo | D48 | Aprobado 01-12 |
 | A27 | "Cerrar incidente" siempre disponible, aunque haya un mayday | Deshabilitado mientras haya maydays sin cerrar, con el motivo a la vista; el servidor también lo rechaza | D49 | Aprobado 01-12 |
 | A29 | Contadores de la barra por bombero | El contador de mayday cuenta las alarmas sin cerrar (también las de un nodo no identificado o sin incidente); "en alerta" cuenta mayday, sin reporte, inmóvil, térmica y batería baja, sin T_zona ni equipos sin enlazar. Los contadores no filtran la lista | SIS-CON-02, D66, D75 | Aprobado 01-12 (D66, D75) |
-| A24 | Solo existe el aviso del enlace con el gateway | Aviso aparte "Sin conexión con el servidor · hace X s", cuando cae el SSE de la propia interfaz. Los datos que quedan en pantalla se marcan como antiguos | SIS-INT-04 (aprobado por el autor el 30-11; en la ERS viva, revisión 222) | Inf. |
+| A24 | Solo existe el aviso del enlace con el gateway | Aviso aparte "Sin conexión con el servidor · hace X s", cuando cae el SSE de la propia interfaz. Los datos que quedan en pantalla se marcan como antiguos | SIS-INT-04 (aprobado por el autor el 30-11) | Inf. |
 
 ## 5. Reglas del motor de estados
 
 E2 y E3 fueron aprobadas por el autor el 30-11 (D42 y D43), D53–D55 el 01-12 (fase P2) y E7 el 01-12 (D67). El formato del latido quedó fijado con D62. Implementadas en `server/lora_beacon/engine/motor.py`.
 
 - **E1. Último contacto.** Cualquier paquete del dispositivo (latido, posición o telemetría) renueva el último contacto. Inf.
-- **E2. Umbral de "sin reporte" (D42).** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Por eso, umbral = K_latido × T_latido + T_gracia, con K_latido = 2 y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se ve en cada fila desde el primer segundo. SIS-CON-01 quedó reescrito así en la ERS viva (revisión 235). Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento (D54). Inf.
+- **E2. Umbral de "sin reporte" (D42).** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Por eso, umbral = K_latido × T_latido + T_gracia, con K_latido = 2 y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se ve en cada fila desde el primer segundo. SIS-CON-01 quedó reescrito así en la ERS viva. Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento (D54). Inf.
 - **E3. Prioridad del estado mostrado (D43):** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
 - **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov de la que tenía al empezar. Un latido con el estado local "inmóvil" la inicia como respaldo si se perdió el aviso (D55). El estado local "sin dato" (D62) no cambia nada. Formato fijado (D62); PV en banco.
 - **E5. El mayday no se cierra solo.** Solo cambia por reconocer, por la cancelación del bombero o por el cierre con "Confirmado por". Ver. (D31)
@@ -169,7 +169,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 - [x] **P0. Andamiaje.** (30-11-2026; ver la sección 10) `server/pyproject.toml` (uv) con FastAPI, uvicorn, aiosqlite, meshtastic y utm. `web/` con Svelte 5, Vite, TS, Tailwind v4 y `@fontsource/inter`. Tokens U2 copiados a `web/src/lib/styles/tokens.css`. FastAPI sirve `web/dist`. `config/parametros.toml` con la tabla 4.1. Scripts de arranque (`dev` y `start`). Prerrequisito: la laptop de desarrollo tiene Python 3.12.4, Node 22 y npm 10, pero no `uv` (al 30-11). Hay que instalarlo (`winget install astral-sh.uv` o `pip install uv`) y anotarlo en la sección 10.
   *Acepta:* con el WiFi apagado, la laptop abre la página, que carga sin errores de red (DevTools: 0 peticiones fuera de la red local); `pytest` y `npm run build` pasan.
-- [x] **P1. Datos (B3).** (30-11-2026; ver la sección 10) `migrations/0001_inicial.sql` con las 12 tablas de B3 según D41 (registrada en la ERS viva, revisión 231), incluidas `nodo_historial` y `bitacora`. El clima manual y las posiciones del PM y de la infraestructura quedan para una migración de P7. Repositorios. `evento` con `ts_tx`, `ts_rx`, RSSI, SNR y saltos (SIS-DAT-03).
+- [x] **P1. Datos (B3).** (30-11-2026; ver la sección 10) `migrations/0001_inicial.sql` con las 12 tablas de B3 según D41 (registrada, incluidas `nodo_historial` y `bitacora`. El clima manual y las posiciones del PM y de la infraestructura quedan para una migración de P7. Repositorios. `evento` con `ts_tx`, `ts_rx`, RSSI, SNR y saltos (SIS-DAT-03).
   *Acepta:* una prueba crea la BD desde cero y desde la versión anterior (`user_version`) sin perder filas; la BD queda en `data/`.
 - [x] **P2. Motor de estados + simulador (T1.3).** (01-12-2026; ver la sección 10) `EventoRadio` normalizado; simulador de 20 bomberos, 2 repetidores y el gateway con el escenario de la maqueta; motor puro con E1–E5. Agrega `k_latido = 2` y `t_gracia_s = 15` a `config/parametros.toml` (D42), con su validación en `config.py` y su prueba.
   *Acepta:* pruebas automáticas de todas las transiciones de SIS-CON-01, 02, 03, 06, 07, 10 y 11 con reloj inyectado (sin `sleep`).
@@ -225,7 +225,7 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
   - C-059: Playwright escribe en un directorio temporal, no en `data/`.
   *Acepta:* Playwright a 800×1280 muestra los cuatro contadores; las cuatro exportaciones llevan la marca cuando el incidente se abrió en modo sombra; la importación del `.xlsx` desde un cliente no local con token funciona y sin token da un error claro; la suite no deja carpetas `mapas-pw-*` en `data/`.
 
-- [ ] **P9d. Configuración, simulador y documentos (D98, D99, D114, D122, D123).**
+- [x] **P9d. Configuración, simulador y documentos (D98, D99, D114, D122, D123).**
   - C-027 / D123: simulador y gateway virtual en Formato 2 (batería en el Latido, bajada de `Confirmacion`); se retiran `t_tel_*` de `parametros.toml`.
   - C-028 / D114: `configurar_nodo.py` fuerza el modo normativo en repetidor y gateway y avisa en modo permisivo si EIRP > 27 dBm; un solo valor del límite.
   - C-026 / D122: recalcular `T_mín`, uso de canal y margen para ShortSlow (Anexo C); mismo valor, marcado provisorio, en `wearable.toml`, `parametros.toml` y la ERS Viva.
@@ -239,15 +239,15 @@ Una fase por sesión, en orden. Al cerrar cada una, verifica su criterio, marca 
 
 ## 9. Decisiones y preguntas para el autor
 
-1. ~~Aprobar el stack de la sección 2~~: aprobado el 30-11 como D39 y registrado en la ERS viva (revisión 217).
-2. ~~¿Service worker o HTTPS local?~~: resuelto el 30-11 con D40 (app Android para la tablet, `localhost` para la laptop; sección 2.1). Registrado en la ERS viva (revisión 222). El aviso tablet–servidor (A24) pasó a requisito el 30-11 como SIS-INT-04.
+1. ~~Aprobar el stack de la sección 2~~: aprobado el 30-11 como D39 y registrado en la ERS viva.
+2. ~~¿Service worker o HTTPS local?~~: resuelto el 30-11 con D40 (app Android para la tablet, `localhost` para la laptop; sección 2.1). Registrado en la ERS viva. El aviso tablet–servidor (A24) pasó a requisito el 30-11 como SIS-INT-04.
 3. ~~¿Umbral de E2?~~: aprobado el 30-11 como D42 (K_latido = 2, T_gracia = 15 s; SIS-CON-01 reescrito).
 4. ~~¿Prioridad de estados E3?~~: aprobada el 30-11 como D43, sin cambios.
 5. ~~¿Banners apilados para varios maydays (A6)?~~: aprobado el 30-11 como D44.
 6. ~~¿Chip "Activar sonido" en la laptop (A20)?~~: aprobado el 30-11 como D45.
 7. ~~¿Posición del PM y de los repetidores (A17)?~~: aprobado el 30-11 como D46. Se usa el GNSS del nodo si el firmware lo emite en modo infraestructura; si no, el operador de RF la marca a mano. El 01-12, D76 cambió el PM: se marca a mano, con la opción del GNSS del gateway, que el firmware debe emitir (H.1). Los repetidores siguen D46. El 02-12, D86 lo precisó: el PM aparece solo con el GNSS del gateway y se corrige con un diálogo al tocar su ícono; la corrección manda (P7).
 
-Las decisiones D42–D46 están registradas en la ERS viva (revisión 235).
+Las decisiones D42–D46 están registradas en la ERS viva.
 
 8. ~~Formato del latido y del campo "tiene la clave del gateway" (A22, E4)~~: fijado el 01-12 por el chat de firmware (D60–D62). P8 espera ahora los vectores de prueba.
 9. ~~Alta de equipos sin `--demo` (para P8)~~: resuelto el 01-12 con D79. El servidor importa `config/nodos/inventario.csv` (D72) en P8a; al identificar un nodo, se registra con "Identificar nodo" (D77). Las pruebas de P4 siguen sembrando con `scripts/sembrar_equipos.py`.
@@ -316,7 +316,7 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 - **`RUTA_BD`** es una constante de `config.py` (`data/lora_beacon.db`), igual que `RUTA_WEB_DIST`, y no va en `parametros.toml` porque no es de la tabla 4.1. `--bd` permite otra ruta. El servidor abre y migra la BD al arrancar y la cierra al detenerse.
 - **Sin dependencias nuevas.** Las pruebas asíncronas usan el plugin de pytest que trae anyio, que ya viene con FastAPI. No se agregó pytest-asyncio. Ver.
 
-**Hallazgos y preguntas abiertas.** Las preguntas 1 a 4 las respondió el autor el 01-12 (D47–D50, registradas en el Anexo F de la ERS del repositorio). Se implementaron corrigiendo la 0001, que aún no tenía commit, en lugar de agregar una 0002.
+**Hallazgos y preguntas abiertas.** Las preguntas 1 a 4 las respondió el autor el 01-12 (D47–D50, registradas en el Anexo F; desde el 17-12, base Decisiones de Notion). Se implementaron corrigiendo la 0001, que aún no tenía commit, en lugar de agregar una 0002.
 1. ~~Paquete de un nodo que no está en `dispositivo`~~: resuelto con D47. Se guarda con su node_id y sin equipo, sus alertas llegan a la interfaz y el CI lo identifica (`personal.identificar_nodo`). El protocolo está en propuesta en `docs/protocolo-nodo-no-identificado.md` (ajuste A25 para P4 y P5). Cambia B3: `node_id` en `evento` y `alarma`, y `dispositivo_id` opcional en ambas.
 2. ~~Mayday sin incidente abierto~~: resuelto con D48. Se acepta y se gestiona igual (`alarma.incidente_id` opcional; ajuste A26).
 3. ~~Id del mayday~~: resuelto el 01-12 con D50. Es un id aleatorio de 32 bits por activación, que se repite en las copias y en la cancelación. La alarma lleva `mayday_id`, con (`node_id`, `mayday_id`) única. Las cuatro reglas viven en `alarmas.registrar_mayday` y `alarmas.registrar_cancelacion` (pruebas `test_d50_*`). El chat de firmware recibe el formato en `docs/handoff-firmware.md`. El formato binario del payload sigue pendiente con el puerto privado (H.1) y bloquea P8.
@@ -367,7 +367,7 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 - **Sin dependencias nuevas.** El simulador usa `utm` (ya estaba) para pasar las UTM de la maqueta a lat/lon. La distancia de E4 es un haversine propio (`geo/distancia.py`). Ver.
 
 **Hallazgos y preguntas abiertas.**
-1. ~~Fin de la alerta térmica, SIN REPORTE de un wearable que nunca reportó e inmovilidad por el latido~~: resueltas por el autor el 01-12 como D53, D54 y D55, registradas en el Anexo F de la ERS del repositorio (pendiente de conciliar con la ERS viva).
+1. ~~Fin de la alerta térmica, SIN REPORTE de un wearable que nunca reportó e inmovilidad por el latido~~: resueltas por el autor el 01-12 como D53, D54 y D55, registradas en el Anexo F (desde el 17-12, base Decisiones de Notion).
 2. **D53 necesita la temperatura de forma periódica.** Si el firmware solo la envía con la alerta térmica (opción c de la sección 9 del traspaso al firmware), la alerta nunca se apaga. Pendiente nuevo en H.1 y en el traspaso al firmware. Inf.
 3. **Hora del fix de la "última posición conocida"** del mayday y de la cancelación: sin ella, su antigüedad es desconocida. Pendiente nuevo en H.1 y pregunta al firmware. Inf.
 4. ~~¿Desde cuándo se cuenta el tiempo desplegado (SIS-CON-05, A9)?~~: resuelto por el autor el 01-12 como D56. Empieza cuando el CI despliega la cuadrilla en el software y termina cuando la repliega; quien se suma a una cuadrilla desplegada cuenta desde que entra. Cambia B3 (tabla `despliegue`), con migración en P3. El autor resolvió el mismo día que cada despliegue parte de cero y queda registrado con cuadrilla, integrantes, salida, regreso y tiempo total (D58; CSV de despliegues en P7).
@@ -405,13 +405,13 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 - **Sin dependencias nuevas.** El SSE usa `StreamingResponse` con un formato propio (no el `EventSourceResponse` nuevo de FastAPI), para probar el generador sin la capa de rutas. `ruff` se corrió una vez con `uvx` (solo las reglas F y B) y no se agregó al proyecto.
 
 **Hallazgos y preguntas abiertas.**
-1. ~~Cuadrilla desplegada al cerrar el incidente (H.1)~~: resuelto por el autor el 01-12 como D59, registrado en el Anexo F de la ERS del repositorio (pendiente de conciliar con la ERS viva). La pregunta incluía disolver una cuadrilla desplegada y así quedó en el repositorio (`disolver(..., replegar=True)`); el autor puede corregirlo. B4 no tiene una ruta para disolver: P5 decide si la necesita.
-2. ~~Desenlazar a un bombero que está en una cuadrilla~~: resuelto por el autor el 01-12 como D63 (Anexo F de la ERS del repositorio, pendiente de conciliar). Ver el apartado "D63" más abajo.
+1. ~~Cuadrilla desplegada al cerrar el incidente (H.1)~~: resuelto por el autor el 01-12 como D59, registrado en el Anexo F (desde el 17-12, base Decisiones de Notion). La pregunta incluía disolver una cuadrilla desplegada y así quedó en el repositorio (`disolver(..., replegar=True)`); el autor puede corregirlo. B4 no tiene una ruta para disolver: P5 decide si la necesita.
+2. ~~Desenlazar a un bombero que está en una cuadrilla~~: resuelto por el autor el 01-12 como D63 (Anexo F; desde el 17-12, base Decisiones de Notion). Ver el apartado "D63" más abajo.
 3. **Desplegar una cuadrilla vacía o de una persona** no se impide: el mínimo de integrantes es PV con el GTO (SW-ASG-05).
 4. **Cómo se ve la alerta de T_zona por bombero** (A9) es tema de P4: la foto la entrega por fila y por cuadrilla.
 5. **Requisitos con la parte del servidor implementada en P3:** SIS-INT-03 (aviso en ≤ 5 s y reanudación, con el simulador; el adaptador serie llega en P8), SIS-CON-05 (tiempo desplegado por bombero y alerta de T_zona), SIS-CON-09 y SW-ASG-04 (hora y perfil de cada acción por la API), SW-ASG-03, SW-UI-06 (orden del CI, D57) y SW-UI-08 (seq y Last-Event-ID). SIS-INT-04 tiene lista la parte del servidor (el pulso); el aviso es de P4. El autor decide si pasan a "Implementado".
 
-**D63: desenlazar y cambiar de equipo (01-12-2026, misma sesión, después del commit de P3).** El autor eligió la opción B (aviso y confirmación) y aprobó el motivo obligatorio, el rechazo con un mayday sin cerrar, la acción "Cambiar equipo" y el último usuario en la alarma. Registrado en el Anexo F de la ERS del repositorio, pendiente de conciliar con la ERS viva. (Se iba a registrar como D60, pero el chat de firmware registró D60–D62 en paralelo.)
+**D63: desenlazar y cambiar de equipo (01-12-2026, misma sesión, después del commit de P3).** El autor eligió la opción B (aviso y confirmación) y aprobó el motivo obligatorio, el rechazo con un mayday sin cerrar, la acción "Cambiar equipo" y el último usuario en la alarma. Registrado en el Anexo F (desde el 17-12, base Decisiones de Notion). (Se iba a registrar como D60, pero el chat de firmware registró D60–D62 en paralelo.)
 - **Por qué no rehacer el enlace para cambiar de equipo** (respuesta al autor): cada enlace crea un bombero nuevo, así que la persona quedaba duplicada en la bitácora y en el registro de despliegues; su tiempo desplegado volvía a cero (D56) y se apagaba la alerta de T_zona; desaparecía de la lista entre un paso y otro; si era líder, la cuadrilla quedaba sin líder; y su llegada (SCI 211) se duplicaba. `cambiar_equipo` cierra y abre el enlace en el mismo instante para el mismo bombero. Inf.
 - **API:** `DELETE /api/enlaces/{equipo}` pasa a `POST /api/enlaces/{equipo}/desenlazar` con `{motivo, detalle?, confirmar}` (un DELETE con cuerpo no es fiable en todos los clientes). `motivo`: `sale_del_incidente` o `error_de_enlace`. Respuestas 409: `mayday_abierto` (con las alarmas) y `confirmar_desenlace` (con el aviso). Nueva `POST /api/enlaces/{equipo}/cambiar` con `{nuevo_dispositivo_id, detalle?}`; responde los avisos del equipo nuevo (batería, sin reporte, clave).
 - **Repositorio:** `incidentes.desenlazar` y `incidentes.cambiar_equipo` (bitácora `equipo_cambiado`), `cuadrillas.sacar` e `incidentes.maydays_del_equipo` (por etiqueta o por el node_id actual). `asignar` ya no le quita el equipo en silencio a otro bombero ni le da un segundo equipo a uno que ya tiene: ambos casos fallan y piden `desenlazar` o `cambiar_equipo`.
@@ -424,7 +424,7 @@ Siguen pendientes de la reunión con el GTO: zona UTM y dígitos, T_zona por def
 
 El autor pidió revisar ambigüedades y conflictos de los documentos de contexto antes de P4 y resolvió cada punto con preguntas.
 
-**Decisiones** (registradas en el Anexo F de la ERS del repositorio, pendientes de conciliar con la ERS viva):
+**Decisiones** (Anexo F; desde el 17-12, base Decisiones de Notion):
 - **D64:** la llegada (SIS-CON-04, SCI 211) es por bombero: el primer paquete de cualquiera de sus equipos. SIS-CON-04 y A12 ajustados. Se implementa en P7 (exportación), que hoy no tiene código.
 - **D65:** orden de los banners de mayday (precisa D44). **D66:** contadores de la barra (ajuste A29). Ambos son de P4.
 - **D67:** antigüedad de la última posición del mayday por desfase medido en el reloj del nodo (regla E7). Implementada en el motor.
@@ -537,7 +537,7 @@ Decisiones del autor en la sesión: sin `--demo`, las pruebas siembran los equip
 
 ### P5. Interfaz: acciones (01 y 02-12-2026)
 
-Decisiones del autor en la sesión, registradas en el Anexo F de la ERS del repositorio (pendientes de conciliar con la ERS viva): D81 (acciones de cuadrilla en una tarjeta que se abre desde el encabezado), D82 (nodo sin enlazar con "Enlazar y armar" o "Enlazar y desplegar"), D83 (la marca "ajeno" vale hasta deshacerla, guardada en la bitácora) y D84 ("Disolver cuadrilla" en B4, con el aviso de D59).
+Decisiones del autor en la sesión, registradas en el Anexo F (desde el 17-12, base Decisiones de Notion): D81 (acciones de cuadrilla en una tarjeta que se abre desde el encabezado), D82 (nodo sin enlazar con "Enlazar y armar" o "Enlazar y desplegar"), D83 (la marca "ajeno" vale hasta deshacerla, guardada en la bitácora) y D84 ("Disolver cuadrilla" en B4, con el aviso de D59).
 
 **Criterio de aceptación.** Ver.
 
@@ -603,7 +603,7 @@ Decisiones del autor en la sesión, registradas en el Anexo F de la ERS del repo
 ### P6. Mapa offline (02-12-2026)
 
 Decisiones del autor en la sesión:
-- **D85**, fuente del mapa: OpenStreetMap (Protomaps) más el relieve de Mapterhorn, con las curvas de nivel generadas en la interfaz. Registrada en el Anexo F de la ERS del repositorio, pendiente de conciliar con la ERS viva.
+- **D85**, fuente del mapa: OpenStreetMap (Protomaps) más el relieve de Mapterhorn, con las curvas de nivel generadas en la interfaz. Registrada en el Anexo F (desde el 17-12, base Decisiones de Notion).
 - **Zona de prueba:** la comuna de Padre Hurtado.
 - **Simulador:** emite la posición GNSS de los repetidores y del gateway (la rama GNSS de D46). El mapa usa la del gateway como PM mientras no exista la marca manual de P7 (D76).
 - **Orden de fases:** P5b sigue pendiente. El autor pidió P6 antes, y P6 no depende de P5b.
@@ -736,7 +736,7 @@ Ver.
 **Después del cierre (02-12-2026, respuestas del autor).**
 - **WiFi apagado de verdad:** el autor lo probó y el sistema funciona sin problemas.
 - **D85:** el autor la concilia con la ERS viva.
-- **D86 (PM):** el PM aparece solo con el GNSS del gateway y se corrige con un solo diálogo al tocar su ícono. La corrección manda, el diálogo ofrece volver a la del gateway y cada cambio queda en la bitácora. Registrada en la ERS del repositorio, pendiente de conciliar. Se implementa en P7, con la pregunta 11 de la sección 9.
+- **D86 (PM):** el PM aparece solo con el GNSS del gateway y se corrige con un solo diálogo al tocar su ícono. La corrección manda, el diálogo ofrece volver a la del gateway y cada cambio queda en la bitácora. Registrada en el Anexo F (desde el 17-12, base Decisiones de Notion). Se implementa en P7, con la pregunta 11 de la sección 9.
 - **Escenario del demo trasladado a Las Violetas, Padre Hurtado:**
   - `escenario_maqueta.py` conserva las coordenadas de la maqueta y las traslada con `_aqui()`, así que distancias y rumbos al PM son los mismos.
   - El PM queda en 19H 326400 E 6285950 N (−33,5520, −70,8700), al sur del Camino Las Violetas, con los cerros al norte. Se ubicó con los nombres de OpenStreetMap del mapa offline, sin consultar servicios externos. OSM no tiene un lugar llamado "Las Violetas Sur": el otro "Las Violetas" de la zona es un pasaje urbano en Peñaflor. Inf.
@@ -891,3 +891,12 @@ Ver.
   - C-023: si solo quedan Pantallas 1 conectadas al llegar al tope, sale la más antigua; nunca queda una conexión nueva sin atender.
   - C-041: `@capacitor/cli` 9 pide Node ≥ 24; el CI usa Node 22 (no corre el CLI). `npm audit` sigue con 5 altas por `plist` (solo iOS, desarrollo). `cap sync` agregó `network_security_config.xml`; gradle y `assembleRelease` no se probaron aquí.
   - C-059: las BD de la demo y del simulador siguen en `data/`; solo las de Playwright van a la carpeta temporal.
+
+- **P9d (23-12-2026, B-0008):**
+  - D123: se interpreta que el gateway no emite latido **periódico** por radio. El anuncio al abrir el incidente (`anunciar_gateway`, D99 y SW-INT-04) sigue saliendo una vez, porque así los wearables aprenden la clave del gateway; el simulador y el gateway virtual hacen lo mismo. Las métricas del gateway llegan por USB cada 15 s.
+  - D123 en el firmware (latido de infraestructura del repetidor, gateway sin latido periódico) queda para FW5, como dice la tabla de arriba. D126 (apagado térmico en la prioridad de estados) tampoco entra: necesita el paquete nuevo de D125 y pasa a FW.
+  - D122: `T_mín` = 20 bomberos × 3 saltos × 0,095 s / U_canal 25 % ≈ 23 s con ShortSlow (antes 43 s con MediumFast). Uso del canal 3,2 % con 1 salto y 9,5 % con 3. Margen a 1 km ≈ 35 dB (135 dB tolerados con MediumFast menos ~2,5 dB por bajar a SF8, menos 91,7 dB de espacio libre y 5 dB de M_desv); inferido, se mide en T2.1.
+  - D114: el límite de EIRP sale solo de `parametros.toml [radio].eirp_max_dbm`; se quitó `modo_normativo_eirp` de `parametros.toml` (nadie lo leía). `--permisivo-eirp` en repetidor o gateway da error.
+  - C-024: `docs/api/sse-eventos.md` se reescribió desde el código; `test_c024_contrato_sse.py` compara sus tablas de eventos y entidades con lo que publica la demo.
+  - C-025: `conftest.py` fija `TZ=America/Santiago` (en Windows no existe `tzset`: ahí manda la zona del PC) y la prueba de `git check-ignore` se omite fuera de un repo. Con `TZ=UTC` y sin `.git`: 428 OK, 2 omitidas.
+  - C-045: las referencias al "Anexo F de la ERS del repositorio" y a las revisiones de la ERS de Claude se cambiaron por la base Decisiones de Notion; los registros históricos de cada fase se conservan.

@@ -38,10 +38,10 @@ Procedimiento estándar para cargar firmware, aplicar configuración versionada 
    ```
    *(Usar `--modo repetidor` o `--modo gateway` según corresponda).*
 2. El script aplica en dos pasos:
-   - Paso 1: Región `ANZ`, preset `MediumFast`, rol (`TRACKER` / `ROUTER` / `CLIENT`), canal privado con PSK desde `config/canal.local.toml` (eliminando el canal por defecto) y potencia calculada según antena (`EIRP ≤ 27 dBm`).
+   - Paso 1: Región `ANZ`, preset `ShortSlow` (`D98`), rol (`CLIENT_MUTE` en el wearable, `ROUTER` en el repetidor, `CLIENT` en el gateway; `D100`), telemetría por radio apagada (`D99`), canal privado con PSK desde `config/canal.local.toml` (eliminando el canal por defecto) y potencia calculada según antena (`EIRP ≤ 27 dBm`; repetidor y gateway siempre en modo normativo, `D114`).
    - Paso 2 (solo repetidor): fija `rebroadcast_mode = ALL` para retransmitir el puerto privado `300`.
 3. **Verificación obligatoria post-carga:** releer la configuración desde el equipo y confirmar:
-   - [ ] Región = `ANZ` y Preset = `MediumFast`.
+   - [ ] Región = `ANZ` y Preset = `ShortSlow`.
    - [ ] Canal primario ≠ canal por defecto (`AQ==` prohibido).
    - [ ] Potencia + ganancia de antena − pérdida de cable **≤ 27 dBm EIRP**.
    - [ ] En repetidores: `rebroadcast_mode = ALL`.

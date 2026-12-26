@@ -51,7 +51,7 @@ Toda prueba con personas parte con la autorización del comité de ética y de l
 
 ## Documentación
 
-La documentación de gestión, la **ERS Viva**, decisiones (`D1–D93+`), hitos, presupuesto, bitácora de pruebas y validación con el GTO viven en **Notion** ([LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)). El repositorio conserva únicamente el código, contratos y guías técnicas de desarrollo:
+La documentación de gestión, la **ERS Viva**, decisiones (`D1–D128+`), hitos, presupuesto, bitácora de pruebas y validación con el GTO viven en **Notion** ([LoRa Beacon — Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)). El repositorio conserva únicamente el código, contratos y guías técnicas de desarrollo:
 
 | Documento | Contenido |
 |---|---|
@@ -65,7 +65,7 @@ La documentación de gestión, la **ERS Viva**, decisiones (`D1–D93+`), hitos,
 | `docs/handoff-firmware.md` / `docs/firmware-confiabilidad.md` | Contrato del servidor hacia el firmware, máquinas de estado, watchdog/NVM y cumplimiento GPL-3.0. |
 | `docs/handoff-pcb-revb.md` / `docs/hardware-fmea.md` | Diseño de la placa propia (Rev B) y análisis de modos de fallo (FMEA). |
 | `hardware/` | Estructura versionada de KiCad, mBOM (`hardware/rev-b/bom.csv`) y CAD. |
-| `proto/` | ICD del puerto privado 300 (`lorabeacon.proto` y 21 vectores verificables). |
+| `proto/` | ICD del puerto privado 300 (`lorabeacon.proto`, Formato 2, y 24 vectores verificables). |
 | `docs/plan-prototipo-ci.md` / `docs/plan-firmware.md` | Planes por fases del servidor/UI (`P0–P8`) y del firmware (`FW0–FW7`). |
 | `docs/plantillas/` | Actas de pruebas de banco (`B-01` a `B-11`) y reportes de ensayo de hardware. |
 | `presentacion/` | Presentación web interactiva offline (Svelte 5 + Vite). |

@@ -44,5 +44,5 @@ Procedimiento rápido para despliegue de infraestructura LoRa (Gateway y Repetid
 ## 4. Parámetros de radio y criterio regulatorio (SUBTEL Chile, `D98`)
 - **Banda / Región:** 915–928 MHz (`ANZ`).
 - **Preset base:** `ShortSlow` (`SF8 / 250 kHz / CR 4/5`, `D98`); `ShortFast` y `MediumFast` en pruebas comparativas.
-- **Potencia TX y límite normativo:** en prototipado interno corre en modo permisivo hasta `22 dBm` (`SX1262`); para operación comercial/expansión y trámite `T0.5` activa `modo_normativo_eirp = true` asegurando **EIRP ≤ 27 dBm** (`tx_power + ganancia − pérdida`).
+- **Potencia TX y límite normativo (`D114`):** en terreno ningún nodo supera **EIRP 27 dBm** (`tx_power + ganancia − pérdida`). Repetidor y gateway van siempre en modo normativo; el modo permisivo (hasta `22 dBm` conducidos del `SX1262`) es solo para un wearable en pruebas de banco y el script avisa cada vez. El límite vive solo en `config/parametros.toml` (`[radio].eirp_max_dbm`).
 - **Canal:** siempre **canal privado cifrado** (`cbpmesh`, nunca el canal por defecto de Meshtastic).

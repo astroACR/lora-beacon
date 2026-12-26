@@ -25,7 +25,7 @@ Ejecuta y guarda las salidas en el directorio `scratch/f0/` de la conversación:
 1. **Git y snapshot:** `git log --oneline -10` y `git status --short` (incluyendo estado del submódulo `firmware/`).
 2. **Servidor + Contrato Proto:**
    - `cd server; uv run pytest -q` (en Windows bajo sandbox, `test_p8a_ingesta_virtual.py::test_corte_y_reconexion_del_gateway_sin_perder_eventos` puede requerir `BypassSandbox: true` por rebind de socket loopback).
-   - `uv run --project server proto/vectores/generar.py --verificar` (21/21 vectores).
+   - `uv run --project server proto/vectores/generar.py --verificar` (24/24 vectores al 22-12-2026).
 3. **Web + APK + Capturas "Ojos de Comandante":**
    - `cd web; npm run check; npm run build` y escaneo de `web/dist/` buscando URLs `https?://` externas.
    - `cd web; npx playwright test --reporter=list` (en Windows requiere `BypassSandbox: true` por tráfico loopback entre Playwright y Uvicorn).

@@ -1,13 +1,13 @@
 # Traspaso al chat de firmware: qué espera el servidor del CI de los nodos
 
-Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
+Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS; 0.6, 22-12-2026: D98–D100, D114, D122 y D123 en las secciones 1, 4, 7 y 8, fase P9d). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
 **Jerarquía.** Manda la ERS Viva en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407) y la base **Decisiones (Anexo F)** en el [Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3). Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
 
 ## 1. Lo esencial
 
-1. Base: Meshtastic **2.7.26** (D21), región **ANZ**, preset **MediumFast** fijo (D19), **canal privado** con clave propia (nunca el canal por defecto), **EIRP ≤ 27 dBm** (SUBTEL). La clave del canal no va al repositorio.
+1. Base: Meshtastic **2.7.26** (D21), región **ANZ**, preset **ShortSlow** fijo (D98; reemplaza a MediumFast de D19), **canal privado** con clave propia (nunca el canal por defecto), **EIRP ≤ 27 dBm** (SUBTEL). La clave del canal no va al repositorio.
 2. Identidad: la **etiqueta impresa** en la carcasa es la identidad del equipo. El node_id de Meshtastic es un dato que cambia y el servidor lo guarda con historial (D27).
 3. El servidor **acepta cualquier paquete del canal**, aunque venga de un node_id que no conoce, y entrega sus alertas, incluido el mayday. El CI identifica después qué equipo es (D47). Un node_id que cambia en operación no pierde datos, pero obliga al CI a identificarlo a mano: conviene que no cambie.
 4. **Mayday**: mensaje directo al gateway con `want_ack` más difusión de respaldo en el canal privado (D28). Lleva un **id aleatorio de 32 bits por activación**, el mismo en todas sus copias y en su cancelación (**D50, nuevo**).
@@ -24,7 +24,7 @@ Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 
 | ID | Qué fija | Qué implica para el firmware |
 |---|---|---|
-| D19 | MediumFast en V1, con o sin repetidores. ShortFast solo se compara en T2.1 | No cambiar de preset en operación |
+| D19 | MediumFast en V1, con o sin repetidores. ShortFast solo se compara en T2.1. **Reemplazada por D98: ShortSlow** | No cambiar de preset en operación |
 | D21 | Meshtastic 2.7.26; se evalúa 2.8 antes de G1 | En 2.8 el número de nodo se deriva de la clave pública y cambia al actualizar (ver D27 y D47) |
 | D27 | Etiqueta impresa como identidad; historial de node_id; el gateway anuncia su node_id y su clave pública al abrir el incidente | El wearable aprende el node_id y la clave del gateway de ese anuncio (SW-INT-04) |
 | D28 | Mayday directo con confirmación de extremo a extremo más difusión de respaldo; al asignar se comprueba que el wearable tenga la clave del gateway (SW-INT-03) | Sin la clave pública del gateway, el mensaje directo falla: la difusión es el respaldo. Pendiente en H.1: probarlo en banco |
@@ -50,11 +50,11 @@ Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 
 | Mensaje | Transporte | Campos mínimos | Cuándo | Qué hace el servidor |
 |---|---|---|---|---|
-| Posición | POSITION_APP (estándar) | lat, lon, alt, hora del fix | Al moverse más de D_mov = 12 m, respetando T_mín ≈ 43 s; quieto, cada T_reposo = 300 s (SIS-UBI-01) | Guarda lat/lon (WGS-84); la interfaz muestra UTM. Renueva el último contacto. La antigüedad de la posición se muestra aparte del estado |
-| Telemetría | TELEMETRY_APP, DeviceMetrics (estándar) | batería, voltaje, uso del canal, tiempo en aire; la temperatura va en el latido (D61) | Cada T_tel: 300 s en el wearable y 600 s en el repetidor (PV) | Batería bajo B_baja = 20 % → "batería baja" (SIS-CON-07). `channel_utilization` y `air_util_tx` se comparan con U_canal = 25 % (SIS-RAD-03). Ver las preguntas 5 y 6 de la sección 9 |
-| Latido | Puerto privado 300 (D60) | modo, estado local, contador, clave del gateway, mayday activo (D51) y temperatura interna (D61); formato 1 (D62) | Cada T_latido = 60 s | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina o inicia la inmovilidad (E4, D55); la temperatura mantiene o termina la alerta térmica (D53) |
+| Posición | POSITION_APP (estándar) | lat, lon, alt, hora del fix | Al moverse más de D_mov = 12 m, respetando T_mín ≈ 23 s (ShortSlow, provisorio; D122); quieto, cada T_reposo = 300 s (SIS-UBI-01) | Guarda lat/lon (WGS-84); la interfaz muestra UTM. Renueva el último contacto. La antigüedad de la posición se muestra aparte del estado |
+| Telemetría | **Retirada por radio (D99, D123).** La batería va en el latido; el gateway entrega sus métricas locales por USB | Gateway por USB: batería, uso del canal, tiempo en aire | El servidor lee el gateway cada 15 s; `T_tel` ya no existe | Batería bajo B_baja = 20 % → "batería baja" (SIS-CON-07). `channel_utilization` y `air_util_tx` se comparan con U_canal = 25 % (SIS-RAD-03). Ver las preguntas 5 y 6 de la sección 9 |
+| Latido | Puerto privado 300 (D60) | modo, estado local, contador, clave del gateway, mayday activo (D51), temperatura interna (D61) y batería (`bat_pct`, 101 = externa); formato 2 (D62, D99) | Cada T_latido = 60 s | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina o inicia la inmovilidad (E4, D55); la temperatura mantiene o termina la alerta térmica (D53) |
 | Mayday | Puerto privado 300; directo al gateway con want_ack (sin want_response) + difusión de respaldo (D28, D62) | **mayday_id (uint32 aleatorio, nunca 0, D50)**, hora de envío, última posición conocida con la hora de su fix, número de envío (D62) | Al activar con T_mayday = 2 s sostenidos. Meshtastic hace 3 envíos (el original y 2 reintentos; Ver. en la 2.7.26, NUM\_RELIABLE\_RETX = 3) y luego el firmware repite cada T_latido hasta la confirmación | Alarma prioritaria con nombre, cuadrilla y última posición en < 10 s de extremo a extremo (SIS-CON-02). Reglas de D50 |
-| Confirmación de mayday | ACK nativo de Meshtastic, de extremo a extremo | id del paquete | Al recibirlo el gateway | El firmware avisa al bombero por vibración o tono (SW-CON-02) |
+| Confirmación de mayday | Mensaje `Confirmacion` en el puerto 300, del servidor al wearable por el gateway (D99, D111) | `mayday_id` | Cada vez que llega una copia de un mayday abierto; con el gateway caído queda en cola | El firmware avisa al bombero por vibración o tono (SW-CON-02) |
 | Cancelación de mayday | Puerto privado 300, mismo camino que el mayday (D28) | **mayday_id de la activación que cancela**, hora de envío, **última posición conocida con la hora de su fix (D51, D62)**, número de envío | Al aceptar la pulsación de T_cancel (SIS-UI-06) | "Cancelado por bombero", visible hasta que el CI lo cierra (SIS-CON-10, D31) |
 | Inmovilidad | Puerto privado 300 | segundos sin movimiento y hora del último movimiento (D62) | Al cumplirse T_inmóvil = 150 s sin movimiento (acelerómetro, SW-CON-01) | Estado "inmóvil" (SIS-CON-03) |
 | Alerta térmica | Puerto privado 300 | temperatura en décimas de °C (D62) | Al superar U_term = 60 °C (temperatura interna) | Alerta térmica del bombero (SIS-CON-06) |
@@ -121,9 +121,9 @@ El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulado
 
 | Modo | Rol Meshtastic (A.4) | Mensajes |
 |---|---|---|
-| Wearable | TRACKER (plan, T1.1) | Posición, latido, mayday, cancelación, inmovilidad, térmica, telemetría |
-| Repetidor (infraestructura sin USB de datos) | ROUTER (REPEATER no aparece en la lista de nodos) | Telemetría, latido con modo |
-| Gateway (infraestructura con USB de datos) | CLIENT por puerto serie (PV) | Confirmación de mayday (ACK); anuncio de node_id y clave pública al abrir el incidente (SW-INT-04) |
+| Wearable | CLIENT\_MUTE (D100: no retransmite) | Posición, latido con batería, mayday, cancelación, inmovilidad, térmica |
+| Repetidor (infraestructura sin USB de datos) | ROUTER (REPEATER no aparece en la lista de nodos) | Latido marcado como infraestructura, con su batería (D123) |
+| Gateway (infraestructura con USB de datos) | CLIENT por puerto serie (PV) | Sin latido por radio (D123): estado por USB. Baja la `Confirmacion` del mayday (D99); anuncio de node_id y clave pública al abrir el incidente (SW-INT-04) |
 
 - El servidor lee el gateway por USB serie con la librería `meshtastic` de Python 2.7.11, que se publica aparte del firmware 2.7.26. La compatibilidad se comprueba en P8 (Inf.).
 - El servidor debe avisar en ≤ 5 s si se pierde la conexión gateway–servidor (SIS-INT-03) y reanudar sin perder eventos ya almacenados.
@@ -132,9 +132,10 @@ El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulado
 
 ## 8. Radio y regulación
 
+- **D114:** en terreno ningún nodo supera EIRP 27 dBm; repetidor y gateway van siempre en modo normativo y el permisivo es solo de banco, con aviso de `configurar_nodo.py`.
 - ANZ trae 1 W por defecto: hay que bajar la potencia. El RAK4631 se satura en 22 dBm aunque permite configurar hasta +30 dBm (Hernández Ortiz et al., 2026). EIRP declarado con la potencia **medida**: wearable 22 dBm + 2 dBi = 24 dBm; repetidor y gateway 22 dBm + 5,8 dBi − ~1 dB = ~26,8 dBm, **sin margen: medir** (SIS-REG-01, ficha A.1).
-- Uso del canal con 20 bomberos: 6–18 % con MediumFast según los saltos (Anexo C), bajo U_canal = 25 %. T1.5 compara lo medido con la fórmula de T_mín.
-- Tamaños (B2, recalculados el 01-12 con la fórmula de Semtech): mayday de 57 bytes en la difusión (0,19 s) y de 69 bytes en el mensaje directo (0,22 s); confirmación de ~27 bytes (0,13 s); latido de 40–49 bytes (0,16–0,18 s). Ida y vuelta del mayday directo: 0,35 s con 1 salto y 1,05 s con 3. Antes: ~40 bytes el mayday (0,16 s) y ~20 bytes la confirmación (0,11 s).
+- Uso del canal con 20 bomberos: 3,2–9,5 % con ShortSlow según los saltos (Anexo C, recalculado el 22-12, D122; con MediumFast era 6–18 %), bajo U_canal = 25 %. T_mín = 20 × 3 saltos × 0,095 s / 25 % ≈ 23 s, provisorio. T1.5 compara lo medido con la fórmula.
+- Tamaños (B2, recalculados el 22-12 para ShortSlow con la fórmula de Semtech): mayday de 57 bytes en la difusión (0,11 s) y de 69 bytes en el mensaje directo (0,12 s); confirmación de ~27 bytes (0,07 s); latido de 40–54 bytes (0,09–0,10 s). Ida y vuelta del mayday directo: 0,19 s con 1 salto y 0,57 s con 3. Con MediumFast (01-12) eran 0,19 / 0,22 / 0,13 / 0,16–0,18 s. Antes: ~40 bytes el mayday (0,16 s) y ~20 bytes la confirmación (0,11 s).
 
 ## 9. Error detectado en la ERS: la temperatura no está en DeviceMetrics (resuelto con D61)
 
