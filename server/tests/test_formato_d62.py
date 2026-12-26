@@ -20,7 +20,7 @@ from lora_beacon.ingest.simulador import Simulador
 
 
 def test_d60_d62_puerto_y_formato():
-    assert (PUERTO, FORMATO) == (300, 2)
+    assert (PUERTO, FORMATO) == (300, 3)  # D125
     assert {m.value for m in Modo} == {"desconocido", "wearable", "repetidor", "gateway"}
     assert {e.value for e in EstadoLocal} == {"sin_dato", "movimiento", "quieto", "inmovil"}
 
@@ -77,7 +77,7 @@ async def test_d62_campos_nuevos_ida_y_vuelta_por_la_bd(bd):
     originales = [
         mayday(100, antiguedad_al_enviar=20, n_envio=2),
         ev("inmovil", 110, seg_quieto=150, ts_ultimo_movimiento=s(-40)),
-        ev("latido", 120, modo=Modo.REPETIDOR, estado_local=EstadoLocal.SIN_DATO, contador=0, temp_c=31.5),
+        ev("latido", 120, modo=Modo.REPETIDOR, estado_local=EstadoLocal.SIN_DATO, contador=0, bat_pct=101),
     ]
     async with bd.escribir() as tx:
         await eventos.guardar_lote(tx, [e.a_evento_nuevo(None) for e in originales])
@@ -100,13 +100,12 @@ def _eventos(minutos: float = 10):
     return Simulador(PARAMS, T_FOTO).eventos_hasta(T_FOTO + timedelta(minutes=minutos))
 
 
-def test_d61_la_temperatura_viaja_en_el_latido_de_todo_nodo_y_no_en_la_telemetria():
+def test_d125_ningun_paquete_de_radio_trae_temperatura():
     evs = _eventos()
     latidos = [e for e in evs if e.tipo is TipoEvento.LATIDO and e.node_id != esc.node_id_de(esc.SIN_REPORTE)]
-    assert latidos and all(e.temp_c is not None for e in latidos)
     # D123: el gateway solo anuncia su presencia una vez (puede quedar antes de la ventana).
-    assert {e.modo for e in latidos if e.temp_c is not None} >= {Modo.WEARABLE, Modo.REPETIDOR}
-    assert all(e.temp_c is None for e in evs if e.tipo is TipoEvento.TELEMETRIA)
+    assert {e.modo for e in latidos} >= {Modo.WEARABLE, Modo.REPETIDOR}
+    assert all(e.temp_c is None for e in evs)
 
 
 def test_d62_latido_contador_desde_0_y_sin_dato_en_la_infraestructura():
@@ -125,11 +124,13 @@ def test_d62_mayday_con_numero_de_envio_y_hora_del_fix():
 
 
 @pytest.mark.anyio
-async def test_d53_d61_la_alerta_termica_termina_con_el_latido_siguiente(bd):
+async def test_d126_apagado_termico_hasta_que_el_nodo_vuelve_a_encender(bd):
     sim, pr, reloj, _ = await demo(bd)
-    sim.termica("LB-02", E.u_term_c + 5)
+    sim.apagado_termico("LB-02")
     foto = await avanzar(sim, pr, reloj, 1)
-    assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-02").calculado.estado is Estado.TERMICA
-    sim.enfriar("LB-02")
-    foto = await avanzar(sim, pr, reloj, E.t_latido_s)  # antes esperaba la telemetría (T_tel = 300 s)
+    assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-02").calculado.estado is Estado.APAGADO_TERMICO
+    foto = await avanzar(sim, pr, reloj, 3 * E.t_latido_s)  # apagado: no transmite, sigue el aviso
+    assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-02").calculado.estado is Estado.APAGADO_TERMICO
+    sim.encender("LB-02")
+    foto = await avanzar(sim, pr, reloj, E.t_latido_s)
     assert next(b for b in foto.bomberos if b.dispositivo_id == "LB-02").calculado.estado is Estado.OK

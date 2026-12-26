@@ -1,11 +1,13 @@
-// LoRa Beacon: mensajes propios del puerto privado. Formato 2 (retrocompatible con Formato 1).
-// Aprobado por el autor (D60–D62, D91, D99 de la ERS; contrato de D51).
+// LoRa Beacon: mensajes propios del puerto privado. Formato 3 (retrocompatible con los formatos 1 y 2).
+// Aprobado por el autor (D60–D62, D91, D99, D125 de la ERS; contrato de D51).
 //
 // Transporte: Meshtastic 2.7.26, portnum 300 (rango privado 256–511, D60).
 //   - Mayday y cancelación: mensaje directo al gateway con want_ack y SIN want_response
 //     (el gateway no tiene módulo para este puerto y respondería con un NAK), más difusión
 //     paralela inmediata en el canal privado (D28, D99).
-//   - Latido, inmovilidad, térmica y confirmación: difusión en el canal privado.
+//   - Latido, inmovilidad, apagado térmico y confirmación: difusión en el canal privado.
+//   - Formato 3 (D125): la temperatura deja de viajar por radio. `Latido.temp_dc` (6) y `Termica` (7)
+//     quedan reservados; un paquete antiguo con ellos se decodifica igual y la temperatura se ignora.
 // Generación: nanopb en el firmware; protobuf en el servidor (P8).
 // Cambiar un campo o su significado exige subir `formato` y una decisión nueva en el Anexo F.
 syntax = "proto3";
@@ -14,7 +16,7 @@ package lorabeacon;
 
 // Sobre común a todos los mensajes del puerto. Un paquete lleva exactamente un cuerpo.
 message Paquete {
-  // Versión del formato. Esta definición es la 2 (retrocompatible con 1). Si llega un formato mayor, el servidor
+  // Versión del formato. Esta definición es la 3 (retrocompatible con 1 y 2). Si llega un formato mayor, el servidor
   // intenta decodificarlo igual y lo registra: nunca descarta un mayday por la versión.
   uint32 formato = 1;
   // Hora de envío: UTC, segundos desde 1970. 0 = el nodo no tiene una hora válida (D51).
@@ -24,9 +26,11 @@ message Paquete {
     Cancelacion cancelacion = 4;
     Latido latido = 5;
     Inmovilidad inmovilidad = 6;
-    Termica termica = 7;
     Confirmacion confirmacion = 8;
+    ApagadoTermico apagado_termico = 9;
   }
+  reserved 7;  // Termica (formatos 1 y 2), retirada por D125
+  reserved "termica";
 }
 
 // Última posición conocida (D51). Ausente = el nodo no tuvo un fix desde que arrancó.
@@ -69,9 +73,10 @@ message Latido {
   uint32 contador = 3;            // 0 en el primer latido tras arrancar; +1 por latido. Si baja, hubo reinicio
   bool clave_gateway = 4;         // tiene el node_id y la clave pública del gateway (SW-INT-03)
   fixed32 mayday_activo = 5;      // id del mayday activo, solo mientras no esté cancelado; 0 = ninguno (D51)
-  optional sint32 temp_dc = 6;    // temperatura interna en décimas de °C; ausente = sin sensor (D61)
   uint32 numero_servicio = 7;     // 0 = sin asignar (volátil, se borra al apagar); varint 2 bytes en rango típico
   optional uint32 bat_pct = 8;    // batería 0..100 %, 101 = alimentación externa; ausente = sin dato (D99)
+  reserved 6;                     // temp_dc (formatos 1 y 2), retirada por D125
+  reserved "temp_dc";
 }
 
 message Inmovilidad {
@@ -79,8 +84,10 @@ message Inmovilidad {
   fixed32 ts_inicio = 2;      // UTC del último movimiento; 0 = sin hora
 }
 
-message Termica {
-  sint32 temp_dc = 1;         // temperatura interna en décimas de °C, al superar U_term
+// Aviso de que el nodo se apaga por calor (D118, D125, D126). Lo envía el firmware en el escalón 2 de su
+// protección térmica local, justo antes de apagarse. Sin campos: el CI ve "Equipo apagado por calor —
+// controlar por radio" hasta que llegue otro paquete del nodo. Si el aviso se pierde, el CI ve SIN REPORTE.
+message ApagadoTermico {
 }
 
 // Confirmación de recepción de un Mayday desde el servidor/gateway hacia el wearable (D99).

@@ -1,4 +1,4 @@
-"""Pruebas del decodificador/codificador del puerto privado 300 (formato 1; D60–D62)."""
+"""Pruebas del decodificador/codificador del puerto privado 300 (formatos 1 a 3; D60–D62, D99, D125)."""
 
 from __future__ import annotations
 
@@ -33,10 +33,13 @@ def test_interpretar_crudo_coincide_con_formato1_json(vector: dict) -> None:
     assert pp.interpretar_crudo(crudo) == vector["esperado"]
 
 
+SIN_EVENTO = ("robustez_truncado", "robustez_vacio", "legado_termica")
+
+
 @pytest.mark.parametrize(
     "vector",
-    [v for v in VECTORES if v["nombre"] not in ("robustez_truncado", "robustez_vacio")],
-    ids=[v["nombre"] for v in VECTORES if v["nombre"] not in ("robustez_truncado", "robustez_vacio")],
+    [v for v in VECTORES if v["nombre"] not in SIN_EVENTO],
+    ids=[v["nombre"] for v in VECTORES if v["nombre"] not in SIN_EVENTO],
 )
 def test_decodificar_vectores_validos_a_evento_radio(vector: dict, caplog: pytest.LogCaptureFixture) -> None:
     crudo = bytes.fromhex(vector["hex"])
@@ -67,19 +70,17 @@ def test_decodificar_vectores_validos_a_evento_radio(vector: dict, caplog: pytes
         assert ev.contador == esp["contador"]
         assert ev.tiene_clave_gw == esp["tiene_clave_gw"]
         assert ev.mayday_id == esp["mayday_id"]
-        assert ev.temp_c == esp["temp_c"]
+        assert ev.temp_c is None  # D125
         assert ev.numero_servicio == esp.get("numero_servicio")
         assert ev.bat_pct == esp.get("bat_pct")
     elif ev.tipo is TipoEvento.INMOVIL:
         assert ev.seg_quieto == esp["seg_quieto"]
         assert _iso_utc(ev.ts_ultimo_movimiento) == esp["ts_ultimo_movimiento"]
-    elif ev.tipo is TipoEvento.TERMICA:
-        assert ev.temp_c == esp["temp_c"]
     elif ev.tipo is TipoEvento.CONFIRMACION:
         assert ev.mayday_id == esp["mayday_id"]
 
     if vector["nombre"] == "formato_futuro":
-        assert "formato 3 mayor" in caplog.text
+        assert "formato 4 mayor" in caplog.text
 
 
 def test_robustez_truncado_y_vacio() -> None:
@@ -134,15 +135,14 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
     ev_c = pp.decodificar(crudo_c, node_id=NODE_ID, ts_rx=TS_RX)
     assert (ev_c.tipo, ev_c.mayday_id, ev_c.n_envio, ev_c.ts_fix) == (TipoEvento.CANCELACION, 0xA1B2C3D4, 1, None)
 
-    # Latido con 0,0 °C (presente) vs None (sin sensor)
     crudo_l0 = pp.codificar_latido(
-        ts_tx=t_tx, modo=Modo.WEARABLE, estado=EstadoLocal.QUIETO, contador=0, clave_gateway=False, temp_c=0.0
+        ts_tx=t_tx, modo=Modo.WEARABLE, estado=EstadoLocal.QUIETO, contador=0, clave_gateway=False
     )
     ev_l0 = pp.decodificar(crudo_l0, node_id=NODE_ID, ts_rx=TS_RX)
-    assert ev_l0.temp_c == 0.0 and ev_l0.mayday_id is None and ev_l0.tiene_clave_gw is False
+    assert ev_l0.temp_c is None and ev_l0.mayday_id is None and ev_l0.tiene_clave_gw is False
 
     crudo_ln = pp.codificar_latido(
-        ts_tx=t_tx, modo=Modo.REPETIDOR, estado=EstadoLocal.SIN_DATO, contador=15, clave_gateway=True, temp_c=None
+        ts_tx=t_tx, modo=Modo.REPETIDOR, estado=EstadoLocal.SIN_DATO, contador=15, clave_gateway=True
     )
     ev_ln = pp.decodificar(crudo_ln, node_id=NODE_ID, ts_rx=TS_RX)
     assert ev_ln.temp_c is None and ev_ln.modo is Modo.REPETIDOR and ev_ln.numero_servicio is None
@@ -154,7 +154,6 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
         estado=EstadoLocal.MOVIMIENTO,
         contador=4,
         clave_gateway=True,
-        temp_c=31.5,
         numero_servicio=623,
         bat_pct=77,
     )
@@ -170,14 +169,20 @@ def test_ida_y_vuelta_de_todos_los_codificadores() -> None:
     assert ev_conf.tipo is TipoEvento.CONFIRMACION and ev_conf.mayday_id == 0xA1B2C3D4
     assert pp.interpretar_crudo(crudo_conf)["mayday_id"] == 0xA1B2C3D4
 
-    # Inmovilidad y térmica
+    # Inmovilidad y apagado térmico (D125, D126)
     crudo_inm = pp.codificar_inmovilidad(ts_tx=t_tx, seg_quieto=165, ts_inicio=t_fix)
     ev_inm = pp.decodificar(crudo_inm, node_id=NODE_ID, ts_rx=TS_RX)
     assert (ev_inm.tipo, ev_inm.seg_quieto, ev_inm.ts_ultimo_movimiento) == (TipoEvento.INMOVIL, 165, t_fix)
 
-    crudo_ter = pp.codificar_termica(ts_tx=t_tx, temp_c=62.3)
-    ev_ter = pp.decodificar(crudo_ter, node_id=NODE_ID, ts_rx=TS_RX)
-    assert (ev_ter.tipo, ev_ter.temp_c) == (TipoEvento.TERMICA, 62.3)
+    crudo_ap = pp.codificar_apagado_termico(ts_tx=t_tx)
+    ev_ap = pp.decodificar(crudo_ap, node_id=NODE_ID, ts_rx=TS_RX)
+    assert (ev_ap.tipo, ev_ap.ts_tx, ev_ap.temp_c) == (TipoEvento.APAGADO_TERMICO, t_tx, None)
+
+
+def test_d125_termica_antigua_no_genera_evento() -> None:
+    crudo = bytes.fromhex(next(v["hex"] for v in VECTORES if v["nombre"] == "legado_termica"))
+    with pytest.raises(pp.ErrorFormato, match="sin cuerpo"):
+        pp.decodificar(crudo, node_id=NODE_ID, ts_rx=TS_RX)
 
 
 def test_copia_proto_y_vectores_en_firmware_coinciden() -> None:

@@ -107,8 +107,6 @@ class EventoRadio:
             raise ErrorEvento(f"mayday_id fuera de rango: {self.mayday_id}")
         if self.tipo in (TipoEvento.MAYDAY, TipoEvento.CANCELACION, TipoEvento.CONFIRMACION) and self.mayday_id is None:
             raise ErrorEvento(f"un evento '{self.tipo}' exige mayday_id (D50)")
-        if self.tipo is TipoEvento.TERMICA and self.temp_c is None:
-            raise ErrorEvento("la alerta térmica trae la temperatura (B2)")
         if self.bat_pct is not None and self.bat_pct < 0:
             raise ErrorEvento(f"bat_pct negativo: {self.bat_pct}")
         if self.hops is not None and self.hops < 0:

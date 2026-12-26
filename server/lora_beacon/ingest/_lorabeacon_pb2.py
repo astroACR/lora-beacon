@@ -1,4 +1,4 @@
-"""Clases protobuf de proto/lorabeacon.proto (formato 1; D60–D62), armadas solo con `google.protobuf`.
+"""Clases protobuf de proto/lorabeacon.proto (formato 3; D60–D62, D99, D125), armadas solo con `google.protobuf`.
 
 No hay código generado por protoc: el servidor no depende de `grpcio-tools` (que es solo del script
 de vectores, proto/vectores/generar.py). El descriptor se arma aquí, campo por campo, con los mismos
@@ -68,8 +68,10 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     _campo(m, "cancelacion", 4, _F.TYPE_MESSAGE, tipo_nombre="Cancelacion", oneof=0)
     _campo(m, "latido", 5, _F.TYPE_MESSAGE, tipo_nombre="Latido", oneof=0)
     _campo(m, "inmovilidad", 6, _F.TYPE_MESSAGE, tipo_nombre="Inmovilidad", oneof=0)
-    _campo(m, "termica", 7, _F.TYPE_MESSAGE, tipo_nombre="Termica", oneof=0)
     _campo(m, "confirmacion", 8, _F.TYPE_MESSAGE, tipo_nombre="Confirmacion", oneof=0)
+    _campo(m, "apagado_termico", 9, _F.TYPE_MESSAGE, tipo_nombre="ApagadoTermico", oneof=0)
+    m.reserved_range.add(start=7, end=8)  # Termica (formatos 1 y 2), D125
+    m.reserved_name.append("termica")
 
     # message Posicion { sfixed32 lat_i = 1; sfixed32 lon_i = 2; sint32 alt_m = 3; fixed32 ts_fix = 4; }
     m = a.message_type.add()
@@ -88,7 +90,8 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
         _campo(m, "n_envio", 3, _F.TYPE_UINT32)
 
     # message Latido { Modo modo = 1; EstadoLocal estado = 2; uint32 contador = 3; bool clave_gateway = 4;
-    #                  fixed32 mayday_activo = 5; optional sint32 temp_dc = 6; uint32 numero_servicio = 7; }
+    #                  fixed32 mayday_activo = 5; uint32 numero_servicio = 7; optional uint32 bat_pct = 8;
+    #                  reserved 6 (temp_dc, D125); }
     m = a.message_type.add()
     m.name = "Latido"
     _campo(m, "modo", 1, _F.TYPE_ENUM, tipo_nombre="Modo")
@@ -96,11 +99,11 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     _campo(m, "contador", 3, _F.TYPE_UINT32)
     _campo(m, "clave_gateway", 4, _F.TYPE_BOOL)
     _campo(m, "mayday_activo", 5, _F.TYPE_FIXED32)
-    m.oneof_decl.add().name = "_temp_dc"  # oneof sintético del `optional` de proto3
-    _campo(m, "temp_dc", 6, _F.TYPE_SINT32, oneof=0, opcional_proto3=True)
     _campo(m, "numero_servicio", 7, _F.TYPE_UINT32)
-    m.oneof_decl.add().name = "_bat_pct"
-    _campo(m, "bat_pct", 8, _F.TYPE_UINT32, oneof=1, opcional_proto3=True)
+    m.oneof_decl.add().name = "_bat_pct"  # oneof sintético del `optional` de proto3
+    _campo(m, "bat_pct", 8, _F.TYPE_UINT32, oneof=0, opcional_proto3=True)
+    m.reserved_range.add(start=6, end=7)
+    m.reserved_name.append("temp_dc")
 
     # message Inmovilidad { uint32 seg_quieto = 1; fixed32 ts_inicio = 2; }
     m = a.message_type.add()
@@ -108,10 +111,9 @@ def _descriptor_archivo() -> descriptor_pb2.FileDescriptorProto:
     _campo(m, "seg_quieto", 1, _F.TYPE_UINT32)
     _campo(m, "ts_inicio", 2, _F.TYPE_FIXED32)
 
-    # message Termica { sint32 temp_dc = 1; }
+    # message ApagadoTermico {}  (D125, D126)
     m = a.message_type.add()
-    m.name = "Termica"
-    _campo(m, "temp_dc", 1, _F.TYPE_SINT32)
+    m.name = "ApagadoTermico"
 
     # message Confirmacion { fixed32 mayday_id = 1; }
     m = a.message_type.add()
@@ -139,13 +141,14 @@ Cancelacion = _clase("Cancelacion")
 Confirmacion = _clase("Confirmacion")
 Latido = _clase("Latido")
 Inmovilidad = _clase("Inmovilidad")
-Termica = _clase("Termica")
+ApagadoTermico = _clase("ApagadoTermico")
 
 Modo = DESCRIPTOR.enum_types_by_name["Modo"]
 EstadoLocal = DESCRIPTOR.enum_types_by_name["EstadoLocal"]
 
 __all__ = [
     "DESCRIPTOR",
+    "ApagadoTermico",
     "Cancelacion",
     "Confirmacion",
     "EstadoLocal",
@@ -155,5 +158,4 @@ __all__ = [
     "Modo",
     "Paquete",
     "Posicion",
-    "Termica",
 ]

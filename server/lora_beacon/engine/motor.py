@@ -10,14 +10,16 @@ Reglas (docs/plan-prototipo-ci.md, sección 5; Anexo F de la ERS):
 * E2 (D42). SIN REPORTE al cumplirse K_latido × T_latido + T_gracia sin ningún paquete. La edad
   del último contacto se informa desde el primer segundo (SIS-CON-01). Un nodo del que nunca llegó
   un paquete está SIN REPORTE desde el primer momento (D54).
-* E3 (D43). Se muestra la condición de mayor prioridad: mayday > cancelado por bombero > inmóvil >
-  térmica > sin reporte > batería baja > OK. Las demás quedan como insignias.
+* E3 (D43, D126). Se muestra la condición de mayor prioridad: mayday > cancelado por bombero > inmóvil >
+  apagado térmico > sin reporte > batería baja > OK. Las demás quedan como insignias.
 * E4. La inmovilidad empieza con el mensaje de inmovilidad (SIS-CON-03) o, como respaldo, con un
   latido que informa el estado local "inmóvil" (D55). Termina con un latido "en movimiento" o con
   una posición nueva a más de D_mov de la que tenía al empezar.
 * E5 (D31). El mayday nunca cambia por el paso del tiempo: lo que se ve sale de la alarma, que
   solo cambia al reconocerla, por la cancelación del bombero o al cerrarla con "Confirmado por".
-* Térmica (SIS-CON-06, D53): vigente mientras la última temperatura conocida supere U_term.
+* Apagado térmico (D118, D125, D126): vigente desde el aviso "apagado térmico" del nodo hasta que
+  llegue cualquier otro paquete suyo (volvió a encender). Es un aviso, no un mayday. La temperatura
+  ya no viaja por radio (D125), así que no hay alerta térmica por umbral.
 * Batería baja (SIS-CON-07): vigente mientras la última batería informada esté bajo B_baja.
 
 Horas: el motor usa la hora de recepción en el servidor (ts_rx) para el contacto, la posición y
@@ -55,7 +57,6 @@ class ParamsMotor:
     k_latido: int
     t_gracia_s: int
     d_mov_m: float
-    u_term_c: float
     b_baja_pct: int
 
     @classmethod
@@ -66,7 +67,6 @@ class ParamsMotor:
             k_latido=e.k_latido,
             t_gracia_s=e.t_gracia_s,
             d_mov_m=e.d_mov_m,
-            u_term_c=e.u_term_c,
             b_baja_pct=e.b_baja_pct,
         )
 
@@ -80,7 +80,7 @@ class Estado(StrEnum):
     MAYDAY = "mayday"
     CANCELADO_BOMBERO = "cancelado_bombero"
     INMOVIL = "inmovil"
-    TERMICA = "termica"
+    APAGADO_TERMICO = "apagado_termico"  # D126 (antes "termica", D43)
     SIN_REPORTE = "sin_reporte"
     BATERIA_BAJA = "bateria_baja"
     OK = "ok"
@@ -92,7 +92,7 @@ PRIORIDAD: tuple[Estado, ...] = (
     Estado.MAYDAY,
     Estado.CANCELADO_BOMBERO,
     Estado.INMOVIL,
-    Estado.TERMICA,
+    Estado.APAGADO_TERMICO,
     Estado.SIN_REPORTE,
     Estado.BATERIA_BAJA,
 )
@@ -138,6 +138,7 @@ class EstadoNodo:
     temp_ambiente_c: float | None = None
     inmovil_desde: datetime | None = None
     ref_inmovil: Posicion | None = None  # posición al empezar la inmovilidad (E4)
+    apagado_termico_ts: datetime | None = None  # D126: aviso recibido y sin paquetes posteriores
     # Último latido (PROVISORIO)
     modo: Modo | None = None
     estado_local: EstadoLocal | None = None
@@ -196,6 +197,9 @@ def aplicar(n: EstadoNodo | None, e: EventoRadio, p: ParamsMotor) -> EstadoNodo:
             )
             if posicion is None or (ts is not None and (posicion.ts is None or ts > posicion.ts)) or (ts is None and previa_vieja):
                 posicion = Posicion(e.lat, e.lon, e.alt_m, ts)
+
+    # D126: el aviso de apagado por calor vale hasta el próximo paquete del nodo, sea cual sea.
+    cambios["apagado_termico_ts"] = e.ts_rx if e.tipo is TipoEvento.APAGADO_TERMICO else None
 
     if e.tipo is TipoEvento.MAYDAY:
         cambios["latido_sin_mayday_ts"] = None
@@ -281,8 +285,8 @@ def calcular(n: EstadoNodo | None, alarmas: Iterable[Alarma], p: ParamsMotor, ah
     if n is not None:
         if n.inmovil_desde is not None:
             condiciones.add(Estado.INMOVIL)  # SIS-CON-03
-        if n.temp_c is not None and n.temp_c > p.u_term_c:
-            condiciones.add(Estado.TERMICA)  # SIS-CON-06, D53
+        if n.apagado_termico_ts is not None:
+            condiciones.add(Estado.APAGADO_TERMICO)  # D126
         if n.bat_pct is not None:
             externa = n.bat_pct >= BATERIA_ALIMENTACION_EXTERNA
             if n.bat_pct < p.b_baja_pct:

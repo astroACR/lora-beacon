@@ -63,7 +63,6 @@ class Estados:
     t_mayday_s: int
     t_cancel_s: int
     t_bloqueo_s: int
-    u_term_c: int
     b_baja_pct: int
 
 

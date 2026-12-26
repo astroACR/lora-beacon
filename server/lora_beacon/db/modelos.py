@@ -45,7 +45,8 @@ class TipoEvento(StrEnum):
     MAYDAY = "mayday"
     CANCELACION = "cancelacion"
     INMOVIL = "inmovil"
-    TERMICA = "termica"
+    TERMICA = "termica"  # formatos 1 y 2; desde D125 no llega más por radio (filas antiguas)
+    APAGADO_TERMICO = "apagado_termico"  # D125, D126
     TELEMETRIA = "telemetria"
     CONFIRMACION = "confirmacion"
 

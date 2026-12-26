@@ -347,7 +347,6 @@ def parametros_interfaz(p: Parametros) -> Entidad:
         "t_latido_s": e.t_latido_s,
         "umbral_sin_reporte_s": e.k_latido * e.t_latido_s + e.t_gracia_s,  # D42
         "b_baja_pct": e.b_baja_pct,
-        "u_term_c": e.u_term_c,
         "u_canal_pct": p.radio.u_canal_pct,
         "rssi_alerta_dbm": p.radio.rssi_alerta_dbm,
         "modo_sombra_defecto": p.incidente.modo_sombra_defecto,

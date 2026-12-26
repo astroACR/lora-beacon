@@ -35,10 +35,6 @@ def _equipo[T](fn: Any, *args: Any) -> T:
         raise error(409, "conflicto", str(e)) from None
 
 
-class Termica(BaseModel):
-    temp_c: float | None = None  # por defecto, 5 °C sobre U_term
-
-
 @router.post("/mayday/{etiqueta}")
 def mayday(request: Request, etiqueta: str) -> dict[str, Any]:
     """El bombero activa un mayday (SIS-UI-04); llega directo y por difusión de respaldo (D28)."""
@@ -69,16 +65,17 @@ def mover(request: Request, etiqueta: str) -> dict[str, Any]:
     return {"ok": True}
 
 
-@router.post("/termica/{etiqueta}")
-def termica(request: Request, etiqueta: str, cuerpo: Termica | None = None) -> dict[str, Any]:
-    temp = cuerpo.temp_c if cuerpo and cuerpo.temp_c is not None else request.app.state.parametros.estados.u_term_c + 5
-    _equipo(_sim(request).termica, etiqueta, temp)
-    return {"temp_c": temp}
+@router.post("/apagado-termico/{etiqueta}")
+def apagado_termico(request: Request, etiqueta: str) -> dict[str, Any]:
+    """El nodo avisa que se apaga por calor y deja de transmitir (D118, D125, D126)."""
+    _equipo(_sim(request).apagado_termico, etiqueta)
+    return {"ok": True}
 
 
-@router.post("/enfriar/{etiqueta}")
-def enfriar(request: Request, etiqueta: str) -> dict[str, Any]:
-    _equipo(_sim(request).enfriar, etiqueta)
+@router.post("/encender/{etiqueta}")
+def encender(request: Request, etiqueta: str) -> dict[str, Any]:
+    """El nodo apagado por calor vuelve a encender: su próximo latido termina el aviso."""
+    _equipo(_sim(request).encender, etiqueta)
     return {"ok": True}
 
 

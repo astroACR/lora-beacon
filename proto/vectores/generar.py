@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["grpcio-tools>=1.66"]
 # ///
-"""Vectores de prueba del formato 1 del puerto privado (proto/lorabeacon.proto; D60–D62).
+"""Vectores de prueba del puerto privado, formatos 1 a 3 (proto/lorabeacon.proto; D60–D62, D99, D125).
 
 Uso (desde la raíz del repositorio):
     uv run proto/vectores/generar.py              # escribe proto/vectores/formato1.json
@@ -13,6 +13,10 @@ Cómo se generan:
 2. Arma cada mensaje desde una especificación en unidades humanas (grados, °C, horas UTC).
 3. Codifica, decodifica de vuelta e interpreta. La interpretación se compara con lo esperado, que sale
    de la especificación y no del decodificador: si el .proto o las conversiones cambian, falla.
+4. Los vectores `legado_*` son bytes fijos que mandaba el firmware antes de D125 (con temperatura). Prueban
+   que el decodificador actual los acepta e ignora la temperatura; su interpretación esperada va escrita.
+
+El nombre del archivo (formato1.json) se mantiene porque lo leen las pruebas del servidor y del firmware.
 
 `grpcio-tools` es solo para este script: no es dependencia del servidor ni del firmware.
 El firmware comprueba los mismos bytes con nanopb en su prueba nativa (docs/plan-firmware.md).
@@ -64,7 +68,7 @@ VECTORES: list[dict] = [
          descripcion="Latido del mismo wearable durante el mayday A: inmóvil y con el mayday activo.",
          servidor="D51: el mayday activo es una copia más (regla 2). D55: 'inmóvil' inicia la inmovilidad si no había.",
          formato=1, ts_tx=t(30), cuerpo="latido", modo="WEARABLE", estado="INMOVIL", contador=42,
-         clave_gateway=True, mayday_activo=ID_A, temp_c=36.4),
+         clave_gateway=True, mayday_activo=ID_A),
     dict(nombre="mayday_copia", paquete=DIRECTO,
          descripcion="Repetición del firmware del mayday A (cada T_latido, sin ACK): mismo id, n_envio 1.",
          servidor="D50 regla 2: copia; se registra para medir la entrega, no crea alarma ni reabre una cerrada.",
@@ -93,37 +97,32 @@ VECTORES: list[dict] = [
          descripcion="Latido de un wearable en movimiento, con la clave del gateway.",
          servidor="Renueva el último contacto; 'movimiento' termina una inmovilidad (E4).",
          formato=1, ts_tx=t(0), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=41,
-         clave_gateway=True, mayday_activo=0, temp_c=38.5),
-    dict(nombre="latido_quieto_sin_clave_temp_cero", paquete=DIFUSION,
-         descripcion="Wearable quieto, sin la clave del gateway, con temperatura 0,0 °C (presente).",
-         servidor="SW-INT-03: avisar la falta de clave. 0,0 °C es una lectura (temp_c = 0.0), no 'sin sensor'.",
+         clave_gateway=True, mayday_activo=0),
+    dict(nombre="latido_quieto_sin_clave", paquete=DIFUSION,
+         descripcion="Wearable quieto, sin la clave del gateway.",
+         servidor="SW-INT-03: avisar la falta de clave.",
          formato=1, ts_tx=t(0), cuerpo="latido", modo="WEARABLE", estado="QUIETO", contador=7,
-         clave_gateway=False, mayday_activo=0, temp_c=0.0),
+         clave_gateway=False, mayday_activo=0),
     dict(nombre="latido_tras_reinicio", paquete=DIFUSION,
-         descripcion="Primer latido tras un reinicio: contador 0, aún sin lectura del acelerómetro, -2,5 °C.",
+         descripcion="Primer latido tras un reinicio: contador 0 y aún sin lectura del acelerómetro.",
          servidor="D62: si el contador baja respecto del anterior, el equipo se reinició. 'Sin dato' no cambia el estado.",
          formato=1, ts_tx=None, cuerpo="latido", modo="WEARABLE", estado="ESTADO_SIN_DATO", contador=0,
-         clave_gateway=True, mayday_activo=0, temp_c=-2.5),
-    dict(nombre="latido_fin_termica", paquete=DIFUSION,
-         descripcion="Latido con 57,9 °C, después de una alerta térmica.",
-         servidor="D53: una lectura que no supera U_term (60 °C) termina la alerta térmica.",
-         formato=1, ts_tx=t(120), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=44,
-         clave_gateway=True, mayday_activo=0, temp_c=57.9),
+         clave_gateway=True, mayday_activo=0),
     dict(nombre="latido_repetidor", paquete=DIFUSION,
-         descripcion="Latido de un repetidor sin acelerómetro ni sensor de temperatura.",
-         servidor="SIS-CON-08: modo repetidor. Sin temperatura: temp_c = None (no 0).",
+         descripcion="Latido de infraestructura de un repetidor, sin acelerómetro ni dato de batería.",
+         servidor="SIS-CON-08 y D123: modo repetidor; sin batería informada, bat_pct = None.",
          formato=1, ts_tx=t(0), cuerpo="latido", modo="REPETIDOR", estado="ESTADO_SIN_DATO", contador=300,
-         clave_gateway=False, mayday_activo=0, temp_c=None),
+         clave_gateway=False, mayday_activo=0),
     dict(nombre="latido_gateway", paquete=DIFUSION,
-         descripcion="Latido del gateway (infraestructura con USB de datos).",
-         servidor="SIS-CON-08: modo gateway.",
+         descripcion="Anuncio del gateway (infraestructura con USB de datos): su único latido por radio (D123).",
+         servidor="SIS-CON-08: modo gateway. SW-INT-04: los wearables aprenden de aquí el node_id y la clave del gateway.",
          formato=1, ts_tx=t(0), cuerpo="latido", modo="GATEWAY", estado="ESTADO_SIN_DATO", contador=12,
-         clave_gateway=False, mayday_activo=0, temp_c=31.0),
+         clave_gateway=False, mayday_activo=0),
     dict(nombre="latido_con_numero_servicio", paquete=DIFUSION,
          descripcion="Latido de un wearable caracterizado con número de servicio del padrón CBP (D91).",
          servidor="D90/D91: identifica automáticamente al voluntario contra el padrón offline (0 = sin asignar, volátil).",
          formato=1, ts_tx=t(60), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=43,
-         clave_gateway=True, mayday_activo=0, temp_c=37.2, numero_servicio=319),
+         clave_gateway=True, mayday_activo=0, numero_servicio=319),
     dict(nombre="inmovilidad", paquete=DIFUSION,
          descripcion="Inmovilidad al cumplirse T_inmóvil = 150 s, con hora válida.",
          servidor="SIS-CON-03: estado inmóvil desde ts_ultimo_movimiento.",
@@ -132,28 +131,40 @@ VECTORES: list[dict] = [
          descripcion="Inmovilidad de un nodo sin hora válida, enviada a los 210 s quieto.",
          servidor="D62: inicio aproximado = ts_rx − seg_quieto.",
          formato=1, ts_tx=None, cuerpo="inmovilidad", seg_quieto=210, ts_inicio=None),
-    dict(nombre="termica", paquete=DIFUSION,
-         descripcion="Alerta térmica a 61,2 °C (supera U_term = 60 °C).",
-         servidor="SIS-CON-06 y D53: alerta térmica mientras la última lectura supere U_term.",
-         formato=1, ts_tx=t(100), cuerpo="termica", temp_c=61.2),
     dict(nombre="latido_con_bateria", paquete=DIFUSION,
          descripcion="Latido Formato 2 con batería en mallas sin TELEMETRY_APP RF (D99).",
          servidor="D99: bat_pct viaja en Latido cada 60 s y alimenta Estado.BATERIA_BAJA sin saturar canal.",
          formato=2, ts_tx=t(120), cuerpo="latido", modo="WEARABLE", estado="EN_MOVIMIENTO", contador=45,
-         clave_gateway=True, mayday_activo=0, temp_c=37.0, numero_servicio=319, bat_pct=84),
+         clave_gateway=True, mayday_activo=0, numero_servicio=319, bat_pct=84),
     dict(nombre="latido_alimentacion_externa", paquete=DIFUSION,
          descripcion="Latido Formato 2 de repetidor conectado a alimentación externa (bat_pct = 101).",
          servidor="D99 / SIS-CON-08: bat_pct = 101 indica alimentación externa sin TELEMETRY_APP.",
          formato=2, ts_tx=t(120), cuerpo="latido", modo="REPETIDOR", estado="ESTADO_SIN_DATO", contador=301,
-         clave_gateway=False, mayday_activo=0, temp_c=None, bat_pct=101),
+         clave_gateway=False, mayday_activo=0, bat_pct=101),
     dict(nombre="confirmacion_mayday", paquete=DIFUSION,
          descripcion="Confirmación Formato 2 enviada por servidor/gateway tras guardar un Mayday (D99).",
          servidor="D99: wearable recibe confirmacion(mayday_id) para ACK vibratorio < 3 s incluso sin PKC.",
          formato=2, ts_tx=t(5), cuerpo="confirmacion", mayday_id=ID_A),
+    dict(nombre="apagado_termico", paquete=DIFUSION,
+         descripcion="Formato 3: el nodo avisa que se apaga por calor (escalón 2 de su protección térmica, D118).",
+         servidor="D126: estado 'apagado térmico' (aviso, no mayday) hasta el próximo paquete del nodo.",
+         formato=3, ts_tx=t(200), cuerpo="apagado_termico"),
+    dict(nombre="legado_latido_con_temperatura", paquete=DIFUSION,
+         descripcion="Bytes fijos de un latido Formato 2 anterior a D125, con temp_dc = 37,0 °C (campo 6, hoy reservado).",
+         servidor="D125: se decodifica igual; la temperatura se ignora (no hay temp_c) y el resto del latido vale.",
+         crudo_hex="0802159880216b2a1008011001182d200130e40538bf024054",
+         esperado={"tipo": "latido", "formato": 2, "ts_tx": "2026-12-15T18:02:00Z", "modo": "wearable",
+                   "estado_local": "movimiento", "contador": 45, "tiene_clave_gw": True, "mayday_id": None,
+                   "numero_servicio": 319, "bat_pct": 84}),
+    dict(nombre="legado_termica", paquete=DIFUSION,
+         descripcion="Bytes fijos de una alerta Termica del formato 1 (campo 7 del sobre, hoy reservado), a 61,2 °C.",
+         servidor="D125: sin cuerpo conocido; se registra como paquete sin cuerpo y no genera estado.",
+         crudo_hex="0801158480216b3a0308c809",
+         esperado={"tipo": None, "formato": 1, "ts_tx": "2026-12-15T18:01:40Z"}),
     dict(nombre="formato_futuro", paquete=DIRECTO,
-         descripcion="Mayday con formato 3 y un campo que el formato 2 no conoce (campo 20 del sobre).",
+         descripcion="Mayday con formato 4 y un campo que el formato 3 no conoce (campo 20 del sobre).",
          servidor="D62: se intenta decodificar igual y se registra; nunca se descarta un mayday por la versión.",
-         formato=3, ts_tx=t(0), cuerpo="mayday", mayday_id=ID_A, n_envio=0, pos=POS_1, extra_hex="a0012a"),
+         formato=4, ts_tx=t(0), cuerpo="mayday", mayday_id=ID_A, n_envio=0, pos=POS_1, extra_hex="a0012a"),
     dict(nombre="robustez_truncado", paquete=DIRECTO,
          descripcion="Los primeros 20 bytes del mayday_primer_envio (paquete truncado).",
          servidor="Por decidir en P8. Propuesta: no se cae, guarda el evento crudo y lo muestra en la vista técnica.",
@@ -203,8 +214,6 @@ def armar(pb, v: dict) -> bytes:
         p.latido.contador = v["contador"]
         p.latido.clave_gateway = v["clave_gateway"]
         p.latido.mayday_activo = v["mayday_activo"]
-        if v["temp_c"] is not None:
-            p.latido.temp_dc = round(v["temp_c"] * 10)
         if v.get("numero_servicio"):
             p.latido.numero_servicio = v["numero_servicio"]
         if v.get("bat_pct") is not None:
@@ -213,8 +222,8 @@ def armar(pb, v: dict) -> bytes:
     elif c == "inmovilidad":
         p.inmovilidad.seg_quieto = v["seg_quieto"]
         p.inmovilidad.ts_inicio = epoch(v["ts_inicio"])
-    elif c == "termica":
-        p.termica.temp_dc = round(v["temp_c"] * 10)
+    elif c == "apagado_termico":
+        p.apagado_termico.SetInParent()
     elif c == "confirmacion":
         p.confirmacion.mayday_id = v["mayday_id"]
     return p.SerializeToString() + bytes.fromhex(v.get("extra_hex", ""))
@@ -223,7 +232,7 @@ def armar(pb, v: dict) -> bytes:
 MODO = {"MODO_DESCONOCIDO": "desconocido", "WEARABLE": "wearable", "REPETIDOR": "repetidor", "GATEWAY": "gateway"}
 ESTADO = {"ESTADO_SIN_DATO": "sin_dato", "EN_MOVIMIENTO": "movimiento", "QUIETO": "quieto", "INMOVIL": "inmovil"}
 TIPO = {"mayday": "mayday", "cancelacion": "cancelacion", "latido": "latido",
-        "inmovilidad": "inmovil", "termica": "termica", "confirmacion": "confirmacion", None: None}
+        "inmovilidad": "inmovil", "apagado_termico": "apagado_termico", "confirmacion": "confirmacion", None: None}
 
 
 def esperado(v: dict) -> dict:
@@ -236,15 +245,13 @@ def esperado(v: dict) -> dict:
               "alt_m": pos.get("alt_m"), "ts_fix": iso(pos.get("ts_fix"))}
     elif c == "latido":
         e |= {"modo": MODO[v["modo"]], "estado_local": ESTADO[v["estado"]], "contador": v["contador"],
-              "tiene_clave_gw": v["clave_gateway"], "mayday_id": v["mayday_activo"] or None, "temp_c": v["temp_c"]}
+              "tiene_clave_gw": v["clave_gateway"], "mayday_id": v["mayday_activo"] or None}
         if v.get("numero_servicio"):
             e["numero_servicio"] = v["numero_servicio"]
         if v.get("bat_pct") is not None:
             e["bat_pct"] = v["bat_pct"]
     elif c == "inmovilidad":
         e |= {"seg_quieto": v["seg_quieto"], "ts_ultimo_movimiento": iso(v["ts_inicio"])}
-    elif c == "termica":
-        e |= {"temp_c": v["temp_c"]}
     elif c == "confirmacion":
         e |= {"mayday_id": v["mayday_id"]}
     return e
@@ -273,16 +280,13 @@ def interpretar(pb, crudo: bytes) -> dict:
     elif c == "latido":
         la = p.latido
         e |= {"modo": MODO[pb.Modo.Name(la.modo)], "estado_local": ESTADO[pb.EstadoLocal.Name(la.estado)],
-              "contador": la.contador, "tiene_clave_gw": la.clave_gateway, "mayday_id": la.mayday_activo or None,
-              "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None}
+              "contador": la.contador, "tiene_clave_gw": la.clave_gateway, "mayday_id": la.mayday_activo or None}
         if la.numero_servicio:
             e["numero_servicio"] = la.numero_servicio
         if la.HasField("bat_pct"):
             e["bat_pct"] = la.bat_pct
     elif c == "inmovilidad":
         e |= {"seg_quieto": p.inmovilidad.seg_quieto, "ts_ultimo_movimiento": desde_epoch(p.inmovilidad.ts_inicio)}
-    elif c == "termica":
-        e |= {"temp_c": p.termica.temp_dc / 10}
     elif c == "confirmacion":
         e |= {"mayday_id": p.confirmacion.mayday_id}
     if c is None and not crudo:
@@ -296,7 +300,8 @@ def generar(pb) -> dict:
     for v in VECTORES:
         if "crudo_hex" in v:
             crudo = bytes.fromhex(v["crudo_hex"])
-            esp = interpretar(pb, crudo)  # sin especificación humana: se documenta lo que da protobuf
+            # Los legado_* traen su interpretación escrita; el resto documenta lo que da protobuf.
+            esp = v["esperado"] if "esperado" in v else interpretar(pb, crudo)
         elif "crudo_de" in v:
             crudo = hechos[v["crudo_de"]][: v["truncar"]]
             esp = {"error": "DecodeError"}
@@ -310,10 +315,10 @@ def generar(pb) -> dict:
         salida.append({"nombre": v["nombre"], "descripcion": v["descripcion"], "paquete_meshtastic": v["paquete"],
                        "hex": crudo.hex(), "bytes": len(crudo), "esperado": esp, "servidor": v["servidor"]})
     return {
-        "formato": 2,
+        "formato": 3,
         "puerto": 300,
         "proto": "proto/lorabeacon.proto",
-        "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67, D91 y D99 de la ERS",
+        "decisiones": "D50, D51, D55, D60, D62, D67, D91, D99, D123, D125 y D126 de la ERS",
         "generado_con": {
             "script": "proto/vectores/generar.py",
             "protobuf": importlib.metadata.version("protobuf"),
@@ -322,7 +327,7 @@ def generar(pb) -> dict:
         "convenciones": {
             "hex": "Data.payload del paquete Meshtastic (portnum 300), sin cifrado ni encabezado",
             "esperado": "nombres y unidades de EventoRadio (server/lora_beacon/ingest/modelo.py): horas UTC en ISO "
-                        "8601, None = sin dato; lat y lon en grados WGS-84; temp_c en °C; mayday_id entero",
+                        "8601, None = sin dato; lat y lon en grados WGS-84; mayday_id entero",
             "escenario": "Horas relativas a 2026-12-15T18:00:00Z; posiciones ficticias cerca de Valparaíso",
         },
         "vectores": salida,

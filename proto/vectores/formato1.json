@@ -1,16 +1,16 @@
 {
-  "formato": 2,
+  "formato": 3,
   "puerto": 300,
   "proto": "proto/lorabeacon.proto",
-  "decisiones": "D50, D51, D53, D55, D60, D61, D62, D67, D91 y D99 de la ERS",
+  "decisiones": "D50, D51, D55, D60, D62, D67, D91, D99, D123, D125 y D126 de la ERS",
   "generado_con": {
     "script": "proto/vectores/generar.py",
-    "protobuf": "7.36.2",
-    "grpcio_tools": "1.86.0"
+    "protobuf": "7.37.1",
+    "grpcio_tools": "1.86.1"
   },
   "convenciones": {
     "hex": "Data.payload del paquete Meshtastic (portnum 300), sin cifrado ni encabezado",
-    "esperado": "nombres y unidades de EventoRadio (server/lora_beacon/ingest/modelo.py): horas UTC en ISO 8601, None = sin dato; lat y lon en grados WGS-84; temp_c en °C; mayday_id entero",
+    "esperado": "nombres y unidades de EventoRadio (server/lora_beacon/ingest/modelo.py): horas UTC en ISO 8601, None = sin dato; lat y lon en grados WGS-84; mayday_id entero",
     "escenario": "Horas relativas a 2026-12-15T18:00:00Z; posiciones ficticias cerca de Valparaíso"
   },
   "vectores": [
@@ -47,8 +47,8 @@
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0801153e80216b2a1008011003182a20012dd4c3b2a130d805",
-      "bytes": 25,
+      "hex": "0801153e80216b2a0d08011003182a20012dd4c3b2a1",
+      "bytes": 22,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -57,8 +57,7 @@
         "estado_local": "inmovil",
         "contador": 42,
         "tiene_clave_gw": true,
-        "mayday_id": 2712847316,
-        "temp_c": 36.4
+        "mayday_id": 2712847316
       },
       "servidor": "D51: el mayday activo es una copia más (regla 2). D55: 'inmóvil' inicia la inmovilidad si no había."
     },
@@ -220,8 +219,8 @@
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0801152080216b2a0b0801100118292001308206",
-      "bytes": 20,
+      "hex": "0801152080216b2a080801100118292001",
+      "bytes": 17,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -230,21 +229,20 @@
         "estado_local": "movimiento",
         "contador": 41,
         "tiene_clave_gw": true,
-        "mayday_id": null,
-        "temp_c": 38.5
+        "mayday_id": null
       },
       "servidor": "Renueva el último contacto; 'movimiento' termina una inmovilidad (E4)."
     },
     {
-      "nombre": "latido_quieto_sin_clave_temp_cero",
-      "descripcion": "Wearable quieto, sin la clave del gateway, con temperatura 0,0 °C (presente).",
+      "nombre": "latido_quieto_sin_clave",
+      "descripcion": "Wearable quieto, sin la clave del gateway.",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0801152080216b2a080801100218073000",
-      "bytes": 17,
+      "hex": "0801152080216b2a06080110021807",
+      "bytes": 15,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -253,21 +251,20 @@
         "estado_local": "quieto",
         "contador": 7,
         "tiene_clave_gw": false,
-        "mayday_id": null,
-        "temp_c": 0.0
+        "mayday_id": null
       },
-      "servidor": "SW-INT-03: avisar la falta de clave. 0,0 °C es una lectura (temp_c = 0.0), no 'sin sensor'."
+      "servidor": "SW-INT-03: avisar la falta de clave."
     },
     {
       "nombre": "latido_tras_reinicio",
-      "descripcion": "Primer latido tras un reinicio: contador 0, aún sin lectura del acelerómetro, -2,5 °C.",
+      "descripcion": "Primer latido tras un reinicio: contador 0 y aún sin lectura del acelerómetro.",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "08012a06080120013031",
-      "bytes": 10,
+      "hex": "08012a0408012001",
+      "bytes": 8,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -276,37 +273,13 @@
         "estado_local": "sin_dato",
         "contador": 0,
         "tiene_clave_gw": true,
-        "mayday_id": null,
-        "temp_c": -2.5
+        "mayday_id": null
       },
       "servidor": "D62: si el contador baja respecto del anterior, el equipo se reinició. 'Sin dato' no cambia el estado."
     },
     {
-      "nombre": "latido_fin_termica",
-      "descripcion": "Latido con 57,9 °C, después de una alerta térmica.",
-      "paquete_meshtastic": {
-        "portnum": 300,
-        "to": "difusión",
-        "want_ack": false
-      },
-      "hex": "0801159880216b2a0b08011001182c2001308609",
-      "bytes": 20,
-      "esperado": {
-        "tipo": "latido",
-        "formato": 1,
-        "ts_tx": "2026-12-15T18:02:00Z",
-        "modo": "wearable",
-        "estado_local": "movimiento",
-        "contador": 44,
-        "tiene_clave_gw": true,
-        "mayday_id": null,
-        "temp_c": 57.9
-      },
-      "servidor": "D53: una lectura que no supera U_term (60 °C) termina la alerta térmica."
-    },
-    {
       "nombre": "latido_repetidor",
-      "descripcion": "Latido de un repetidor sin acelerómetro ni sensor de temperatura.",
+      "descripcion": "Latido de infraestructura de un repetidor, sin acelerómetro ni dato de batería.",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "difusión",
@@ -322,21 +295,20 @@
         "estado_local": "sin_dato",
         "contador": 300,
         "tiene_clave_gw": false,
-        "mayday_id": null,
-        "temp_c": null
+        "mayday_id": null
       },
-      "servidor": "SIS-CON-08: modo repetidor. Sin temperatura: temp_c = None (no 0)."
+      "servidor": "SIS-CON-08 y D123: modo repetidor; sin batería informada, bat_pct = None."
     },
     {
       "nombre": "latido_gateway",
-      "descripcion": "Latido del gateway (infraestructura con USB de datos).",
+      "descripcion": "Anuncio del gateway (infraestructura con USB de datos): su único latido por radio (D123).",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0801152080216b2a070803180c30ec04",
-      "bytes": 16,
+      "hex": "0801152080216b2a040803180c",
+      "bytes": 13,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -345,10 +317,9 @@
         "estado_local": "sin_dato",
         "contador": 12,
         "tiene_clave_gw": false,
-        "mayday_id": null,
-        "temp_c": 31.0
+        "mayday_id": null
       },
-      "servidor": "SIS-CON-08: modo gateway."
+      "servidor": "SIS-CON-08: modo gateway. SW-INT-04: los wearables aprenden de aquí el node_id y la clave del gateway."
     },
     {
       "nombre": "latido_con_numero_servicio",
@@ -358,8 +329,8 @@
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0801155c80216b2a0e08011001182b200130e80538bf02",
-      "bytes": 23,
+      "hex": "0801155c80216b2a0b08011001182b200138bf02",
+      "bytes": 20,
       "esperado": {
         "tipo": "latido",
         "formato": 1,
@@ -369,7 +340,6 @@
         "contador": 43,
         "tiene_clave_gw": true,
         "mayday_id": null,
-        "temp_c": 37.2,
         "numero_servicio": 319
       },
       "servidor": "D90/D91: identifica automáticamente al voluntario contra el padrón offline (0 = sin asignar, volátil)."
@@ -413,24 +383,6 @@
       "servidor": "D62: inicio aproximado = ts_rx − seg_quieto."
     },
     {
-      "nombre": "termica",
-      "descripcion": "Alerta térmica a 61,2 °C (supera U_term = 60 °C).",
-      "paquete_meshtastic": {
-        "portnum": 300,
-        "to": "difusión",
-        "want_ack": false
-      },
-      "hex": "0801158480216b3a0308c809",
-      "bytes": 12,
-      "esperado": {
-        "tipo": "termica",
-        "formato": 1,
-        "ts_tx": "2026-12-15T18:01:40Z",
-        "temp_c": 61.2
-      },
-      "servidor": "SIS-CON-06 y D53: alerta térmica mientras la última lectura supere U_term."
-    },
-    {
       "nombre": "latido_con_bateria",
       "descripcion": "Latido Formato 2 con batería en mallas sin TELEMETRY_APP RF (D99).",
       "paquete_meshtastic": {
@@ -438,8 +390,8 @@
         "to": "difusión",
         "want_ack": false
       },
-      "hex": "0802159880216b2a1008011001182d200130e40538bf024054",
-      "bytes": 25,
+      "hex": "0802159880216b2a0d08011001182d200138bf024054",
+      "bytes": 22,
       "esperado": {
         "tipo": "latido",
         "formato": 2,
@@ -449,7 +401,6 @@
         "contador": 45,
         "tiene_clave_gw": true,
         "mayday_id": null,
-        "temp_c": 37.0,
         "numero_servicio": 319,
         "bat_pct": 84
       },
@@ -474,7 +425,6 @@
         "contador": 301,
         "tiene_clave_gw": false,
         "mayday_id": null,
-        "temp_c": null,
         "bat_pct": 101
       },
       "servidor": "D99 / SIS-CON-08: bat_pct = 101 indica alimentación externa sin TELEMETRY_APP."
@@ -498,8 +448,66 @@
       "servidor": "D99: wearable recibe confirmacion(mayday_id) para ACK vibratorio < 3 s incluso sin PKC."
     },
     {
+      "nombre": "apagado_termico",
+      "descripcion": "Formato 3: el nodo avisa que se apaga por calor (escalón 2 de su protección térmica, D118).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "080315e880216b4a00",
+      "bytes": 9,
+      "esperado": {
+        "tipo": "apagado_termico",
+        "formato": 3,
+        "ts_tx": "2026-12-15T18:03:20Z"
+      },
+      "servidor": "D126: estado 'apagado térmico' (aviso, no mayday) hasta el próximo paquete del nodo."
+    },
+    {
+      "nombre": "legado_latido_con_temperatura",
+      "descripcion": "Bytes fijos de un latido Formato 2 anterior a D125, con temp_dc = 37,0 °C (campo 6, hoy reservado).",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0802159880216b2a1008011001182d200130e40538bf024054",
+      "bytes": 25,
+      "esperado": {
+        "tipo": "latido",
+        "formato": 2,
+        "ts_tx": "2026-12-15T18:02:00Z",
+        "modo": "wearable",
+        "estado_local": "movimiento",
+        "contador": 45,
+        "tiene_clave_gw": true,
+        "mayday_id": null,
+        "numero_servicio": 319,
+        "bat_pct": 84
+      },
+      "servidor": "D125: se decodifica igual; la temperatura se ignora (no hay temp_c) y el resto del latido vale."
+    },
+    {
+      "nombre": "legado_termica",
+      "descripcion": "Bytes fijos de una alerta Termica del formato 1 (campo 7 del sobre, hoy reservado), a 61,2 °C.",
+      "paquete_meshtastic": {
+        "portnum": 300,
+        "to": "difusión",
+        "want_ack": false
+      },
+      "hex": "0801158480216b3a0308c809",
+      "bytes": 12,
+      "esperado": {
+        "tipo": null,
+        "formato": 1,
+        "ts_tx": "2026-12-15T18:01:40Z"
+      },
+      "servidor": "D125: sin cuerpo conocido; se registra como paquete sin cuerpo y no genera estado."
+    },
+    {
       "nombre": "formato_futuro",
-      "descripcion": "Mayday con formato 3 y un campo que el formato 2 no conoce (campo 20 del sobre).",
+      "descripcion": "Mayday con formato 4 y un campo que el formato 3 no conoce (campo 20 del sobre).",
       "paquete_meshtastic": {
         "portnum": 300,
         "to": "gateway",
@@ -507,11 +515,11 @@
         "want_response": false,
         "nota": "El mismo payload sale además en difusión por el canal privado (D28)."
       },
-      "hex": "0803152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216ba0012a",
+      "hex": "0804152080216b1a190dd4c3b2a112120dbf654dec15e5c450d518b806250c80216ba0012a",
       "bytes": 37,
       "esperado": {
         "tipo": "mayday",
-        "formato": 3,
+        "formato": 4,
         "ts_tx": "2026-12-15T18:00:00Z",
         "mayday_id": 2712847316,
         "n_envio": 0,

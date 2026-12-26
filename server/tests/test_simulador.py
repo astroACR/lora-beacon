@@ -205,13 +205,13 @@ async def test_inyeccion_inmovil_y_fin_e4(bd):
     assert estados(foto)["LB-03"] is Estado.OK
 
 
-async def test_inyeccion_termica_y_fin_d53(bd):
+async def test_inyeccion_apagado_termico_y_encendido_d126(bd):
     sim, pr, reloj, _ = await demo(bd)
-    sim.termica("LB-08", 63.0)
+    sim.apagado_termico("LB-08")
     foto = await avanzar(sim, pr, reloj, 1)
-    assert estados(foto)["LB-08"] is Estado.TERMICA
-    sim.enfriar("LB-08")
-    foto = await avanzar(sim, pr, reloj, E.t_latido_s)  # el próximo latido trae una lectura normal
+    assert estados(foto)["LB-08"] is Estado.APAGADO_TERMICO
+    sim.encender("LB-08")
+    foto = await avanzar(sim, pr, reloj, E.t_latido_s)  # el primer latido tras encender termina el aviso
     assert estados(foto)["LB-08"] is Estado.OK
 
 

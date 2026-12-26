@@ -32,7 +32,7 @@ def _t(seg: int) -> datetime:
     return datetime(2026, 12, 16, 12, 0, 0, tzinfo=TZ) + timedelta(seconds=seg)
 
 
-def test_a2_04_telemetry_app_no_apaga_estado_termica() -> None:
+def test_a2_04_telemetry_app_no_borra_lo_que_trajo_el_latido() -> None:
     p = ParamsMotor.desde(config.cargar())
     n = aplicar(
         None,
@@ -44,7 +44,6 @@ def test_a2_04_telemetry_app_no_apaga_estado_termica() -> None:
             estado_local=EstadoLocal.MOVIMIENTO,
             contador=1,
             tiene_clave_gw=True,
-            temp_c=63.5,
             bat_pct=75,
         ),
         p,
@@ -65,7 +64,7 @@ def test_a2_04_telemetry_app_no_apaga_estado_termica() -> None:
     assert ev_tel.temp_ambiente_c == 22.0
 
     n2 = aplicar(n, ev_tel, p)
-    assert n2.temp_c == 63.5
+    assert n2.temp_c is None  # D125: la temperatura no viaja por radio
     assert n2.temp_ambiente_c == 22.0
     assert n2.bat_pct == 74
 

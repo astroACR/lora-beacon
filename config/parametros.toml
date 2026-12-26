@@ -22,7 +22,7 @@ t_mayday_s = 2              # T_mayday, pulsación sostenida. Plan (tarea 1.6). 
 t_cancel_s = 5              # T_cancel, pulsación que cancela un mayday. Autor (D31); por validar en T1.6. PV.
 t_bloqueo_s = 5             # T_bloqueo, desde la activación, sin aceptar cancelación. Autor (D31); por validar en T1.6. PV.
 # T_tel se retiró (D123): la batería viaja en el latido (D99); el gateway informa por USB.
-u_term_c = 60               # U_term, alerta térmica interna. Plan (R8). Ver.
+# U_term se retiró (D125): la temperatura no viaja por radio; los umbrales térmicos viven en el firmware (D118).
 b_baja_pct = 20             # B_baja. Plan (R9). Inf.
 
 [radio]

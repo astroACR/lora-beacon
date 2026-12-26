@@ -81,7 +81,7 @@ def alarma(*, ack: float | None = None, cancelada: float | None = None, cerrada:
 
 def test_d42_umbral_es_k_latido_por_t_latido_mas_gracia():
     assert P.umbral_sin_reporte_s == 2 * 60 + 15
-    p3 = ParamsMotor(t_latido_s=60, k_latido=3, t_gracia_s=15, d_mov_m=12, u_term_c=60, b_baja_pct=20)
+    p3 = ParamsMotor(t_latido_s=60, k_latido=3, t_gracia_s=15, d_mov_m=12, b_baja_pct=20)
     assert p3.umbral_sin_reporte_s == 195
 
 
@@ -97,7 +97,7 @@ def test_sis_con_01_sin_reporte_al_cumplir_el_umbral():
 
 
 def test_sis_con_01_umbral_sale_de_los_parametros():
-    p3 = ParamsMotor(t_latido_s=60, k_latido=3, t_gracia_s=15, d_mov_m=12, u_term_c=60, b_baja_pct=20)
+    p3 = ParamsMotor(t_latido_s=60, k_latido=3, t_gracia_s=15, d_mov_m=12, b_baja_pct=20)
     n = nodo(latido(0))
     assert calcular(n, [], p3, s(194)).estado is Estado.OK
     assert calcular(n, [], p3, s(195)).estado is Estado.SIN_REPORTE
@@ -114,7 +114,7 @@ def test_sis_con_01_edad_del_contacto_desde_el_primer_segundo():
     ("telemetria", {"bat_pct": 80}),
     ("latido", {}),
     ("inmovil", {}),
-    ("termica", {"temp_c": 30}),
+    ("apagado_termico", {}),
     ("mayday", {"mayday_id": 7}),
     ("cancelacion", {"mayday_id": 7}),
 ])
@@ -196,28 +196,25 @@ def test_sis_con_03_copia_del_aviso_no_reinicia_la_hora():
     assert nodo(ev("inmovil", 10), ev("inmovil", 70)).inmovil_desde == s(10)
 
 
-# --- SIS-CON-06: térmica (D53) --------------------------------------------------------------
+# --- D126: apagado térmico (D118, D125) -----------------------------------------------------
 
 
-def test_sis_con_06_alerta_termica_sobre_u_term():
-    assert estado(ev("termica", 0, temp_c=63), ahora=1).estado is Estado.TERMICA
+def test_d126_aviso_de_apagado_termico():
+    assert estado(latido(0), ev("apagado_termico", 10), ahora=11).estado is Estado.APAGADO_TERMICO
 
 
-def test_sis_con_06_igual_a_u_term_no_alerta():
-    assert estado(ev("telemetria", 0, temp_c=60), ahora=1).estado is Estado.OK
+def test_d126_sigue_vigente_en_el_silencio_y_tapa_al_sin_reporte():
+    e = estado(latido(0), ev("apagado_termico", 10), ahora=1000)
+    assert e.estado is Estado.APAGADO_TERMICO
+    assert e.insignias == (Estado.SIN_REPORTE,)
 
 
-def test_sis_con_06_desde_la_telemetria():
-    assert estado(ev("telemetria", 0, temp_c=60.5), ahora=1).estado is Estado.TERMICA
+def test_d126_termina_con_cualquier_paquete_posterior():
+    assert estado(ev("apagado_termico", 0), latido(600), ahora=601).estado is Estado.OK
 
 
-def test_d53_termina_con_una_lectura_posterior_no_superior_a_u_term():
-    eventos = [ev("termica", 0, temp_c=63), ev("telemetria", 300, temp_c=58)]
-    assert estado(*eventos, ahora=301).estado is Estado.OK
-
-
-def test_d53_un_paquete_sin_temperatura_no_la_termina():
-    assert estado(ev("termica", 0, temp_c=63), latido(60), ahora=61).estado is Estado.TERMICA
+def test_d125_la_temperatura_ya_no_genera_alerta():
+    assert estado(ev("telemetria", 0, temp_c=80), ahora=1).estado is Estado.OK
 
 
 # --- SIS-CON-07: batería baja ----------------------------------------------------------------
@@ -294,14 +291,14 @@ def test_d43_orden_de_prioridad():
         Estado.MAYDAY,
         Estado.CANCELADO_BOMBERO,
         Estado.INMOVIL,
-        Estado.TERMICA,
+        Estado.APAGADO_TERMICO,
         Estado.SIN_REPORTE,
         Estado.BATERIA_BAJA,
     )
 
 
 def test_d43_todas_las_condiciones_a_la_vez():
-    eventos = [ev("telemetria", 0, bat_pct=10, temp_c=70), ev("inmovil", 1)]
+    eventos = [ev("telemetria", 0, bat_pct=10), ev("inmovil", 1), ev("apagado_termico", 2)]
     e = estado(*eventos, ahora=1000, alarmas=[alarma(), alarma(cancelada=2)])
     assert e.estado is Estado.MAYDAY
     assert e.insignias == PRIORIDAD[1:]
@@ -311,8 +308,8 @@ def test_d43_todas_las_condiciones_a_la_vez():
     "eventos, ahora, alarmas, esperado, insignias",
     [
         ([ev("telemetria", 0, bat_pct=10)], 200, [], Estado.SIN_REPORTE, (Estado.BATERIA_BAJA,)),
-        ([ev("telemetria", 0, temp_c=70)], 200, [], Estado.TERMICA, (Estado.SIN_REPORTE,)),
-        ([ev("inmovil", 0), ev("telemetria", 0, temp_c=70)], 1, [], Estado.INMOVIL, (Estado.TERMICA,)),
+        ([ev("apagado_termico", 0)], 200, [], Estado.APAGADO_TERMICO, (Estado.SIN_REPORTE,)),
+        ([ev("inmovil", 0), ev("apagado_termico", 0)], 1, [], Estado.INMOVIL, (Estado.APAGADO_TERMICO,)),
         ([ev("inmovil", 0)], 1, [alarma(cancelada=0.5)], Estado.CANCELADO_BOMBERO, (Estado.INMOVIL,)),
     ],
 )

@@ -16,7 +16,7 @@ def test_tabla_4_1_valores_iniciales():
     assert (e.d_mov_m, e.t_inmovil_s, e.t_mayday_s) == (12, 150, 2)
     assert (e.t_cancel_s, e.t_bloqueo_s) == (5, 5)
     assert not hasattr(e, "t_tel_wearable_s")  # D123: T_tel retirado
-    assert (e.u_term_c, e.b_baja_pct) == (60, 20)
+    assert e.b_baja_pct == 20 and not hasattr(e, "u_term_c")  # D125
     r = p.radio
     assert (r.u_canal_pct, r.eirp_max_dbm, r.m_desv_db, r.m_obst_db) == (25, 27, 5, [10, 15])
     assert r.rssi_alerta_dbm == -115

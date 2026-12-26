@@ -310,13 +310,13 @@ async def test_sis_con_03_inmovil_y_su_fin_por_latido_en_movimiento(bd, reloj, r
     assert registro.de("bombero:")[-2:] == [("ok", "inmovil"), ("inmovil", "ok")]
 
 
-async def test_sis_con_06_termica_y_su_fin_con_una_lectura_normal(bd, reloj, registro):
+async def test_d126_apagado_termico_y_su_fin_con_el_proximo_paquete(bd, reloj, registro):
     await preparar(bd)
     pr = await procesador(bd, reloj, registro)
     await latidos(pr, reloj)
-    foto = await pr.procesar([ev(SOTO, "termica", reloj.avanzar(5), temp_c=63.0)])
-    assert fila(foto, "J. Soto").calculado.estado is Estado.TERMICA
-    foto = await pr.procesar([ev(SOTO, "telemetria", reloj.avanzar(300), temp_c=45.0, bat_pct=70)])
+    foto = await pr.procesar([ev(SOTO, "apagado_termico", reloj.avanzar(5))])
+    assert fila(foto, "J. Soto").calculado.estado is Estado.APAGADO_TERMICO
+    foto = await pr.procesar([ev(SOTO, "latido", reloj.avanzar(300), bat_pct=70)])
     assert fila(foto, "J. Soto").calculado.estado is Estado.OK
 
 
@@ -395,7 +395,7 @@ async def test_reconstruye_el_estado_al_reiniciar(bd, reloj):
     await preparar(bd)
     pr = await procesador(bd, reloj)
     await pr.procesar([ev(ROJAS, "pos", reloj(), lat=LAT, lon=LON), ev(ROJAS, "inmovil", reloj.avanzar(5)),
-                       ev(SOTO, "telemetria", reloj.avanzar(1), bat_pct=12, temp_c=61.5),
+                       ev(SOTO, "telemetria", reloj.avanzar(1), bat_pct=12),
                        ev(SOTO, "mayday", reloj.avanzar(1), mayday_id=MAYDAY_A)])
     otro = await procesador(bd, reloj)
     assert otro.nodos == pr.nodos
@@ -452,7 +452,6 @@ def test_evento_radio_valida_lo_minimo():
         ({"ts_rx": datetime(2026, 11, 30)}, "zona horaria"),
         ({"lat": LAT}, "juntas"),
         ({"tipo": TipoEvento.MAYDAY}, "mayday_id"),
-        ({"tipo": TipoEvento.TERMICA}, "temperatura"),
         ({"mayday_id": -1}, "mayday_id"),
         ({"modo": "satelite"}, "satelite"),
     ):

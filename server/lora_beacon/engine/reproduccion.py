@@ -128,7 +128,7 @@ async def construir_reproduccion(
             if d.hasta is not None:
                 instantes.add(d.hasta)
     for e in evs:
-        if e.tipo in (TipoEvento.INMOVIL, TipoEvento.TERMICA):
+        if e.tipo in (TipoEvento.INMOVIL, TipoEvento.APAGADO_TERMICO):
             instantes.add(e.ts_rx)
     if inc.fin is not None:
         hitos.append({"ts": tiempo.a_texto(inc.fin), "tipo": "fin", "etiqueta": "Cierre del incidente"})

@@ -98,7 +98,6 @@ class _Nodo:
     activo_desde: datetime | None = None
     silencio_desde: datetime | None = None
     detenido_desde: datetime | None = None
-    temp_forzada: float | None = None
     mayday_id: int | None = None
     mayday_desde: datetime | None = None
     contador: int = 0
@@ -476,8 +475,6 @@ class Simulador:
             wearable = n.modo is Modo.WEARABLE
             # D62: el mayday activo solo mientras no esté cancelado (cancelar() lo borra).
             mayday = n.mayday_id if n.mayday_desde is not None and t >= n.mayday_desde else None
-            # D61: la temperatura interna viaja en el latido, en décimas de °C, desde todo nodo.
-            temp = n.temp_forzada if n.temp_forzada is not None else n.temp_c + self._rng.gauss(0, 0.5)
             ev = self._evento(
                 n,
                 TipoEvento.LATIDO,
@@ -487,7 +484,6 @@ class Simulador:
                 estado_local=self._estado_local(n, t) if wearable else EstadoLocal.SIN_DATO,
                 tiene_clave_gw=n.tiene_clave_gw,
                 mayday_id=mayday,
-                temp_c=round(temp, 1),
                 bat_pct=self._bat(n, t),  # Formato 2 (D99): la batería viaja en el latido
             )
             n.contador += 1
@@ -670,15 +666,17 @@ class Simulador:
             n.detenido_desde = None
             n.sesion_local += 1
 
-    def termica(self, etiqueta: str, temp_c: float) -> None:
-        """La temperatura interna supera U_term (SIS-CON-06): alerta y lecturas altas hasta enfriar."""
+    def apagado_termico(self, etiqueta: str) -> None:
+        """El nodo llega al escalón 2 de su protección térmica (D118): avisa y se apaga (D125, D126)."""
         n, t = self._por_etiqueta(etiqueta), self._cursor
-        n.temp_forzada = temp_c
-        self._programar(t, n, "evento", self._evento(n, TipoEvento.TERMICA, t, temp_c=temp_c))
+        self._programar(t, n, "evento", self._evento(n, TipoEvento.APAGADO_TERMICO, t))
+        n.silencio_desde = t + self._s(1)
 
-    def enfriar(self, etiqueta: str) -> None:
-        """La temperatura vuelve a la normal: la alerta termina con la próxima lectura (D53)."""
-        self._por_etiqueta(etiqueta).temp_forzada = None
+    def encender(self, etiqueta: str) -> None:
+        """El bombero vuelve a encender el nodo tras enfriarse: arranca con el contador en 0."""
+        n = self._por_etiqueta(etiqueta)
+        n.silencio_desde = None
+        n.contador = 0
 
     def reiniciar(self, etiqueta: str) -> None:
         """Simula el reinicio de un wearable: contador vuelve a 0 y numero_servicio se borra (0)."""
@@ -693,7 +691,6 @@ class Simulador:
             contador=0,
             tiene_clave_gw=n.tiene_clave_gw,
             mayday_id=n.mayday_id,
-            temp_c=round(n.temp_c, 1),
             numero_servicio=None,
         )
         n.contador = 1

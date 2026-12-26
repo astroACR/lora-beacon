@@ -88,7 +88,6 @@ class _EstadoNodoSim:
     alt_m: int
     contador: int = 0
     bat_pct: int = 92
-    temp_c: float = 34.0
     hops: int = 0
     rssi: int = -85
     snr: float = 6.5
@@ -186,7 +185,6 @@ class GatewayVirtual:
                 lon=round(BASE_LON + radio_deg * math.cos(angulo), 7),
                 alt_m=BASE_ALT_M + (idx * 7) % 45,
                 bat_pct=101 if eq.tipo is TipoDispositivo.GATEWAY else self._rng.randint(72, 98),
-                temp_c=29.0 if eq.tipo is not TipoDispositivo.WEARABLE else round(self._rng.uniform(33.5, 37.5), 1),
                 hops=hops,
                 rssi=rssi,
                 snr=snr,
@@ -204,7 +202,6 @@ class GatewayVirtual:
                 lon=round(BASE_LON - 0.0028, 7),
                 alt_m=BASE_ALT_M + 22,
                 bat_pct=65,
-                temp_c=35.2,
                 hops=1,
                 rssi=-102,
                 snr=-1.5,
@@ -425,7 +422,6 @@ class GatewayVirtual:
 
         if tipo is TipoEvento.LATIDO:
             portnum = puerto_privado.PUERTO
-            temp_c = None if st.equipo.tipo is TipoDispositivo.REPETIDOR else st.temp_c
             pkt.decoded.portnum = portnum
             pkt.decoded.payload = puerto_privado.codificar_latido(
                 ts_tx=ts_sim,
@@ -434,8 +430,7 @@ class GatewayVirtual:
                 contador=st.contador,
                 clave_gateway=True,
                 mayday_activo=st.mayday_id,
-                temp_c=temp_c,
-                bat_pct=st.bat_pct,  # Formato 2 (D99)
+                bat_pct=st.bat_pct,  # Formato 2 (D99); sin temperatura (D125)
             )
             st.contador += 1
         elif tipo is TipoEvento.MAYDAY:

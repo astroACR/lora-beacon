@@ -1,18 +1,18 @@
-"""Mensajes propios del puerto privado: formato 1 (proto/lorabeacon.proto; D60, D61 y D62).
+"""Mensajes propios del puerto privado: formato 3 (proto/lorabeacon.proto; D60, D62, D99 y D125).
 
 Toda la decodificación de los payloads del puerto privado vive en este módulo, y solo aquí.
 
-* Puerto 300 (D60). Formato 1 (D62): un sobre `Paquete` con la versión del formato, la hora de
-  envío (UTC en segundos; 0 = sin hora) y un solo cuerpo (mayday, cancelación, latido,
-  inmovilidad o térmica). La temperatura interna viaja en el latido (D61).
+* Puerto 300 (D60). Formato 3 (D62, D99, D125): un sobre `Paquete` con la versión del formato, la
+  hora de envío (UTC en segundos; 0 = sin hora) y un solo cuerpo (mayday, cancelación, latido,
+  inmovilidad, confirmación o apagado térmico). La temperatura ya no viaja por radio (D125): el
+  `temp_dc` de un latido antiguo se ignora y una `Termica` antigua llega sin cuerpo conocido.
 * Las clases protobuf salen de `_lorabeacon_pb2.py`, armadas solo con `google.protobuf` (sin
   protoc ni grpcio-tools en el servidor). `interpretar_crudo` reproduce la referencia de
   proto/vectores/generar.py (`interpretar`) y `decodificar` entrega el `EventoRadio` que guarda la
   ingesta. Los `codificar_*` arman los mismos bytes que el firmware (gateway virtual y pruebas).
 * Reglas de D62 que aplica el decodificador: un `formato` mayor se intenta decodificar igual y se
   registra (nunca se descarta un mayday por la versión); 0 en una hora es "sin hora" (None); 0 en
-  `mayday_activo` es "ninguno" (None); la temperatura llega en décimas de °C, y en el latido su
-  ausencia es "sin sensor" (None), mientras que 0 es una lectura de 0,0 °C.
+  `mayday_activo` es "ninguno" (None).
 * Un payload que no se puede decodificar (truncado, vacío, sin cuerpo o un mayday sin id) lanza
   `ErrorFormato`, que es un `ErrorEvento`: el adaptador lo registra y sigue (P8).
 """
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PUERTO = 300  # D60: rango privado 256–511 de Meshtastic 2.7.26
-FORMATO = 2  # D62 / D99: versión actual (retrocompatible con formato 1)
+FORMATO = 3  # D62 / D125: versión actual (retrocompatible con los formatos 1 y 2)
 
 
 class Modo(StrEnum):
@@ -81,7 +81,7 @@ _TIPO = {
     "cancelacion": TipoEvento.CANCELACION,
     "latido": TipoEvento.LATIDO,
     "inmovilidad": TipoEvento.INMOVIL,
-    "termica": TipoEvento.TERMICA,
+    "apagado_termico": TipoEvento.APAGADO_TERMICO,
     "confirmacion": TipoEvento.CONFIRMACION,
 }
 
@@ -258,7 +258,6 @@ def interpretar_crudo(crudo: bytes) -> dict[str, Any]:
             "contador": la.contador,
             "tiene_clave_gw": la.clave_gateway,
             "mayday_id": la.mayday_activo or None,
-            "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None,
         }
         if la.numero_servicio:
             e["numero_servicio"] = la.numero_servicio
@@ -269,8 +268,6 @@ def interpretar_crudo(crudo: bytes) -> dict[str, Any]:
             "seg_quieto": p.inmovilidad.seg_quieto,
             "ts_ultimo_movimiento": _iso(_desde_epoch(p.inmovilidad.ts_inicio)),
         }
-    elif c == "termica":
-        e |= {"temp_c": p.termica.temp_dc / 10}
     elif c == "confirmacion":
         e |= {"mayday_id": p.confirmacion.mayday_id}
     if c is None and not crudo:
@@ -365,7 +362,6 @@ def decodificar(
             "contador": la.contador,
             "tiene_clave_gw": la.clave_gateway,
             "mayday_id": la.mayday_activo or None,
-            "temp_c": la.temp_dc / 10 if la.HasField("temp_dc") else None,  # 0 es 0,0 °C (D61)
             "numero_servicio": la.numero_servicio or None,
             "bat_pct": la.bat_pct if la.HasField("bat_pct") else None,
         }
@@ -374,8 +370,6 @@ def decodificar(
             "seg_quieto": p.inmovilidad.seg_quieto,
             "ts_ultimo_movimiento": _desde_epoch(p.inmovilidad.ts_inicio),
         }
-    elif c == "termica":
-        campos |= {"temp_c": p.termica.temp_dc / 10}
     elif c == "confirmacion":
         if p.confirmacion.mayday_id == 0:
             raise _error(f"nodo {node_id:#010x}: confirmacion sin mayday_id (D50 exige un id distinto de 0)")
@@ -384,10 +378,6 @@ def decodificar(
 
 
 # --- Codificadores (gateway virtual y pruebas) --------------------------------------------------
-
-
-def _deci(temp_c: float) -> int:
-    return round(temp_c * 10)
 
 
 def _sobre(ts_tx: datetime | None, formato: int) -> Any:
@@ -468,12 +458,11 @@ def codificar_latido(
     contador: int,
     clave_gateway: bool,
     mayday_activo: int | None = None,
-    temp_c: float | None = None,
     numero_servicio: int | None = None,
     bat_pct: int | None = None,
     formato: int = FORMATO,
 ) -> bytes:
-    """Latido (D51, D61, D99): `temp_c=None` = sin sensor; `bat_pct=101` = alimentación externa."""
+    """Latido (D51, D99, D125): `bat_pct=101` = alimentación externa. Sin temperatura (D125)."""
     if bat_pct is not None and bat_pct < 0:
         raise ValueError(f"bat_pct negativo: {bat_pct}")
     pb = _pb()
@@ -484,8 +473,6 @@ def codificar_latido(
     la.contador = contador
     la.clave_gateway = clave_gateway
     la.mayday_activo = mayday_activo or 0
-    if temp_c is not None:
-        la.temp_dc = _deci(temp_c)
     if numero_servicio:
         la.numero_servicio = numero_servicio
     if bat_pct is not None:
@@ -515,9 +502,8 @@ def codificar_inmovilidad(
     return p.SerializeToString()
 
 
-def codificar_termica(*, ts_tx: datetime | None, temp_c: float, formato: int = FORMATO) -> bytes:
-    """Alerta térmica (SIS-CON-06, D53)."""
+def codificar_apagado_termico(*, ts_tx: datetime | None, formato: int = FORMATO) -> bytes:
+    """Aviso de apagado por calor (D118, D125, D126): el nodo se apaga justo después de enviarlo."""
     p = _sobre(ts_tx, formato)
-    p.termica.temp_dc = _deci(temp_c)
-    p.termica.SetInParent()
+    p.apagado_termico.SetInParent()
     return p.SerializeToString()

@@ -152,7 +152,7 @@ async def test_d41_tipos_de_evento_segun_b2(bd):
                 continue
             await eventos.guardar(tx, EventoNuevo(node_id=1, tipo=tipo, ts_rx=T0))
     assert {e.tipo for e in await eventos.listar(bd.lector)} == {
-        "pos", "latido", "mayday", "cancelacion", "inmovil", "termica", "telemetria"
+        "pos", "latido", "mayday", "cancelacion", "inmovil", "termica", "telemetria", "apagado_termico"
     }
     # "acceso" salió de los eventos con D38 y "bateria" pasó a "telemetria" (D41).
     for tipo in ("acceso", "bateria"):
