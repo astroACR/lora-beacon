@@ -2,9 +2,16 @@
 
 Todos los cambios relevantes de **LoRa Beacon** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado usa [SemVer](https://semver.org/lang/es/).
-Las decisiones de diseño (`D1–D128+`) y el seguimiento de hitos viven en **Notion** (`LoRa Beacon — Centro de Proyecto`).
+Las decisiones de diseño (`D1–D129+`) y el seguimiento de hitos viven en **Notion** (`LoRa Beacon — Centro de Proyecto`).
 
 ## [Unreleased]
+
+### Formato 3: apagado térmico y latido por rol (26-12-2026, `D123`, `D125`, `D126`, `D129`)
+Avance sin nodos reales; detalle en `docs/agentes/BITACORA.md` (B-0009).
+- **Contrato (`proto/`):** Formato 3. `Latido.temp_dc` y `Termica` quedan reservados (la temperatura no viaja por radio) y se agrega `ApagadoTermico`. 25 vectores, dos de ellos con bytes de antes de `D125` para probar la compatibilidad.
+- **Servidor:** estado `apagado_termico` en lugar de `termica` en la prioridad de estados (hasta el próximo paquete del nodo); se retira `U_term`; migración `0006` (tipo de evento nuevo); demo con "Apagado por calor" y "Vuelve a encender".
+- **Web:** insignia "Apagado por calor" e ícono de rombo con "controlar por radio"; sin columna de temperatura en la Vista RF ni en la tarjeta.
+- **Firmware (`firmware/`, `2.7.26-lb.2`):** modo del latido según el rol y gateway solo con su anuncio (`D123`); escalones térmicos locales de `D118` (potencia reducida, luego aviso y apagado), sin apagar con mayday activo (`D129`). Sin probar en banco.
 
 ### Conciliación P9 (17 al 23-12-2026, `D103–D128`)
 Corrige los hallazgos del informe de reconciliación del 17-12. Detalle por fase en `docs/plan-prototipo-ci.md` (sección 10) y en `docs/agentes/BITACORA.md`.

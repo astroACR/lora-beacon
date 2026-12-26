@@ -1,6 +1,6 @@
 # Traspaso al chat de firmware: qué espera el servidor del CI de los nodos
 
-Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS; 0.6, 22-12-2026: D98–D100, D114, D122 y D123 en las secciones 1, 4, 7 y 8, fase P9d). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
+Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error de la ERS verificado en la sección 9; 0.3: D53–D55 del motor de estados del servidor, fase P2; 0.4: D60–D62 del bloque A del chat de firmware, 3 envíos con want\_ack en lugar de 5, D67 del servidor y un pendiente nuevo sobre el sensor de temperatura; 0.5: D76, el gateway debe emitir su posición GNSS; 0.6, 22-12-2026: D98–D100, D114, D122 y D123 en las secciones 1, 4, 7 y 8, fase P9d; 0.7, 26-12-2026: Formato 3 con D125 y D126, sin temperatura por radio y con el aviso de apagado térmico, secciones 4, 6 y 7). Para el chat de firmware de LoRa Beacon (T1.1, T1.6). Lo escribe el lado del servidor y la interfaz del CI (plan del prototipo, fases P0–P8) para que el firmware conozca todas las decisiones y matices que lo afectan sin leer el código.
 
 **Jerarquía.** Manda la ERS Viva en Notion (https://app.notion.com/p/42c7541cea5981fdab49d326dbe65407) y la base **Decisiones (Anexo F)** en el [Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3). Si este documento difiere de la ERS, manda la ERS; avísale al autor.
 **Confianza:** Ver. verificado con fuente, Inf. inferencia, PV por verificar.
@@ -52,16 +52,16 @@ Versión 0.4, 01-12-2026 (0.2: sugerencias aprobadas como D51 y D52, y un error 
 |---|---|---|---|---|
 | Posición | POSITION_APP (estándar) | lat, lon, alt, hora del fix | Al moverse más de D_mov = 12 m, respetando T_mín ≈ 23 s (ShortSlow, provisorio; D122); quieto, cada T_reposo = 300 s (SIS-UBI-01) | Guarda lat/lon (WGS-84); la interfaz muestra UTM. Renueva el último contacto. La antigüedad de la posición se muestra aparte del estado |
 | Telemetría | **Retirada por radio (D99, D123).** La batería va en el latido; el gateway entrega sus métricas locales por USB | Gateway por USB: batería, uso del canal, tiempo en aire | El servidor lee el gateway cada 15 s; `T_tel` ya no existe | Batería bajo B_baja = 20 % → "batería baja" (SIS-CON-07). `channel_utilization` y `air_util_tx` se comparan con U_canal = 25 % (SIS-RAD-03). Ver las preguntas 5 y 6 de la sección 9 |
-| Latido | Puerto privado 300 (D60) | modo, estado local, contador, clave del gateway, mayday activo (D51), temperatura interna (D61) y batería (`bat_pct`, 101 = externa); formato 2 (D62, D99) | Cada T_latido = 60 s | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina o inicia la inmovilidad (E4, D55); la temperatura mantiene o termina la alerta térmica (D53) |
+| Latido | Puerto privado 300 (D60) | modo (según el rol, D123), estado local, contador, clave del gateway, mayday activo (D51) y batería (`bat_pct`, 101 = externa); formato 3 (D62, D99, D125: sin temperatura) | Cada T_latido = 60 s; el gateway solo al arrancar (su anuncio, D123) | Renueva el último contacto; muestra el modo del nodo (SIS-CON-08); el estado local termina o inicia la inmovilidad (E4, D55) |
 | Mayday | Puerto privado 300; directo al gateway con want_ack (sin want_response) + difusión de respaldo (D28, D62) | **mayday_id (uint32 aleatorio, nunca 0, D50)**, hora de envío, última posición conocida con la hora de su fix, número de envío (D62) | Al activar con T_mayday = 2 s sostenidos. Meshtastic hace 3 envíos (el original y 2 reintentos; Ver. en la 2.7.26, NUM\_RELIABLE\_RETX = 3) y luego el firmware repite cada T_latido hasta la confirmación | Alarma prioritaria con nombre, cuadrilla y última posición en < 10 s de extremo a extremo (SIS-CON-02). Reglas de D50 |
 | Confirmación de mayday | Mensaje `Confirmacion` en el puerto 300, del servidor al wearable por el gateway (D99, D111) | `mayday_id` | Cada vez que llega una copia de un mayday abierto; con el gateway caído queda en cola | El firmware avisa al bombero por vibración o tono (SW-CON-02) |
 | Cancelación de mayday | Puerto privado 300, mismo camino que el mayday (D28) | **mayday_id de la activación que cancela**, hora de envío, **última posición conocida con la hora de su fix (D51, D62)**, número de envío | Al aceptar la pulsación de T_cancel (SIS-UI-06) | "Cancelado por bombero", visible hasta que el CI lo cierra (SIS-CON-10, D31) |
 | Inmovilidad | Puerto privado 300 | segundos sin movimiento y hora del último movimiento (D62) | Al cumplirse T_inmóvil = 150 s sin movimiento (acelerómetro, SW-CON-01) | Estado "inmóvil" (SIS-CON-03) |
-| Alerta térmica | Puerto privado 300 | temperatura en décimas de °C (D62) | Al superar U_term = 60 °C (temperatura interna) | Alerta térmica del bombero (SIS-CON-06) |
+| Apagado térmico | Puerto privado 300, difusión con want_ack | Sin campos (D125) | En el escalón 2 de la protección térmica local (D118), justo antes de apagarse; nunca con un mayday activo | "Equipo apagado por calor — controlar por radio", aviso y no mayday, hasta el próximo paquete del nodo (D126) |
 
 **De cada paquete, el servidor guarda** (SIS-DAT-03, tabla `evento`): node_id de origen (`from`), hora de recepción local del servidor (`ts_rx`), hora de envío que informe el nodo (`ts_tx`), RSSI y SNR de la recepción en el gateway, y saltos = `hop_start − hop_limit`. `hop_start`, `hop_limit`, `rx_rssi`, `rx_snr` y `rx_time` están en `MeshPacket` (Ver. en los protobuf de la librería de Python 2.7.11; confírmalo para el firmware 2.7.26). Para medir H1 y la latencia del mayday, **cada mensaje propio lleva la hora de envío** (UTC, segundos o mejor), con 0 si el nodo no tiene una hora válida (D51).
 
-**Prioridad del estado que se muestra** (D43): mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK.
+**Prioridad del estado que se muestra** (D43, D126): mayday > cancelado por bombero > inmóvil > apagado térmico > sin reporte > batería baja > OK.
 
 ## 4. Mayday y cancelación en detalle (D28, D31, D50)
 
@@ -109,7 +109,6 @@ El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulado
 | Contador | Detectar latidos perdidos, medir la entrega y detectar reinicios del wearable (`contador` cae respecto al último recibido) | SIS-DAT-03, H1 |
 | ¿Tiene el node_id y la clave pública del gateway? | Avisar antes del despliegue si falta (pantalla de enlace previo) | SW-INT-03, D28, A22 |
 | Mayday activo (id), solo mientras no esté cancelado; 0 = ninguno | Confirma que el wearable sigue en mayday aunque se pierdan sus repeticiones. Para el servidor es una copia más (regla 2 de D50): si el mayday nunca llegó, el latido lo crea | D51, D62 |
-| Temperatura interna, en décimas de °C | Mantener o terminar la alerta térmica con cada lectura (D53) | SIS-CON-06, D61 |
 | `numero_servicio` (`uint32` campo 7, opcional; `0` = sin asignar) | Identificación automática del voluntario contra el padrón offline del CBP en el PM. Dato **volátil** (RAM): se limpia al apagar el wearable. `0` nunca sobreescribe una caracterización manual previa del PM; si `contador` cae (reinicio) y llega `0`, el PM sugiere al CI restaurar el voluntario previo | Rediseño CBP 04-12 |
 
 **Flujo futuro previsto para caracterización automática desde carro (OBAC):**
@@ -121,7 +120,7 @@ El formato quedó fijado el 01-12 en `proto/lorabeacon.proto` (D62). El simulado
 
 | Modo | Rol Meshtastic (A.4) | Mensajes |
 |---|---|---|
-| Wearable | CLIENT\_MUTE (D100: no retransmite) | Posición, latido con batería, mayday, cancelación, inmovilidad, térmica |
+| Wearable | CLIENT\_MUTE (D100: no retransmite) | Posición, latido con batería, mayday, cancelación, inmovilidad, apagado térmico |
 | Repetidor (infraestructura sin USB de datos) | ROUTER (REPEATER no aparece en la lista de nodos) | Latido marcado como infraestructura, con su batería (D123) |
 | Gateway (infraestructura con USB de datos) | CLIENT por puerto serie (PV) | Sin latido por radio (D123): estado por USB. Baja la `Confirmacion` del mayday (D99); anuncio de node_id y clave pública al abrir el incidente (SW-INT-04) |
 

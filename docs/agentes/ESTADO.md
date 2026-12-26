@@ -2,14 +2,14 @@
 
 Se reescribe entero al cerrar cada sesión (ver protocolo en `AGENTS.md`).
 
-**Actualizado:** 2026-12-23 · B-0008 · HEAD con los commits de P9d sobre `7438c61`
-**Turno:** abierto por claude-code desde el 23-12 (hora de Chile); espera cierre de Diego. Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
-**En curso:** nada. La fase P9 (conciliación, P9a–P9d) está terminada.
-**Bloqueos:** ninguno.
+**Actualizado:** 2026-12-26 · B-0009 · HEAD con los commits de B-0009 sobre `07f6a77`; submódulo `firmware/` en `17b10d362`
+**Turno:** abierto por claude-code desde el 26-12 (hora de Chile); espera cierre de Diego. Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
+**En curso:** nada. Formato 3 (`D125`, `D126`, `D129`) y latido por rol (`D123`) hechos sin nodos reales.
+**Bloqueos:** no hay nodos reales: nada de banco ni P8b hasta que Diego avise.
 **No tocar:** `firmware/` FW3 hasta que se implemente `D103`; `artifacts/` (de Diego); rama `rama-fabian-laptop` (excluida).
-**Prioridad técnica:** firmware (FW3 con `D103`; `D123` y `D126` en FW5) y P8b con nodos reales. Compilar la APK queda para después (Diego).
-**Pruebas (23-12, copia Linux con P9d):** servidor 435 OK + 1 omitida con `TZ=America/Santiago`; también pasan con `TZ=UTC` y fuera de git (C-025) · web `check` sin errores · Playwright 57/57, sin dejar archivos en `data/` · APK nunca compilada.
-**Documentos:** los cambios de interfaz se registran en `docs/bitacora-ui.md`. El contrato SSE (`docs/api/sse-eventos.md`) lo vigila `test_c024_contrato_sse.py`: si cambia un campo, hay que actualizarlo.
-**Cambios de uso:** `configurar_nodo.py` rechaza `--permisivo-eirp` en repetidor y gateway y avisa en el wearable si pasa de 27 dBm; el límite de EIRP está solo en `parametros.toml`. `T_mín` provisorio de 23 s. Ya no existe `T_tel`. El CLI de Capacitor pide Node ≥ 24.
+**Prioridad técnica:** que el CI del fork compile `2.7.26-lb.2` y pase `test_lorabeacon` tras el push; luego FW3 con `D103`. Con nodos: B-08, B-09, T5.3 y P8b. Compilar la APK queda para después (Diego).
+**Pruebas (26-12, copia Linux):** servidor 436 OK + 1 omitida con `TZ=America/Santiago` · web `check` sin errores · Playwright 57/57 · `generar.py --verificar` OK (25 vectores) · firmware `test_lorabeacon` 9/9 en arnés local (no PlatformIO) · APK nunca compilada.
+**Documentos:** los cambios de interfaz se registran en `docs/bitacora-ui.md`. El contrato SSE (`docs/api/sse-eventos.md`) lo vigila `test_c024_contrato_sse.py`. Los `.pb.h`/`.pb.cpp` del firmware se regeneran como dice `proto/README.md`.
+**Cambios de uso:** el estado `termica` pasa a `apagado_termico`; ya no existe `U_term` ni las rutas demo `termica`/`enfriar` (ahora `apagado-termico`/`encender`). La base sube a la migración `0006` al arrancar.
 **Pendiente futuro:** resto de la revisión de archivos obsoletos (sin aprobar); derivados CAD (C-072) cuando exista el modelo final del nodo.
-**Próximo paso sugerido:** que Diego haga push y cierre el turno de B-0008.
+**Próximo paso sugerido:** que Diego haga push del fork y de `lora-beacon` y cierre el turno de B-0009.

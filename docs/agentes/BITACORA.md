@@ -165,4 +165,18 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** D123 se aplicó como "el gateway no emite latido periódico": el anuncio al abrir el incidente sigue (D99, SW-INT-04). D123 y D126 en el firmware quedan para FW. `generar.py --verificar` no se corrió (falta `grpc_tools` en la copia). Pruebas no corridas en el Windows de Diego.
 **Pendiente / siguiente paso:** P9 completa. Compilar la APK (Diego, más adelante). Siguen FW (D103, D123, D126) y P8b con nodos reales.
 **Preguntas para Diego:** ninguna.
+**Turno:** Cerrado, por diego.
+
+## B-0009 · 2026-12-26 · claude-code (Opus 5.5)
+**Tarea:** firmware sin nodos reales: Formato 3, latido por rol y apagado térmico · **D##:** D118, D123, D125, D126, D129 · **Commits:** los de esta entrada en `lora-beacon` y `17b10d362` en `firmware/` (`lb/2.7.26`)
+**Objetivo:** avanzar lo que no necesita nodos: la temperatura fuera de la radio, el aviso de apagado por calor de punta a punta y el modo del latido según el rol.
+**Hecho:**
+- Contrato Formato 3 (`D125`): `temp_dc` y `Termica` reservados, `ApagadoTermico` nuevo (campo 9, sin campos). `generar.py` regenera 25 vectores, con dos `legado_*` de bytes fijos que prueban que los paquetes de antes se aceptan e ignoran la temperatura. `--verificar` corrido.
+- Servidor (`D126`): estado `apagado_termico` en lugar de `termica`, vigente desde el aviso hasta el próximo paquete del nodo; se retira `U_term` (motor, parámetros, API); migración `0006` reconstruye `evento` para aceptar el tipo nuevo; simulador y demo con `apagado-termico` y `encender`; gateway virtual sin temperatura.
+- Web: "Apagado por calor" en insignia, ícono y mapa; sin temperatura en la Vista RF ni en la tarjeta (ver `docs/bitacora-ui.md`).
+- Firmware (`2.7.26-lb.2`): `.pb.h`/`.pb.cpp` regenerados con nanopb 0.4.9.1; latido sin temperatura y con el modo del rol (`D123`), gateway solo con su anuncio al arrancar; escalones térmicos de `D118` cada 5 s (55 °C por 30 s baja a 17 dBm; 62 °C por 15 s avisa y apaga a los 5 s); sin apagado con mayday activo (`D129`, decidida hoy por Diego y registrada en Notion).
+**Verificación:** copia Linux: servidor 436 passed, 1 skipped (`TZ=America/Santiago`); web `check` sin errores; Playwright 57/57. Firmware: PlatformIO no se pudo instalar (red bloqueada), así que `test_lorabeacon` se compiló con un arnés local (g++ con ASan/UBSan, nanopb 0.4.9.1 y Unity; RTC simulado): 9 de 9. `LoraBeaconModule.cpp` no se compiló: lo compila el CI del fork después del push.
+**Desviaciones:** umbrales térmicos provisorios hasta T5.3. El tope de potencia del escalón 1 se aplica solo en RAM. Sin motor háptico todavía: el patrón de vibración del escalón 2 queda para cuando exista (DRV2605L). Con `D123` el tracker del gateway ya no recibe latidos periódicos: un anuncio nuevo con clave pública reemplaza al gateway pasados 195 s (por probar en banco). Pruebas no corridas en el Windows de Diego.
+**Pendiente / siguiente paso:** Diego hace push del fork (`firmware/`, rama `lb/2.7.26`) y luego de `lora-beacon`, y revisa que el CI del fork compile y pase `test_lorabeacon`. Con nodos: B-08, B-09 y el ensayo térmico T5.3.
+**Preguntas para Diego:** ninguna.
 **Turno:** abierto, espera cierre de Diego

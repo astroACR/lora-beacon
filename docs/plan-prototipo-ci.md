@@ -54,7 +54,7 @@ Estos elementos se copian con sus valores exactos:
 - Barra superior de 56 px con la franja institucional, que es el único uso del rojo institucional.
 - Banner de mayday con 3 estados: activo (parpadeo), reconocido y cancelado por bombero (borde punteado), sobre la columna del mapa y no a todo el ancho, para que la lista de 480 px quede entera (SIS-UI-01; aprobado por el autor el 01-12).
 - Panel derecho de 480 px: encabezado de cuadrilla de 32 px con "Rotar", filas de 28 px con el líder primero (★) y columnas de latido y tiempo desplegado.
-- Íconos por forma, nunca solo por color: círculo (OK), triángulo (inmóvil), rombo (térmica), círculo punteado (sin reporte) y anillo ámbar (batería baja).
+- Íconos por forma, nunca solo por color: círculo (OK), triángulo (inmóvil), rombo (apagado por calor, D126), círculo punteado (sin reporte) y anillo ámbar (batería baja).
 - Botones de 44 px de alto, toasts en lugar de `alert()` y modales de cierre de mayday, armado de cuadrilla, nodo tardío y cierre de incidente.
 - Pantallas: perfil, enlace previo, vista operativa, vista técnica RF y cierre con exportación y reproducción.
 - El motor de audio (Web Audio) con patrones distintos para mayday y cancelación, desbloqueado al elegir el perfil.
@@ -99,10 +99,10 @@ E2 y E3 fueron aprobadas por el autor el 30-11 (D42 y D43), D53–D55 el 01-12 (
 
 - **E1. Último contacto.** Cualquier paquete del dispositivo (latido, posición o telemetría) renueva el último contacto. Inf.
 - **E2. Umbral de "sin reporte" (D42).** Si el latido sale cada T_latido = 60 s y se marca SIN REPORTE justo a los 60 s, el estado oscila con cualquier retraso de aire o de reintento. Por eso, umbral = K_latido × T_latido + T_gracia, con K_latido = 2 y T_gracia = 15 s (135 s en total), ambos en la tabla 4.1 y validados con la pérdida medida en T1.5 y T2.1. La edad del último contacto se ve en cada fila desde el primer segundo. SIS-CON-01 quedó reescrito así en la ERS viva. Un wearable asignado del que nunca llegó un paquete está SIN REPORTE desde el primer momento (D54). Inf.
-- **E3. Prioridad del estado mostrado (D43):** mayday > cancelado por bombero > inmóvil > térmica > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
+- **E3. Prioridad del estado mostrado (D43, D126):** mayday > cancelado por bombero > inmóvil > apagado térmico > sin reporte > batería baja > OK. Las condiciones secundarias se muestran como insignias extra (por ejemplo, sin reporte + batería baja). Inf.
 - **E4. Fin de la inmovilidad:** cuando un latido informe el estado local en movimiento o llegue una posición nueva a más de D_mov de la que tenía al empezar. Un latido con el estado local "inmóvil" la inicia como respaldo si se perdió el aviso (D55). El estado local "sin dato" (D62) no cambia nada. Formato fijado (D62); PV en banco.
 - **E5. El mayday no se cierra solo.** Solo cambia por reconocer, por la cancelación del bombero o por el cierre con "Confirmado por". Ver. (D31)
-- **E6. Térmica y batería baja son condiciones** (D53): la alerta térmica dura mientras la última temperatura supere U_term y termina con una lectura posterior que no lo supere; la batería baja, mientras la última batería esté bajo B_baja. La temperatura llega en cada latido (D61). Inf.
+- **E6. Apagado térmico y batería baja son condiciones:** el apagado térmico (D126) dura desde el aviso del nodo hasta su próximo paquete; la batería baja, mientras la última batería esté bajo B_baja. Desde D125 la temperatura no viaja por radio y la alerta térmica por U_term (D53) se retiró. Inf.
 - **E7. Antigüedad de la última posición del mayday y la cancelación (D67):** hora de recepción − (hora de envío − hora del fix), con las dos horas del reloj del nodo; desconocida si falta una. Con hora conocida, reemplaza una posición más antigua; nunca termina una inmovilidad. Inf.
 
 ## 6. Estructura de carpetas
@@ -161,7 +161,7 @@ Cada acción que cambia datos lleva el perfil en la cabecera `X-Perfil` (CI, ayu
 | `GET /api/incidentes/{id}/reproduccion` | Posiciones y estados por tiempo |
 | `GET /api/mapas` · `GET /mapas/{zona}.{base,terreno}.pmtiles` | Zonas con mapa offline (límites, zooms, atribución) y sus archivos, servidos con peticiones Range (D39, D85; agregadas en P6) |
 | `GET /api/rastros` | Recorrido de cada bombero durante T_rastro del incidente abierto, por bombero (SIS-UBI-03, D63; agregada en P6) |
-| `POST /api/demo/*` | Solo con `--demo`: inyectar mayday, cancelación, inmovilidad, térmica, nodo tardío y corte del gateway |
+| `POST /api/demo/*` | Solo con `--demo`: inyectar mayday, cancelación, inmovilidad, apagado térmico y encendido, nodo tardío y corte del gateway |
 
 ## 8. Fases
 
@@ -860,8 +860,8 @@ Ver.
 | Tema | Decisión | Dónde |
 |---|---|---|
 | Mayday fuera del botón de Meshtastic; prueba "sostener 10 s no apaga" | D103 | FW3 |
-| Aviso "apagado térmico" antes del corte del fusible | D118 | FW3 o FW5 (por decidir al redactar FW) |
-| Latido marcado como infraestructura en el repetidor; gateway sin Latido por radio | D123 | FW5 |
+| Aviso "apagado térmico" antes del corte del fusible | D118, D125, D126 | Hecho el 26-12 en Formato 3 (servidor, web y firmware sin probar en banco) |
+| Latido marcado como infraestructura en el repetidor; gateway sin Latido por radio | D123 | Modo por rol hecho el 26-12; selector y USB de datos siguen en FW5 |
 | Clave por defecto y rol CLIENT al flashear (C-030) | D1, D19, D98 | FW1 |
 | Gateway aprendido sin clave pública (C-031) | D100 | FW3 |
 | Flash < 75 % sin verificación en CI (C-032) | D100 | FW2 |
