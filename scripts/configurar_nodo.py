@@ -32,6 +32,8 @@ from meshtastic.protobuf import channel_pb2, config_pb2
 
 RAIZ_REPO = Path(__file__).resolve().parent.parent
 DIR_NODOS_DEFECTO = RAIZ_REPO / "config" / "nodos"
+# D114: repetidor y gateway quedan en terreno; siempre en modo normativo (EIRP <= límite SUBTEL).
+MODOS_SIEMPRE_NORMATIVOS = ("repetidor", "gateway")
 CLAVE_LOCAL_DEFECTO = RAIZ_REPO / "config" / "canal.local.toml"
 INVENTARIO_DEFECTO = DIR_NODOS_DEFECTO / "inventario.csv"
 
@@ -126,6 +128,14 @@ def _enum_valor(enum_wrapper: Any, nombre: str, contexto: str) -> int:
         raise ErrorConfiguracion(f"{contexto}: valor enum desconocido {nombre!r}") from exc
 
 
+def _eirp_max(dir_nodos: Path) -> float:
+    """Único valor del límite (D114): `[radio].eirp_max_dbm` de `config/parametros.toml`."""
+    ruta = dir_nodos.parent / "parametros.toml"
+    if not ruta.is_file():
+        raise ErrorConfiguracion(f"no existe {ruta} (trae el límite de EIRP)")
+    return float(tomllib.loads(ruta.read_text(encoding="utf-8"))["radio"]["eirp_max_dbm"])
+
+
 def cargar_perfil(
     modo: str,
     *,
@@ -172,9 +182,13 @@ def cargar_perfil(
     tx_power_val = int(r["tx_power_dbm"] if tx_power is None else tx_power)
     ganancia_val = float(r["antena_ganancia_dbi"] if ganancia_dbi is None else ganancia_dbi)
     perdida_val = float(r["perdida_cable_db"] if perdida_db is None else perdida_db)
-    eirp_max = float(r.get("eirp_max_dbm", 27.0))
+    eirp_max = _eirp_max(Path(dir_nodos))
     hw_max = int(r.get("hw_max_tx_power_dbm", 22))
     normativo_val = bool(r.get("modo_normativo_eirp", False) if modo_normativo_eirp is None else modo_normativo_eirp)
+    if modo in MODOS_SIEMPRE_NORMATIVOS:
+        if modo_normativo_eirp is False:
+            raise ErrorConfiguracion(f"D114: el {modo} va siempre en modo normativo; --permisivo-eirp solo en un wearable de banco")
+        normativo_val = True
 
     if tx_power_val <= 0:
         raise ErrorConfiguracion(
@@ -191,6 +205,12 @@ def cargar_perfil(
         raise ErrorConfiguracion(
             f"EIRP={eirp:.2f} dBm ({tx_power_val} + {ganancia_val} - {perdida_val}) supera el límite "
             f"SUBTEL de {eirp_max:.2f} dBm (FMEA-03). Baja tx_power_dbm."
+        )
+    if eirp > eirp_max:
+        print(
+            f"AVISO D114: EIRP={eirp:.2f} dBm supera el límite SUBTEL de {eirp_max:.2f} dBm. "
+            "Modo permisivo: solo para pruebas de banco, nunca en terreno.",
+            file=sys.stderr,
         )
 
     role = str(d.get("role", "")).strip()
@@ -619,8 +639,8 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tx-power", type=int, default=None, help="Potencia conducida en dBm (1..22).")
     parser.add_argument("--ganancia-dbi", type=float, default=None, help="Ganancia de antena en dBi.")
     parser.add_argument("--perdida-db", type=float, default=None, help="Pérdida de pigtail/cable en dB.")
-    parser.add_argument("--modo-normativo-eirp", action="store_true", default=None, help="Exige EIRP <= 27 dBm (SUBTEL).")
-    parser.add_argument("--permisivo-eirp", action="store_true", help="Permite hasta hw_max_tx_power_dbm (prototipo D98).")
+    parser.add_argument("--modo-normativo-eirp", action="store_true", default=None, help="Exige EIRP <= 27 dBm (SUBTEL). Repetidor y gateway lo usan siempre (D114).")
+    parser.add_argument("--permisivo-eirp", action="store_true", help="Solo wearable en pruebas de banco: permite hasta hw_max_tx_power_dbm y avisa si EIRP > 27 dBm (D114).")
     parser.add_argument("--gateway-node-id", default=None, help="Node ID preferido del gateway (!xxxxxxxx, D100).")
     parser.add_argument("--espera-paso2", type=float, default=3.0, help="Espera entre paso 1 y paso 2 (s).")
     parser.add_argument("--dry-run", action="store_true", help="Valida perfil, EIRP y PSK sin conectar al nodo.")

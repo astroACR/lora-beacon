@@ -1,5 +1,6 @@
 """config/parametros.toml contiene la tabla 4.1 de la ERS y se valida al cargar."""
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -10,16 +11,15 @@ from lora_beacon import config
 def test_tabla_4_1_valores_iniciales():
     p = config.cargar()
     e = p.estados
-    assert (e.t_latido_s, e.t_reposo_s, e.t_min_s) == (60, 300, 43)
+    assert (e.t_latido_s, e.t_reposo_s, e.t_min_s) == (60, 300, 23)  # T_mín provisorio para ShortSlow (D122)
     assert (e.k_latido, e.t_gracia_s) == (2, 15)
     assert (e.d_mov_m, e.t_inmovil_s, e.t_mayday_s) == (12, 150, 2)
     assert (e.t_cancel_s, e.t_bloqueo_s) == (5, 5)
-    assert (e.t_tel_wearable_s, e.t_tel_repetidor_s) == (300, 600)
+    assert not hasattr(e, "t_tel_wearable_s")  # D123: T_tel retirado
     assert (e.u_term_c, e.b_baja_pct) == (60, 20)
     r = p.radio
     assert (r.u_canal_pct, r.eirp_max_dbm, r.m_desv_db, r.m_obst_db) == (25, 27, 5, [10, 15])
     assert r.rssi_alerta_dbm == -115
-    assert r.modo_normativo_eirp is False
     assert p.incidente.n_bomberos == 20
     assert p.incidente.t_rastro_defecto == "30m"
     assert p.incidente.t_rastro_opciones == ["10m", "30m", "1h"]
@@ -89,3 +89,8 @@ def _escribir(tmp_path: Path, reemplazo: tuple[str, str]) -> Path:
 def test_carga_estricta(tmp_path, reemplazo, mensaje):
     with pytest.raises(config.ErrorConfig, match=mensaje):
         config.cargar(_escribir(tmp_path, reemplazo))
+
+
+def test_d122_t_min_igual_en_parametros_y_en_el_perfil_del_wearable():
+    perfil = tomllib.loads((config.RAIZ_REPO / "config" / "nodos" / "wearable.toml").read_text(encoding="utf-8"))
+    assert perfil["posicion"]["broadcast_smart_minimum_interval_secs"] == config.cargar().estados.t_min_s

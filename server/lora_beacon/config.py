@@ -63,8 +63,6 @@ class Estados:
     t_mayday_s: int
     t_cancel_s: int
     t_bloqueo_s: int
-    t_tel_wearable_s: int
-    t_tel_repetidor_s: int
     u_term_c: int
     b_baja_pct: int
 
@@ -76,7 +74,6 @@ class Radio:
     m_desv_db: int
     m_obst_db: list[int]
     rssi_alerta_dbm: int
-    modo_normativo_eirp: bool
 
 
 @dataclass(frozen=True)

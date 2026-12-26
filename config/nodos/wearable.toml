@@ -18,9 +18,9 @@ canal_nombre = "cbpmesh"
 tx_power_dbm = 22
 antena_ganancia_dbi = 2.0
 perdida_cable_db = 0.0
-eirp_max_dbm = 27.0          # SUBTEL Res. 1985 (SIS-REG-01, FMEA-03)
 hw_max_tx_power_dbm = 22     # Límite físico SX1262 en RAK4631
-modo_normativo_eirp = false  # D98: permisivo en prototipo; true para comercialización
+modo_normativo_eirp = false  # D114: permisivo solo en pruebas de banco; avisa si EIRP > 27 dBm
+# El límite de EIRP está solo en config/parametros.toml [radio].eirp_max_dbm (D114).
 
 [dispositivo]
 role = "CLIENT_MUTE"
@@ -33,7 +33,7 @@ gps_mode = "ENABLED"
 position_broadcast_secs = 300               # T_reposo (config/parametros.toml)
 position_broadcast_smart_enabled = true
 broadcast_smart_minimum_distance = 12       # D_mov (m)
-broadcast_smart_minimum_interval_secs = 43  # T_mín (s) con ShortSlow (D98)
+broadcast_smart_minimum_interval_secs = 23  # T_mín (s) con ShortSlow, provisorio (D122; igual que parametros.toml)
 gps_update_interval = 30
 
 [telemetria]

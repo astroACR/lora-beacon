@@ -15,24 +15,22 @@ t_latido_s = 60             # T_latido. Plan. Inf.
 k_latido = 2                # K_latido, latidos perdidos tolerados antes de SIN REPORTE. Autor (D42); se valida con la pérdida medida en T1.5 y T2.1. Inf.
 t_gracia_s = 15             # T_gracia, margen de llegada sobre K_latido × T_latido. Autor (D42); se valida en T1.5 y T2.1. Inf.
 t_reposo_s = 300            # T_reposo. Plan. Inf.
-t_min_s = 43                # T_mín, intervalo mínimo por bombero: ~43 s con MediumFast; se recalcula por preset (Anexo C). Inf.
+t_min_s = 23                # T_mín, intervalo mínimo por bombero: 20 × 3 saltos × 0,095 s (ShortSlow) / U_canal 25 % (Anexo C, D122). Provisorio hasta T1.5/T2.1. Inf.
 d_mov_m = 12                # D_mov, movimiento que dispara posición. Autor (R5 decía 30 m). Inf.
 t_inmovil_s = 150           # T_inmóvil. Autor (R3 decía 30 s). Inf.
 t_mayday_s = 2              # T_mayday, pulsación sostenida. Plan (tarea 1.6). Inf.
 t_cancel_s = 5              # T_cancel, pulsación que cancela un mayday. Autor (D31); por validar en T1.6. PV.
 t_bloqueo_s = 5             # T_bloqueo, desde la activación, sin aceptar cancelación. Autor (D31); por validar en T1.6. PV.
-t_tel_wearable_s = 300      # T_tel, telemetría de batería del wearable. Propuesta. PV.
-t_tel_repetidor_s = 600     # T_tel, telemetría de batería del repetidor. Propuesta. PV.
+# T_tel se retiró (D123): la batería viaja en el latido (D99); el gateway informa por USB.
 u_term_c = 60               # U_term, alerta térmica interna. Plan (R8). Ver.
 b_baja_pct = 20             # B_baja. Plan (R9). Inf.
 
 [radio]
 u_canal_pct = 25            # U_canal, uso máximo del canal. Plan (blog técnico). Lim.
-eirp_max_dbm = 27           # EIRP_máx. SUBTEL, Res. 1985. Ver.
+eirp_max_dbm = 27           # EIRP_máx. SUBTEL, Res. 1985. Ver. Único valor del límite (D114).
 m_desv_db = 5               # M_desv, margen de desvanecimiento. Hernández Ortiz et al. 2026. Lim.
 m_obst_db = [10, 15]        # M_obst, margen por concreto (V2). Hernández Ortiz et al. 2026. Lim.
 rssi_alerta_dbm = -115      # D100: umbral de RSSI bajo en Vista RF (ShortSlow SF8 / -123,5 dBm).
-modo_normativo_eirp = false # D98: permisivo hasta 22 dBm en prototipo; true activa tope <= 27 dBm SUBTEL.
 
 [incidente]
 n_bomberos = 20                                 # N_bomberos por incidente. Contexto operativo. Ver.

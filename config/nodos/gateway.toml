@@ -18,9 +18,9 @@ canal_nombre = "cbpmesh"
 tx_power_dbm = 21
 antena_ganancia_dbi = 5.8
 perdida_cable_db = 0.5
-eirp_max_dbm = 27.0          # SUBTEL Res. 1985 (SIS-REG-01, FMEA-03)
 hw_max_tx_power_dbm = 22     # Límite físico SX1262 en RAK4631
-modo_normativo_eirp = false  # D98: permisivo en prototipo; true para comercialización
+modo_normativo_eirp = true  # D114: siempre normativo (va en terreno)
+# El límite de EIRP está solo en config/parametros.toml [radio].eirp_max_dbm (D114).
 
 [dispositivo]
 role = "CLIENT"

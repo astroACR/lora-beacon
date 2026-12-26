@@ -106,22 +106,31 @@ def test_perfiles_versionados_validos(modo: str, rol: str, rebroadcast: str, tx:
     assert perfil.eirp_dbm <= 27.0
 
 
-def test_reglas_regulatorias_fmea_03() -> None:
+def test_reglas_regulatorias_fmea_03(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(cn.ErrorConfiguracion, match="1 W"):
         cn.cargar_perfil("wearable", dir_nodos=DIR_NODOS, tx_power=0)
     with pytest.raises(cn.ErrorConfiguracion, match="tope de hardware"):
         cn.cargar_perfil("wearable", dir_nodos=DIR_NODOS, tx_power=23)
-    # Modo permisivo prototipo (D98) admite 22 dBm + 5,8 dBi; modo normativo rechaza > 27 dBm SUBTEL
-    permisivo = cn.cargar_perfil("repetidor", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5)
+    # D114: el permisivo (solo wearable de banco) admite 22 dBm + 5,8 dBi pero avisa; normativo rechaza > 27 dBm.
+    permisivo = cn.cargar_perfil("wearable", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5)
     assert permisivo.eirp_dbm == pytest.approx(27.3)
+    assert "AVISO D114" in capsys.readouterr().err
     with pytest.raises(cn.ErrorConfiguracion, match="SUBTEL"):
         cn.cargar_perfil(
-            "repetidor", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5, modo_normativo_eirp=True
+            "wearable", dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5, modo_normativo_eirp=True
         )
-    ok = cn.cargar_perfil(
-        "repetidor", dir_nodos=DIR_NODOS, tx_power=21, ganancia_dbi=5.8, perdida_db=0.5, modo_normativo_eirp=True
-    )
-    assert ok.eirp_dbm == pytest.approx(26.3)
+    ok = cn.cargar_perfil("repetidor", dir_nodos=DIR_NODOS, tx_power=21, ganancia_dbi=5.8, perdida_db=0.5)
+    assert ok.eirp_dbm == pytest.approx(26.3) and ok.modo_normativo_eirp
+    assert capsys.readouterr().err == ""
+
+
+def test_d114_repetidor_y_gateway_siempre_normativos() -> None:
+    for modo in ("repetidor", "gateway"):
+        # Sin bandera: el perfil versionado ya es normativo y 22 dBm con la antena de 5,8 dBi pasa de 27 dBm.
+        with pytest.raises(cn.ErrorConfiguracion, match="SUBTEL"):
+            cn.cargar_perfil(modo, dir_nodos=DIR_NODOS, tx_power=22, ganancia_dbi=5.8, perdida_db=0.5)
+        with pytest.raises(cn.ErrorConfiguracion, match="D114"):
+            cn.cargar_perfil(modo, dir_nodos=DIR_NODOS, modo_normativo_eirp=False)
 
 
 def test_carga_y_validacion_psk(tmp_path: Path) -> None:
