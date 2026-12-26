@@ -2,8 +2,8 @@
 
 Se reescribe entero al cerrar cada sesión (ver protocolo en `AGENTS.md`).
 
-**Actualizado:** 2026-12-26 · B-0010 · HEAD con el commit de B-0010 sobre `5963327`; submódulo `firmware/` en `17b10d362`
-**Turno:** abierto por claude-code desde 2026-12-26 19:03 (B-0010, arreglo del CI) — pendiente de cierre. B-0009 cerrado por Diego. Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
+**Actualizado:** 2026-12-26 · B-0010 · HEAD con el cierre de B-0010 sobre `90c8ba3` (CI en verde, confirmado por Diego); submódulo `firmware/` en `17b10d362`
+**Turno:** cerrado por Diego 2026-12-26 19:11; claude-code no retoma este trabajo (B-0010). Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
 **En curso:** nada. Formato 3 (`D125`, `D126`, `D129`) y latido por rol (`D123`) hechos sin nodos reales.
 **Bloqueos:** no hay nodos reales: nada de banco ni P8b hasta que Diego avise.
 **No tocar:** `firmware/` FW3 hasta que se implemente `D103`; `artifacts/` (de Diego); rama `rama-fabian-laptop` (excluida).
@@ -12,4 +12,4 @@ Se reescribe entero al cerrar cada sesión (ver protocolo en `AGENTS.md`).
 **Documentos:** los cambios de interfaz se registran en `docs/bitacora-ui.md`. El contrato SSE (`docs/api/sse-eventos.md`) lo vigila `test_c024_contrato_sse.py`. Los `.pb.h`/`.pb.cpp` del firmware se regeneran como dice `proto/README.md`.
 **Cambios de uso:** el estado `termica` pasa a `apagado_termico`; ya no existe `U_term` ni las rutas demo `termica`/`enfriar` (ahora `apagado-termico`/`encender`). La base sube a la migración `0006` al arrancar.
 **Pendiente futuro:** resto de la revisión de archivos obsoletos (sin aprobar); derivados CAD (C-072) cuando exista el modelo final del nodo.
-**Próximo paso sugerido:** que Diego haga push de `lora-beacon`, revise que el CI quede en verde (también el del fork) y cierre el turno de B-0010.
+**Próximo paso sugerido:** revisar que el CI del fork (`lb/2.7.26`) compile y pase `test_lorabeacon`.

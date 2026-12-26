@@ -191,4 +191,4 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Desviaciones:** ninguna.
 **Pendiente / siguiente paso:** push de Diego y revisar que el CI quede en verde. Sigue pendiente revisar el CI del fork del firmware (B-0009).
 **Preguntas para Diego:** ninguna.
-**Turno:** abierto — pendiente de cierre
+**Turno:** cerrado por Diego 2026-12-26 19:11, con el CI de `90c8ba3` en verde
