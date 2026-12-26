@@ -121,6 +121,8 @@ def test_bd_queda_en_data_ignorada_por_git():
     assert config.RUTA_BD.parent == config.RAIZ_REPO / "data"
     if shutil.which("git") is None:
         pytest.skip("git no está en el PATH")
+    if not (config.RAIZ_REPO / ".git").exists():
+        pytest.skip("la copia no es un repo git (C-025)")
     r = subprocess.run(
         ["git", "check-ignore", "-q", str(config.RUTA_BD)], cwd=config.RAIZ_REPO, capture_output=True
     )

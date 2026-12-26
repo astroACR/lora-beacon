@@ -130,8 +130,9 @@ test('test_d86_d46_pm_y_repetidor_edicion_y_reversion', async ({ page, demo }) =
   ent = await demo.entidades();
   expect((ent.pm as Record<string, unknown>).fuente).toBe('gateway_gnss');
 
-  // D46: repetidor manual y vuelta a GNSS.
-  await page.locator('[data-marcador="infra:REP-01"]').click();
+  // D46: repetidor manual y vuelta a GNSS. El repetidor queda a ~35 m del PM y otro marcador puede
+  // taparlo según la escena simulada: el clic va directo a su marcador.
+  await page.locator('[data-marcador="infra:REP-01"]').dispatchEvent('click');
   await page.getByTestId('tarjeta-inspeccion').getByTestId('editar-posicion-infra').click();
   const modalInfra = page.getByTestId('modal-infra-pos');
   await expect(modalInfra).toBeVisible();

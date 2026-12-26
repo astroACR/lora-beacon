@@ -3,6 +3,8 @@ con FastAPI), así que no hace falta pytest-asyncio."""
 
 from __future__ import annotations
 
+import os
+import time
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +16,12 @@ from lora_beacon import db
 from lora_beacon.db import alarmas, clima, cuadrillas, eventos, incidentes, personal, posiciones
 from lora_beacon.db.clima import LecturaClima
 from lora_beacon.db.modelos import EventoNuevo, TipoEvento
+
+# C-025: el servidor guarda la hora local del equipo; las pruebas comparan textos con -03:00, así que
+# fijan la zona de Chile para dar lo mismo en cualquier máquina (en Windows no hay tzset: ahí manda el PC).
+os.environ["TZ"] = "America/Santiago"
+if hasattr(time, "tzset"):
+    time.tzset()
 
 # Hora fija (reloj inyectado). Los nombres son ficticios, los mismos de la maqueta.
 T0 = datetime(2026, 11, 30, 11, 20, tzinfo=timezone(timedelta(hours=-3)))

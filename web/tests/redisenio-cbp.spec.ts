@@ -26,7 +26,8 @@ test.describe('Rediseño operativo CBP Peñaflor', () => {
 
     // Hover sobre un marcador no oficial muestra su tarjeta flotante
     const marcador = page.locator('[data-marcador^="bombero:"]').first();
-    await marcador.hover();
+    // force: con varios bomberos juntos otro marcador puede quedar encima; cualquiera muestra su tarjeta.
+    await marcador.hover({ force: true });
     await expect(page.getByTestId('hover-tarjeta-nodo')).toBeVisible();
   });
 
