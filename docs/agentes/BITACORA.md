@@ -201,8 +201,8 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Verificación:** `git check-ignore` reconoce la carpeta y `git status` ya no la muestra (verificado). Sin pruebas: no cambia código.
 **Desviaciones:** ninguna.
 **Pendiente / siguiente paso:** push de Diego.
-**Preguntas para Diego:** ¿cierro el turno?
-**Turno:** abierto — pendiente de cierre
+**Preguntas para Diego:** ninguna.
+**Turno:** cerrado por Diego 2026-12-27 17:04
 
 ## B-0012 · 2026-12-27 · claude-code (Opus 5.6)
 **Tarea:** limpiar `hardware/rev-a/` y dejar solo los STL vigentes · **D##:** sin D## · **Commits:** el de esta entrada
@@ -216,5 +216,5 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Verificación:** sumas MD5 iguales a las del origen y las 23 mallas cerradas (verificado). Nada impreso. Sin pruebas: no cambia código.
 **Desviaciones:** la tapa frontal es la que tiene abierta la ranura del sello; la exportación anterior la traía cerrada. Las correcciones del cuerpo (hueco hexagonal) y de la tapa USB esperan la aprobación de Diego y no están aquí. La fila C-038 de `docs/plan-prototipo-ci.md` (README del CAD y BOM) queda sin archivo al que aplicarse; no se tocó.
 **Pendiente / siguiente paso:** push de Diego. Actualizar cuerpo y tapa USB si aprueba las correcciones.
-**Preguntas para Diego:** ¿cierro el turno?
-**Turno:** abierto — pendiente de cierre
+**Preguntas para Diego:** ninguna.
+**Turno:** cerrado por Diego 2026-12-27 17:04

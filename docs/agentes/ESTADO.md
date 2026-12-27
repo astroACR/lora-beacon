@@ -2,8 +2,8 @@
 
 Se reescribe entero al cerrar cada sesión (ver protocolo en `AGENTS.md`).
 
-**Actualizado:** 2026-12-27 · B-0012 · HEAD con B-0012 sobre `f41a48a`; submódulo `firmware/` en `17b10d362`
-**Turno:** abierto — pendiente de cierre (claude-code, B-0011 y B-0012, 2026-12-27). Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
+**Actualizado:** 2026-12-27 · B-0012 · HEAD con el cierre de B-0011 y B-0012 sobre `90daeeb`; submódulo `firmware/` en `17b10d362`
+**Turno:** cerrado por Diego 2026-12-27 17:04; claude-code no retoma este trabajo (B-0011 y B-0012). Antigravity sigue **pausado** hasta que Diego lo reanude (`D105`).
 **En curso:** nada. Formato 3 (`D125`, `D126`, `D129`) y latido por rol (`D123`) hechos sin nodos reales.
 **Bloqueos:** no hay nodos reales: nada de banco ni P8b hasta que Diego avise.
 **No tocar:** `firmware/` FW3 hasta que se implemente `D103`; `artifacts/` (de Diego); rama `rama-fabian-laptop` (excluida).
