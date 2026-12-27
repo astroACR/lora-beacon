@@ -5,13 +5,15 @@ Control de versiones de los archivos de hardware de **LoRa Beacon** (`Rev A` Wis
 ```text
 hardware/
 ├── kicad-libs/           # Librerías KiCad del proyecto (símbolos, huellas, modelos STEP)
-├── rev-a/                # Documentación de cableado, pines y montaje del kit WisBlock (V1)
+├── rev-a/                # STL vigentes del nodo (nodo_*), su clip (clip_*) y el puck GNSS (puck_*)
 └── rev-b/                # Plataforma final de tesis: base propia + LiFePO4 + DWM3001C (T5.1)
     ├── bom.csv           # mBOM estructurada con MPN, encapsulado, ciclo de vida y alternates
     ├── kicad/            # Esquemático (.kicad_sch) y PCB (.kicad_pcb) — por crear en T5.1
     ├── gerbers/          # Paquete de fabricación congelado por tag de revisión
     └── cad/              # Planos mecánicos y ajuste en carcasa IP67 / ULTEM
 ```
+
+El CAD v4, el BOM y la especificación de pines anteriores de `rev-a/` se retiraron el 27-12-2026; siguen en el historial: `git show 40c4f58:hardware/rev-a/especificacion-d1.md`.
 
 ## Importar librerías KiCad locales al repositorio
 

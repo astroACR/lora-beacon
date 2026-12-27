@@ -183,7 +183,7 @@ Estos códigos (B1, B7, D1…) se citan en las secciones 4, 7 y 8. Venían de `d
 | C1 | Selector con detección de USB de datos (no solo alimentación) y rol del gateway (`D37`, SW-INT-01) | Abierto, FW5; prueba B-09. |
 | C2 | ¿El nodo en modo infraestructura emite su posición GNSS? (`D46`, `D76`) | Abierto, FW5. Con `D99` el gateway la entrega por USB. PV |
 | C3 | Batería con alimentación externa (`battery_level = 101`) | Resuelto: `bat_pct = 101` = externa en el Latido (`D99`, `D123`). Ver. |
-| D1 | Huecos de hardware de la ficha A.1: sensor de temperatura, botón, indicador y selector | En gran parte cerrado en `hardware/rev-a/especificacion-d1.md` (10-12); batería cambia por `D118`. PV |
+| D1 | Huecos de hardware de la ficha A.1: sensor de temperatura, botón, indicador y selector | En gran parte cerrado en `especificacion-d1.md` (10-12, retirada; `git show 40c4f58:hardware/rev-a/especificacion-d1.md`); batería cambia por `D118`. PV |
 | E1 | Prueba de banco de `D28`: el mayday directo falla sin la clave del gateway y la difusión de respaldo llega | Abierto, FW3. |
 | E2 | Configuración versionada de T1.1 (región, potencia, clave fuera del repo, rol, preset, smart broadcast) | Implementada en FW1 (`config/nodos/`, `scripts/configurar_nodo.py`); falta la prueba con 6 nodos. |
 | E3 | Vectores de prueba | Resuelto: `proto/vectores/`. Ver. |

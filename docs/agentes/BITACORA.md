@@ -203,3 +203,18 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Pendiente / siguiente paso:** push de Diego.
 **Preguntas para Diego:** ¿cierro el turno?
 **Turno:** abierto — pendiente de cierre
+
+## B-0012 · 2026-12-27 · claude-code (Opus 5.6)
+**Tarea:** limpiar `hardware/rev-a/` y dejar solo los STL vigentes · **D##:** sin D## · **Commits:** el de esta entrada
+**Objetivo:** que el repo tenga la carcasa actual y no la v4.
+**Hecho:**
+- Diego lo pidió por escrito el 27-12 ("limpieza por completo de la carpeta rev-a, dejar solamente los stls actuales"), en la misma sesión de B-0011.
+- Borrados: `cad/` completa (v4), `BOM_LoRa_Beacon_RevA.xlsx` y `especificacion-d1.md`. Se recuperan desde `40c4f58`. También un respaldo `.FCBak` que no estaba en Git.
+- Agregados 23 STL: 15 `nodo_*`, 3 `clip_*` y 5 `puck_*`. El clip sirve para el nodo y el puck.
+- `hardware/README.md` y `docs/plan-firmware.md` (D1): referencias corregidas.
+- `modelos/` (modelos de fabricantes) sigue en el PC, ignorada por Git.
+**Verificación:** sumas MD5 iguales a las del origen y las 23 mallas cerradas (verificado). Nada impreso. Sin pruebas: no cambia código.
+**Desviaciones:** la tapa frontal es la que tiene abierta la ranura del sello; la exportación anterior la traía cerrada. Las correcciones del cuerpo (hueco hexagonal) y de la tapa USB esperan la aprobación de Diego y no están aquí. La fila C-038 de `docs/plan-prototipo-ci.md` (README del CAD y BOM) queda sin archivo al que aplicarse; no se tocó.
+**Pendiente / siguiente paso:** push de Diego. Actualizar cuerpo y tapa USB si aprueba las correcciones.
+**Preguntas para Diego:** ¿cierro el turno?
+**Turno:** abierto — pendiente de cierre
