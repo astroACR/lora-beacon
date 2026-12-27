@@ -57,3 +57,6 @@ referencias/
 
 # Residuales de FreeCAD
 *.FCBak
+
+# Modelos 3D de fabricantes (descargados; solo locales)
+hardware/rev-a/modelos/

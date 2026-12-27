@@ -192,3 +192,14 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Pendiente / siguiente paso:** push de Diego y revisar que el CI quede en verde. Sigue pendiente revisar el CI del fork del firmware (B-0009).
 **Preguntas para Diego:** ninguna.
 **Turno:** cerrado por Diego 2026-12-26 19:11, con el CI de `90c8ba3` en verde
+
+## B-0011 · 2026-12-27 · claude-code (Opus 5.6)
+**Tarea:** dejar los modelos 3D de fabricantes fuera de Git · **D##:** sin D## · **Commits:** el de esta entrada
+**Objetivo:** que `hardware/rev-a/modelos/` quede solo en el PC de Diego.
+**Hecho:**
+- `.gitignore`: se agrega `hardware/rev-a/modelos/`, pedido por Diego el 27-12. Nunca estuvo versionada; los archivos no se tocan.
+**Verificación:** `git check-ignore` reconoce la carpeta y `git status` ya no la muestra (verificado). Sin pruebas: no cambia código.
+**Desviaciones:** ninguna.
+**Pendiente / siguiente paso:** push de Diego.
+**Preguntas para Diego:** ¿cierro el turno?
+**Turno:** abierto — pendiente de cierre
