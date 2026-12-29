@@ -8,10 +8,10 @@ Sistema autónomo, sin internet, que le da al comandante del incidente (CI) la c
 
 ## Fuentes y jerarquía
 
-1. **ERS Viva en Notion** ([Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)): manda en requisitos, decisiones (`D1–D110+`, base Decisiones / Anexo F), hitos y tareas.
+1. **ERS Viva en Notion** ([Centro de Proyecto](https://app.notion.com/p/42c7541cea5981d6b6fbc67f675f19c3)): manda en requisitos, decisiones (`D1–D133+`, base Decisiones / Anexo F), hitos y tareas.
 2. **El código del repo** manda en los hechos de lo implementado.
 3. **`docs/agentes/`** dice qué pasó entre sesiones y en qué estado quedó todo (ver protocolo).
-4. Los demás documentos de `docs/` son técnicos y **pueden estar atrasados** respecto de `D98–D110` (informe de reconciliación del 17-12-2026, ver `B-0000`). Ante una diferencia con Notion, manda Notion; anótala, no la "corrijas" en el código.
+4. Los demás documentos de `docs/` son técnicos y **pueden estar atrasados** respecto de las decisiones desde `D98` (informe de reconciliación del 17-12-2026, ver `B-0000`). Ante una diferencia con Notion, manda Notion; anótala, no la "corrijas" en el código.
 
 ## Protocolo de sesión (obligatorio, `D105`, `D110`)
 
@@ -48,10 +48,10 @@ Agente: antigravity | claude-code
 
 ## Lenguaje unificado
 
-- **Identificadores, siempre tal cual:** `D##` (decisión en Notion), `T#.#` (tarea), fases `P0–P8` (servidor/UI) y `FW0–FW7` (firmware), `B-01..B-11` (pruebas de banco), `C-###` (hallazgo del informe de reconciliación 17-12), `B-####` (entrada de bitácora), requisitos `SIS-*`, `SW-*`, `PCB-*`.
+- **Identificadores, siempre tal cual:** `D##` (decisión en Notion), `T#.#` (tarea), fases `P0–P9` (servidor/UI) y `FW0–FW7` (firmware), `B-01..B-11` (pruebas de banco), `C-###` (hallazgo del informe de reconciliación 17-12), `B-####` (entrada de bitácora), requisitos `SIS-*`, `SW-*`, `PCB-*`.
 - **Confianza:** `verificado` (comando o `archivo:línea`), `inferencia`, `por verificar`.
 - **Estado de una pieza:** `diseñado` (hay decisión) → `implementado` (hay código) → `probado` (pasó su criterio de aceptación). No los mezcles.
-- **Dominio:** CI, PM (puesto de mando), SCI, cuadrilla, mayday, wearable, repetidor, gateway, Formato 1/2. Un término por cosa: "repetidor" en texto; `ROUTER` solo como rol de Meshtastic.
+- **Dominio:** CI, PM (puesto de mando), SCI, cuadrilla, mayday, wearable, repetidor, gateway, Formato 1/2/3. Un término por cosa: "repetidor" en texto; `ROUTER` solo como rol de Meshtastic.
 - Español chileno con "tú".
 
 ## Cómo trabajar
@@ -68,10 +68,11 @@ Agente: antigravity | claude-code
 - **Stack (`D39`):** `server/` FastAPI + uvicorn + aiosqlite (sin ORM, migraciones SQL con `PRAGMA user_version`) + `meshtastic` + `utm`; `web/` Svelte 5 + Vite + TypeScript + Tailwind v4 + MapLibre GL/PMTiles; SSE + REST. Sin nube ni CDN: nada sale de la red local. Toda dependencia nueva se justifica.
 - **Clientes (`D40`):** laptop en `http://localhost`; tablet con APK Capacitor (`web/android/`) que encuentra el servidor por mDNS con QR de respaldo. La llave de firma nunca va al repo.
 - El estado de los bomberos lo calcula el motor del servidor; la interfaz no lo deriva.
-- **Firmware:** Meshtastic 2.7.26 (`D21`), región ANZ, preset **ShortSlow** (`D98`), wearables en `CLIENT_MUTE`, solo repetidores `ROUTER` y gateway enrutan. Nunca el canal por defecto. Mensajes propios en el puerto 300 con `proto/lorabeacon.proto` (**Formato 2**, retrocompatible con Formato 1: `D60–D62`, `D91`, `D99`); ese archivo es el contrato firmware ↔ servidor y no cambia sin decisión nueva.
+- **Firmware:** Meshtastic 2.7.26 (`D21`), región ANZ, preset **ShortSlow** (`D98`), wearables en `CLIENT_MUTE`, solo repetidores `ROUTER` y gateway enrutan. Nunca el canal por defecto. Mensajes propios en el puerto 300 con `proto/lorabeacon.proto` (**Formato 3**, retrocompatible con los formatos 1 y 2: `D60–D62`, `D91`, `D99`, `D125`); ese archivo es el contrato firmware ↔ servidor y no cambia sin decisión nueva.
 - **Selector de 2 posiciones (`D37`):** nodo e infraestructura; en infraestructura es gateway solo con USB de datos al servidor (`D76`, `D99`), si no, repetidor.
-- **Mayday (`D103`):** el pulsador no tiene ninguna función de apagado; FW3 no se monta sobre el botón de usuario de Meshtastic.
-- **Servidor detenido (`D104`):** banner fijo "contabilidad detenida"; las correcciones del procesador (C-001, C-005 a C-007) van antes que funcionalidad nueva.
+- **Mayday (`D103`):** el pulsador no tiene ninguna función de apagado; FW3 no se monta sobre el botón de usuario de Meshtastic. El nodo se enciende y apaga con la tapa de la batería (`D130`).
+- **Calor (`D118`, `D125`, `D126`, `D129`):** la temperatura no viaja por radio. La protección es local en el firmware, el nodo avisa "apagado térmico" antes de apagarse y el CI lo ve como "Apagado por calor" (aviso, no mayday). Con un mayday activo el nodo no se apaga por calor.
+- **Servidor detenido (`D104`):** banner fijo "contabilidad detenida".
 - **Modo sombra (`D97`, `D107`):** `modo_sombra_defecto = true` en `config/parametros.toml`; siempre visible en la interfaz (`SIS-SEG-01`) y marcado en todas las exportaciones.
 - **Carcasa (`D108`):** a incidentes reales solo con caja IP67 de alta resistencia térmica; la Rev A impresa es para banco y ejercicios.
 - **Datos personales (`D101`, `D106`):** nunca al repo ni a Notion. BD, `token_pm.local` y exportaciones viven en `data/` (ignorada). La clave del canal va en `*.local.*` o variable de entorno. Las exportaciones institucionales son nominales; la anónima (`--exportar-anonimo`) va sin texto libre y con la llave aparte.
