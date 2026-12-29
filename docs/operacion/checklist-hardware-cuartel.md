@@ -7,7 +7,7 @@ Procedimiento de mantenimiento preventivo y verificación pre-despliegue para we
 ## 1. Seguridad de baterías y carga (Regla crítica `FMEA-01`)
 
 > [!CAUTION]
-> **Rev A usa LiPo (4,2 V)** y **Rev B usa LiFePO4 (3,65 V)**. Ambos usan conector JST PH de 2 pines. **Nunca conectes una batería LiFePO4 en una placa o cargador de Rev A.** Verifica siempre la etiqueta de química y revisión antes de cargar o reemplazar celdas.
+> **Rev A usa ion de litio (4,2 V)**: celda cilíndrica Li-ion con fusible térmico en serie (`D118`) o LiPo en equipos de banco. **Rev B usa LiFePO4 (3,65 V)**. El conector puede ser el mismo (JST PH de 2 pines). **Nunca conectes una batería LiFePO4 en una placa o cargador de Rev A.** Verifica siempre la etiqueta de química y revisión antes de cargar o reemplazar celdas.
 
 - [ ] Cargar todos los equipos en superficie no combustible y con supervisión en cuartel.
 - [ ] Verificar nivel de batería ≥ 90 % antes de guardar en maleta de despliegue.
@@ -36,7 +36,7 @@ Procedimiento de mantenimiento preventivo y verificación pre-despliegue para we
 ## 3. Criterios de retiro de servicio (Cuarentena)
 
 Marcar el equipo como **FUERA DE SERVICIO** (etiqueta roja) y anotar en la bitácora de mantenimiento si presenta cualquiera de las siguientes condiciones:
-1. Exposición directa a llama, deformación térmica o disparo de alerta térmica (`> 60 °C`) en incidente real.
+1. Exposición directa a llama, deformación térmica o **apagado por calor** (`D118`, `D126`) en incidente real. Si el fusible térmico de la batería se abrió, no lo puentees ni reutilices la celda.
 2. Ingreso de humedad o condensación visible dentro de la carcasa.
 3. Botón de Mayday atascado, sin clic táctil claro o con falsos disparos.
 4. Pérdida reiterada de paquetes (RSSI/SNR anómalamente bajo frente a otros nodos en la misma ubicación — posible daño de antena o etapa RF).

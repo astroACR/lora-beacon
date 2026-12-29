@@ -13,7 +13,7 @@ El estado nunca depende solo del color. Si un bombero tiene más de una condici�
 | **1** | **MAYDAY** | Banner rojo parpadeante + beep | El bombero mantuvo el botón de emergencia por 2 s. **Prioridad absoluta.** |
 | **2** | **Cancelado por bombero** | Banner rojo con borde punteado | El bombero mantuvo 5 s para cancelar. **Sigue abierto hasta que el CI confirme y cierre.** |
 | **3** | **Inmóvil** | Triángulo ámbar | Más de `150 s` sin movimiento detectado por acelerómetro. |
-| **4** | **Alerta térmica** | Rombo ámbar | Temperatura interna del equipo sobre `60 °C`. |
+| **4** | **Apagado por calor** | Rombo ámbar | El equipo avisó que se apaga por calor (`D118`, `D126`). No es un mayday, pero **deja de transmitir posición y no puede enviar uno: controla al bombero por radio de inmediato.** El aviso termina cuando el equipo vuelve a transmitir. Si se apagó sin alcanzar a avisar, aparece como **Sin reporte**. |
 | **5** | **Sin reporte** | Círculo punteado gris | Más de `135 s` (`2 × 60 s + 15 s`) sin recibir ningún paquete. |
 | **6** | **Batería baja** | Anillo ámbar | Batería del wearable bajo `20 %`. |
 | **7** | **OK** | Círculo verde | Reportando con normalidad. |
