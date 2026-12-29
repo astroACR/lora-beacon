@@ -233,5 +233,5 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Verificación:** en el Windows de Diego (29-12, antes del arreglo): servidor 436 OK y 1 falla (la de CRLF), web `check` sin errores, Playwright 57/57. Arreglo probado en copia Linux con una copia en CRLF y otra en LF. MD5 de los 4 STL iguales al origen, mallas cerradas y mismas medidas exteriores que las anteriores, salvo la tapa USB, que entra 0,54 mm (verificado). `py_compile` del script. Nada impreso.
 **Desviaciones:** la forma interior del cilindro del mayday no tiene comentario de Diego. Los puntajes del FMEA no se recalcularon.
 **Pendiente / siguiente paso:** push de Diego. Después, FW3 (mayday) en un turno aparte.
-**Preguntas para Diego:** ¿pasó la revisión a mano de P9 (laptop, tablet y exportaciones) para dejarla en "Validado"?
-**Turno:** abierto — pendiente de cierre
+**Preguntas para Diego:** ninguna. Diego confirmó el 29-12 la prueba corregida en su Windows y la revisión a mano de P9 (laptop, tablet y exportaciones): P9 queda en "Validado" en Notion.
+**Turno:** cerrado por Diego 2026-12-29 14:34
