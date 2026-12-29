@@ -13,7 +13,7 @@
 - **Versión de firmware:** `2.7.26-lb.N` (commit: `_______`)
 - **Versión de servidor:** commit `_______`
 - **Hardware utilizado:** *(ej. 6× Rev A WisBlock RAK4631, antenas, atenuadores/cajas blindadas)*
-- **Parámetros radio:** Región `ANZ`, Preset `MediumFast`, Potencia configurada `___ dBm`, Canal privado (sí/no)
+- **Parámetros radio:** Región `ANZ`, Preset `ShortSlow` (`D98`), Potencia configurada `___ dBm`, Canal privado (sí/no)
 
 ## 3. Procedimiento ejecutado
 1. *(Describir pasos exactos y condiciones del banco: distancia, atenuación, saltos forzados, reloj de referencia).*

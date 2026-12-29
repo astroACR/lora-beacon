@@ -355,7 +355,7 @@ def aplicar_configuracion(
     lc = nodo.localConfig
     mc = nodo.moduleConfig
 
-    # Paso 1: LoRa (región ANZ, preset MediumFast, potencia regulada)
+    # Paso 1: LoRa (región ANZ, preset del perfil, potencia regulada)
     lc.lora.region = _enum_valor(config_pb2.Config.LoRaConfig.RegionCode, perfil.region, "region")
     lc.lora.use_preset = perfil.use_preset
     lc.lora.modem_preset = _enum_valor(config_pb2.Config.LoRaConfig.ModemPreset, perfil.modem_preset, "modem_preset")

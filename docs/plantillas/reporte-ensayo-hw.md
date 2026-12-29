@@ -16,7 +16,7 @@
 
 ## 3. Condiciones ambientales y configuración
 - **Temperatura ambiente / Humedad:** `___ °C` / `___ % HR`
-- **Banda / Frecuencia / Preset:** `915–928 MHz (ANZ)` · `MediumFast` · Potencia configurada: `___ dBm`
+- **Banda / Frecuencia / Preset:** `915–928 MHz (ANZ)` · `ShortSlow` (`D98`) · Potencia configurada: `___ dBm`
 - **Antena / Cable / Atenuadores:** *(modelo, ganancia nominal dBi, pérdida medida dB)*
 
 ## 4. Mediciones y criterio de aceptación
@@ -27,7 +27,7 @@
 | EIRP calculado con potencia medida (dBm) | ≤ 27 dBm (`SIS-REG-01`) | | | |
 | Pérdida de retorno S11 a 915–928 MHz (dB) | ≤ −10 dB | | | |
 | Autonomía con perfil operativo (h) | ≥ 12 h (`SIS-ENE-01`) | | | |
-| Desfase sensor interno vs. termocupla (°C) | Según `CAP-TEMP` / `U_term` | | | |
+| Desfase sensor interno vs. termocupla (°C) | Según `CAP-TEMP` y escalones térmicos de `D118` (`T5.3`) | | | |
 | Inspección post-ensayo (sellos / funcionamiento) | Sin daño ni ingreso | | | |
 
 ## 5. Evidencia y veredicto

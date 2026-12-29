@@ -172,7 +172,7 @@ Estos códigos (B1, B7, D1…) se citan en las secciones 4, 7 y 8. Venían de `d
 |---|---|---|
 | A1 | Número del puerto privado | Resuelto: puerto 300 (`D60`). Ver. |
 | A2 | Transporte de la temperatura interna | Resuelto en el latido (`D61`); después `D125` retiró la temperatura de la telemetría final. Ver. |
-| A3 | `.proto` de los mensajes propios | Resuelto: `proto/lorabeacon.proto`, hoy Formato 2 (`D62`, `D91`, `D99`). Ver. |
+| A3 | `.proto` de los mensajes propios | Resuelto: `proto/lorabeacon.proto`, hoy Formato 3 (`D62`, `D91`, `D99`, `D125`). Ver. |
 | B1 | Mayday que sobrevive a un reinicio: dónde se guarda y el desgaste; si se reinicia con una cancelación sin confirmar, sigue repitiéndola | Abierto, FW3 (`D52`). PV |
 | B2 | Fuente de aleatoriedad del `mayday_id` (RNG del nRF52840 o `random()` de Meshtastic) | Abierto, FW3; la sección 4 apunta a `HardwareRNG`. PV |
 | B3 | Hora sin fix GNSS: cómo sabe el nodo que no tiene hora válida y envía 0 | Abierto, FW2; prueba B-08. PV |

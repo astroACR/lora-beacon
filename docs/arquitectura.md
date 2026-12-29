@@ -48,10 +48,10 @@ flowchart TD
         F3["gateway_virtual.py\n(Pruebas P8a sin hardware)"]
     end
 
-    PP["puerto_privado.py\n(Decodificador Protobuf puerto 300, Formato 2 + compat F1)"]
+    PP["puerto_privado.py\n(Decodificador Protobuf puerto 300, Formato 3 + compat F1 y F2)"]
     Q["asyncio.Queue\n(EventoRadio normalizado)"]
     PROC["procesador.py\n(Persistencia + Reglas D50/D51 + Tick 1 s)"]
-    DB[("SQLite WAL\ndata/lora_beacon.db\n(21 tablas, PRAGMA user_version=5)")]
+    DB[("SQLite WAL\ndata/lora_beacon.db\n(21 tablas, PRAGMA user_version=6)")]
     MOT["engine/motor.py + foto.py\n(Funciones puras, reloj inyectado, E1–E7)"]
     DIF["api/difusion.py\n(Bus SSE con seq monotónico + Last-Event-ID)"]
     API["api/rutas.py\n(REST + X-Perfil + /api/version + /mapas)"]
@@ -78,7 +78,7 @@ flowchart TD
 
 ---
 
-## 3. Modelo de Datos — SQLite (21 tablas, `PRAGMA user_version = 5`)
+## 3. Modelo de Datos — SQLite (21 tablas, `PRAGMA user_version = 6`)
 
 Migraciones en `server/lora_beacon/db/migrations/`:
 - `0001_inicial.sql`: núcleo de personal, dispositivos, incidentes, eventos, alarmas, cuadrillas, tareas y bitácora (12 tablas).
@@ -86,6 +86,7 @@ Migraciones en `server/lora_beacon/db/migrations/`:
 - `0003_clima_posiciones.sql`: clima manual y posiciones de PM/infraestructura (`clima`, `pm_posicion`, `infra_posicion`, +3).
 - `0004_padron_cbp_y_caracterizacion.sql`: compañías y padrón offline (`companias`, `voluntarios`, +2).
 - `0005_pivote_nacional_y_coexistencia.sql`: pivote nacional `.xlsx` (`D92`) y coexistencia con/sin wearable (`D93`) (`cuerpo`, `oficialidad`, `especialidades`, +3; reconstrucción no destructiva de `voluntarios` y `asignacion`, `companias.codigo`, `bombero.clave_radial`, `cuadrilla.sin_nominar`).
+- `0006_apagado_termico.sql`: reconstruye `evento` sin perder filas para aceptar el tipo `apagado_termico` (`D125`, `D126`).
 
 ```mermaid
 erDiagram

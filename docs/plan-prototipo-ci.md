@@ -869,7 +869,7 @@ Ver.
 | ROUTER con ALL solo garantizado por el script (C-034) | D98 | FW5 |
 | Interruptor IP67 en la batería; batería cilíndrica con fusible; cuna nueva | D103, D118 | Ficha Rev A, BOM, CAD |
 | Carcasa propia: IP67, golpes, calor < 10 s, probada antes de uso real | D108 | T5.2 y su protocolo de ensayo |
-| 8 nodos Rev A; recalcular presupuesto Etapa 1 | D121 | Presupuesto y BOM |
+| 10 nodos Rev A; recalcular presupuesto Etapa 1 | D132 (reemplaza D121) | Presupuesto y BOM |
 | README del CAD y BOM con la carcasa post-DFM, sin PETG (C-038) | D102 | `hardware/rev-a/` |
 
 - **P9a (21-12-2026, B-0004):**
