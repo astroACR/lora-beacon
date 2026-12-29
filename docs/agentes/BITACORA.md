@@ -218,3 +218,18 @@ Libro de novedades entre sesiones de Antigravity, Claude Code y los cambios manu
 **Pendiente / siguiente paso:** push de Diego. Actualizar cuerpo y tapa USB si aprueba las correcciones.
 **Preguntas para Diego:** ninguna.
 **Turno:** cerrado por Diego 2026-12-27 17:04
+
+## B-0013 · 2026-12-29 · claude-code (Opus 5.6)
+**Tarea:** puesta al día de documentos de seguridad, STL y Notion · **D##:** D98, D108, D118, D125, D126, D129, D131, D132 · **Commits:** los cuatro de esta entrada
+**Objetivo:** que las guías de terreno, los STL y Notion digan lo que ya está decidido e implementado.
+**Hecho:**
+- Aprobado por Diego en el chat; antes pidió revisar la carpeta local: sin cambios, sin commits por subir y turno cerrado.
+- `docs/operacion/guia-ci.md`, `checklist-hardware-cuartel.md` y `docs/hardware-fmea.md`: "alerta térmica > 60 °C" pasa a "apagado por calor"; batería cilíndrica de `D118`; FMEA-08 según `D108` y `D131`; riesgo abierto de protección y venteo de batería, sin puntuar.
+- Plantillas y runbook: preset `ShortSlow` en vez de `MediumFast`. `docs/arquitectura.md` y `docs/plan-firmware.md`: Formato 3 y migración `0006`. `hardware/README.md`: marca las carpetas que aún no existen. `scripts/configurar_nodo.py`: solo un comentario.
+- `hardware/rev-a/`: cuerpo, tapa frontal, tapa USB y tapa de batería reemplazados por los vigentes del 28-12 (ocho correcciones, cilindro del mayday hacia adentro y dos surcos rellenos).
+- Notion: `D131` (precisa `D108`) y `D132` (se compran 10 nodos, reemplaza `D121`) nuevas, ERS en D1–D132, P9, dos pendientes, guion, presupuesto y panel.
+**Verificación:** MD5 de los 4 STL iguales al origen, mallas cerradas y mismas medidas exteriores que las anteriores, salvo la tapa USB, que entra 0,54 mm (verificado). `py_compile` del script. No se corrieron pruebas: no cambia código ejecutable. Nada impreso.
+**Desviaciones:** la forma interior del cilindro del mayday no tiene comentario de Diego. Los puntajes del FMEA no se recalcularon. `AGENTS.md` (Firmware) todavía dice Formato 2: cambiarlo requiere un D##.
+**Pendiente / siguiente paso:** push de Diego. Después, FW3 (mayday) en un turno aparte.
+**Preguntas para Diego:** ¿P9 pasa a "Validado" cuando pruebe en Windows? ¿Aprueba las correcciones de `AGENTS.md`? (Resuelta el 29-12: se compran 10 nodos.)
+**Turno:** abierto — pendiente de cierre
