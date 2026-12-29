@@ -348,7 +348,8 @@ def _verificar_copia_firmware() -> None:
     for src, dst in pares:
         if not dst.exists():
             sys.exit(f"Falta copia en firmware: {dst.relative_to(PROTO_DIR.parent)}")
-        if src.read_bytes() != dst.read_bytes():
+        # Como texto: en Windows Git puede dejar CRLF en una copia y LF en la otra.
+        if src.read_text(encoding="utf-8") != dst.read_text(encoding="utf-8"):
             sys.exit(f"La copia en firmware difiere de {src.relative_to(PROTO_DIR.parent)}: {dst.relative_to(PROTO_DIR.parent)}")
 
 

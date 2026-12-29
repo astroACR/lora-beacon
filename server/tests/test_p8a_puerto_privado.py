@@ -190,5 +190,9 @@ def test_copia_proto_y_vectores_en_firmware_coinciden() -> None:
     if not lb_dir.exists():
         pytest.skip("Submódulo firmware/ no inicializado")
     fw_proto_dir = lb_dir / "proto"
-    assert (fw_proto_dir / "lorabeacon.proto").read_bytes() == (RAIZ / "proto" / "lorabeacon.proto").read_bytes()
-    assert (fw_proto_dir / "formato1.json").read_bytes() == VECTORES_PATH.read_bytes()
+    # Como texto: en Windows Git puede dejar CRLF en una copia y LF en la otra.
+    for copia, original in (
+        (fw_proto_dir / "lorabeacon.proto", RAIZ / "proto" / "lorabeacon.proto"),
+        (fw_proto_dir / "formato1.json", VECTORES_PATH),
+    ):
+        assert copia.read_text(encoding="utf-8") == original.read_text(encoding="utf-8")
